@@ -3,6 +3,7 @@ services:
     name: parth-online-seva-portal
     runtime: node
     plan: free
+    autoDeploy: true
     buildCommand: "npm install --omit=dev || true"
     startCommand: "node server.js"
     healthCheckPath: /health

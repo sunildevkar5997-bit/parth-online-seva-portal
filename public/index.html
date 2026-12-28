@@ -38,7 +38,6 @@
     .slot-btn { flex: 0 0 auto; background: #EFF6FF; border: 1px solid #93C5FD; color: #0b2543; border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
     .slot-rm { border: none; background: #FEE2E2; color: #DC2626; border-radius: 8px; padding: 6px 8px; font-weight: 900; cursor: pointer; }
     .hid { display: none !important; }
-    .sig-modal { position: fixed; inset: 0; z-index: 99; background: rgba(15,23,42,0.72); display: flex; align-items: center; justify-content: center; padding: 14px; }
     label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin: 8px 0 4px; }
     input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 15px; background: #FFF; }
     .land-box { background: #F0FDF4; border: 1.5px solid #16A34A; border-radius: 12px; padding: 10px 11px; margin-top: 8px; }
@@ -170,19 +169,6 @@
   <div id="shopFooter" style="margin-top:14px;padding:11px;border-radius:12px;background:#FFF;border:1px solid #CBD5E1;font-size:12px;color:#334155;">
     <div id="shopAddrTxt" style="font-weight:800;">🏪 PARTH ONLINE SEVA • महा-ई-सेवा केंद्र</div>
     <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
-  </div>
-
-  <div id="sigModal" class="sig-modal hid">
-    <div style="background:#FFF;border-radius:16px;padding:14px;width:100%;max-width:400px;">
-      <div style="font-weight:900;color:#1D4ED8;margin-bottom:4px;">✍️ पांढऱ्या बॉक्समध्ये बोटाने सही करा</div>
-      <div style="font-size:11px;color:#64748B;margin-bottom:8px;">काळ्या शाईत स्पष्ट सही काढून 'सही जोडा' दाबा.</div>
-      <canvas id="sigCanvas" width="360" height="170" style="width:100%;height:170px;border:2px dashed #94A3B8;border-radius:10px;background:#FFF;touch-action:none;"></canvas>
-      <div style="display:flex;gap:8px;margin-top:10px;">
-        <button type="button" onclick="clearSigPad()" style="flex:1;padding:10px;border:1px solid #CBD5E1;border-radius:10px;background:#F8FAFC;font-weight:800;cursor:pointer;">🧹 साफ करा</button>
-        <button type="button" onclick="saveSigPad()" style="flex:1;padding:10px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-weight:900;cursor:pointer;">✅ सही जोडा</button>
-        <button type="button" onclick="closeSigModal()" style="padding:10px 12px;border:none;border-radius:10px;background:#FEE2E2;color:#DC2626;font-weight:900;cursor:pointer;">✕</button>
-      </div>
-    </div>
   </div>
 <script>
 let CFG = { shop: "PARTH ONLINE SEVA", upi: "", razorpayEnabled: false, cards: [], villages: [] };
@@ -341,41 +327,6 @@ async function readB64(f) {
   });
 }
 
-let SIG_TARGET = null, SIG_DRAWING = false;
-function openSigModal(key, idx) {
-  SIG_TARGET = { key, idx };
-  sigModal.className = "sig-modal";
-  clearSigPad();
-  const cx = sigCanvas.getContext("2d");
-  if (!sigCanvas._wired) {
-    sigCanvas._wired = true;
-    const pt = (e) => {
-      const r = sigCanvas.getBoundingClientRect();
-      const t = e.touches ? e.touches[0] : e;
-      return { x: (t.clientX - r.left) * (sigCanvas.width / r.width), y: (t.clientY - r.top) * (sigCanvas.height / r.height) };
-    };
-    const start = (e) => { e.preventDefault(); SIG_DRAWING = true; const p = pt(e); cx.beginPath(); cx.moveTo(p.x, p.y); };
-    const move = (e) => { if (!SIG_DRAWING) return; e.preventDefault(); const p = pt(e); cx.lineWidth = 3; cx.lineCap = "round"; cx.strokeStyle = "#0F172A"; cx.lineTo(p.x, p.y); cx.stroke(); };
-    const end = () => { SIG_DRAWING = false; };
-    sigCanvas.addEventListener("mousedown", start); sigCanvas.addEventListener("mousemove", move); window.addEventListener("mouseup", end);
-    sigCanvas.addEventListener("touchstart", start, { passive: false }); sigCanvas.addEventListener("touchmove", move, { passive: false }); window.addEventListener("touchend", end);
-  }
-}
-function clearSigPad() {
-  const cx = sigCanvas.getContext("2d"); cx.fillStyle = "#FFF"; cx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
-}
-function closeSigModal() { sigModal.className = "sig-modal hid"; SIG_TARGET = null; }
-function saveSigPad() {
-  if (!SIG_TARGET || !SEL) return;
-  const { key, idx } = SIG_TARGET;
-  const sk = getSlotKey() + "__" + idx;
-  const dataUrl = sigCanvas.toDataURL("image/png");
-  const pf = SLOT_PROOFS[sk];
-  SLOT_FILES[sk] = { key, name: `[${pf ? key + ": " + pf : key}] Digital_Sign.png`, mime: "image/png", kb: Math.max(1, Math.round(dataUrl.length * 0.75 / 1024)), dataUrl };
-  closeSigModal();
-  renderSlots();
-}
-
 function setPortalPage(pg, preQ = "") {
   const isTrk = pg === "track";
   orderPageWrap.className = isTrk ? "hid" : "";
@@ -503,8 +454,6 @@ function renderSlots() {
       const selHtml = opts
         ? `<select style="margin:5px 0 3px;padding:7px;font-size:13px;" onchange="onPickSlotProof('${safeKey}',${idx},this)"><option value="">-- Please Select Proof (पुरावा निवडा) --</option>${opts.map((o) => `<option value="${o.replace(/"/g, "&quot;")}" ${curPf === o ? "selected" : ""}>${o}</option>`).join("")}</select>`
         : "";
-      const isSignSlot = /सही|sign/i.test(safeKey + " " + s.l);
-      const sigBtn = isSignSlot ? `<button type="button" class="slot-btn" style="margin:0;background:#FEF3C7;border-color:#F59E0B;color:#B45309;" onclick="openSigModal('${safeKey}',${idx})">✍️ सही करा</button>` : "";
       return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;">
         <div class="slot-meta">
           <div class="slot-lbl">${s.l}</div>
@@ -512,7 +461,6 @@ function renderSlots() {
           <div class="slot-st">${f ? `✅ ${f.name} (${f.kb} KB)` : "अद्याप अपलोड केले नाही"}</div>
         </div>
         ${f ? `<button type="button" class="slot-rm" onclick="rmSlotFile(${idx})">✕</button>` : ""}
-        ${sigBtn}
         <label class="slot-btn" style="margin:0;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickSlotFile('${safeKey}',${idx},this)" /></label>
       </div>`;
     }).join("");
