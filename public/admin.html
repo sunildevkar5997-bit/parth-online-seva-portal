@@ -6,7 +6,7 @@
   <title>Parth Online Seva • Web Admin Dashboard</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #F1F5F9; color: #0F172A; }
-    .top { background: linear-gradient(135deg, #1E3A8A, #1D4ED8); color: #FFF; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .top { background: linear-gradient(135deg, #0b2543, #174a78); color: #FFF; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 3px solid #ff6a00; }
     .wrap { max-width: 960px; margin: 0 auto; padding: 14px; }
     .card { background: #FFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
     .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
@@ -20,7 +20,7 @@
     .inp { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #CBD5E1; border-radius: 9px; font-size: 14px; margin-top: 4px; background: #FFF; }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
     .tab { padding: 8px 14px; border-radius: 999px; border: 1.5px solid #CBD5E1; background: #FFF; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
-    .tab.act { background: #1D4ED8; border-color: #1D4ED8; color: #FFF; }
+    .tab.act { background: #ff6a00; border-color: #ff6a00; color: #FFF; }
     .ord { border-left: 4px solid #1D4ED8; }
     .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .chip { background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 7px; padding: 3px 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -51,10 +51,10 @@
 
     <div id="dashBox" class="hid">
       <div class="kpis">
-        <div class="kpi"><small>⏳ प्रलंबित</small><strong id="kPend" style="color:#D97706;">0</strong></div>
-        <div class="kpi"><small>⚙️ प्रक्रिया सुरू</small><strong id="kProc" style="color:#1D4ED8;">0</strong></div>
-        <div class="kpi"><small>✅ पूर्ण</small><strong id="kDone" style="color:#15803D;">0</strong></div>
-        <div class="kpi"><small>💳 एकूण रक्कम</small><strong id="kRev" style="color:#0F766E;">₹0</strong></div>
+        <div class="kpi"><small>⏳ Pending</small><strong id="kPend" style="color:#D97706;">0</strong></div>
+        <div class="kpi"><small>⚙️ Accepted/प्रक्रिया</small><strong id="kProc" style="color:#0284C7;">0</strong></div>
+        <div class="kpi"><small>🔁 Reverted/दुरुस्ती</small><strong id="kRevCnt" style="color:#EA580C;">0</strong></div>
+        <div class="kpi"><small>✅ Approved/तयार</small><strong id="kDone" style="color:#15803D;">0</strong></div>
       </div>
 
       <div class="tabs">
@@ -68,9 +68,11 @@
           <input id="qSearch" class="inp" style="margin:0 0 8px;" placeholder="🔍 नाव, मोबाईल, टोकन (#WEB) किंवा सेवा शोधा..." oninput="renderOrders()" />
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-p" data-f="all" onclick="setF('all',this)">सर्व</button>
-            <button class="btn" data-f="Pending" onclick="setF('Pending',this)">⏳ प्रलंबित</button>
-            <button class="btn" data-f="Processing" onclick="setF('Processing',this)">⚙️ प्रक्रिया सुरू</button>
-            <button class="btn" data-f="Done" onclick="setF('Done',this)">✅ पूर्ण</button>
+            <button class="btn" data-f="Pending" onclick="setF('Pending',this)">⏳ Pending</button>
+            <button class="btn" data-f="Accepted" onclick="setF('Accepted',this)">⚙️ Accepted</button>
+            <button class="btn" data-f="Reverted" onclick="setF('Reverted',this)">🔁 Reverted</button>
+            <button class="btn" data-f="Done" onclick="setF('Done',this)">✅ Approved</button>
+            <button class="btn" data-f="Rejected" onclick="setF('Rejected',this)">❌ Rejected</button>
           </div>
         </div>
         <div id="ordList"></div>
@@ -185,20 +187,20 @@ async function saveMeta() {
 
 function renderOrders() {
   const pend = ORDERS.filter(o => o.status === "Pending").length;
-  const proc = ORDERS.filter(o => o.status === "Processing").length;
+  const proc = ORDERS.filter(o => o.status === "Accepted" || o.status === "Processing").length;
+  const rvrt = ORDERS.filter(o => o.status === "Reverted").length;
   const done = ORDERS.filter(o => o.status === "Done").length;
-  const rev = ORDERS.filter(o => o.status === "Done").reduce((s, o) => s + (Number(o.rate) || 0), 0);
-  kPend.textContent = pend; kProc.textContent = proc; kDone.textContent = done; kRev.textContent = "₹" + rev;
+  kPend.textContent = pend; kProc.textContent = proc; kRevCnt.textContent = rvrt; kDone.textContent = done;
 
   const q = (qSearch.value || "").trim().toLowerCase();
-  const vis = ORDERS.filter(o => (FILTER === "all" || o.status === FILTER) && (!q || `${o.token} ${o.customerName} ${o.mobile} ${o.cardLabel} ${o.utr}`.toLowerCase().includes(q)));
+  const vis = ORDERS.filter(o => (FILTER === "all" || o.status === FILTER || (FILTER === "Accepted" && o.status === "Processing")) && (!q || `${o.token} ${o.customerName} ${o.mobile} ${o.cardLabel} ${o.utr}`.toLowerCase().includes(q)));
   if (!vis.length) { ordList.innerHTML = `<div class="card" style="text-align:center;color:#64748B;">कोणतीही ऑर्डर नाही.</div>`; return; }
 
   ordList.innerHTML = vis.map(o => {
     const d = o.details || {};
     const fields = [["आधार", d.aadhaarNo], ["OTP मो.", d.linkedMobile], ["क्र./गट", d.docNo], ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district], ["DOB", d.dob], ["पुरावा", d.dobProof], ["वडील/पती", d.fatherName], ["पत्ता", d.address]].filter(x => x[1]);
     const atts = Array.isArray(o.attachments) ? o.attachments : [];
-    const stCol = o.status === "Done" ? "#15803D" : (o.status === "Processing" ? "#1D4ED8" : "#D97706");
+    const stCol = o.status === "Done" ? "#15803D" : (o.status === "Reverted" ? "#EA580C" : (o.status === "Rejected" ? "#DC2626" : ((o.status === "Accepted" || o.status === "Processing") ? "#0284C7" : "#D97706")));
     return `<div class="card ord" style="border-left-color:${stCol};">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
@@ -211,8 +213,10 @@ function renderOrders() {
       ${fields.length ? `<div class="chips">${fields.map(([k, v]) => `<span class="chip" onclick='cp(${JSON.stringify(v)})'>📋 ${esc(k)}: ${esc(v)}</span>`).join("")}</div>` : ""}
       ${atts.length ? `<div class="chips">${atts.map((a, i) => a.dataUrl ? `<button class="btn" onclick='dlUrl(${JSON.stringify(a.dataUrl)},${JSON.stringify(a.name || ("Doc_" + (i + 1) + ".pdf"))})'>📎 ${esc(a.name)} ⬇</button>` : `<span class="chip">📎 ${esc(a.name)}</span>`).join("")}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
-        <button class="btn btn-w" onclick="setStatus('${esc(o.id)}','Processing')">⚙️ प्रक्रिया सुरू</button>
-        <button class="btn btn-g" onclick="pickFulfill('${esc(o.id)}')">📤 तयार PDF अपलोड → पूर्ण</button>
+        <button class="btn btn-p" onclick="setStatus('${esc(o.id)}','Accepted')">⚙️ Accept</button>
+        <button class="btn btn-w" onclick="setStatus('${esc(o.id)}','Reverted')">🔁 Revert</button>
+        <button class="btn" style="background:#FEE2E2;color:#DC2626;border-color:#FCA5A5;" onclick="setStatus('${esc(o.id)}','Rejected')">❌ Reject</button>
+        <button class="btn btn-g" onclick="pickFulfill('${esc(o.id)}')">📤 PDF अपलोड → Approve</button>
         <a class="btn" target="_blank" href="https://wa.me/91${esc(o.mobile)}?text=${encodeURIComponent(`नमस्कार ${o.customerName}, तुमचे ${o.cardLabel} (#${o.token}) चे स्टेटस: ${o.status}. वेबसाइटवरून तपासा/डाउनलोड करा.`)}" style="background:#DCFCE7;color:#15803D;">📲 WA संदेश</a>
       </div>
     </div>`;
