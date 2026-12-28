@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: parth-online-seva-portal
+    runtime: node
+    plan: free
+    buildCommand: "npm install --omit=dev || true"
+    startCommand: "node server.js"
+    healthCheckPath: /health
+    envVars:
+      - key: SHOP_NAME
+        value: PARTH ONLINE SEVA
+      - key: SHOP_UPI
+        value: ""
+      - key: SHOP_PIN
+        value: "4321"
+      - key: SHOP_PHONE
+        value: ""
+      - key: SHOP_ADDRESS
+        value: "महा-ई-सेवा केंद्र व CSC सेंटर"
+      - key: SHOP_MAP_URL
+        value: ""
+      - key: SHOP_BANNER
+        value: "📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • ७/१२ गाव यादी • आधार पत्ता बदल • दाखले"
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: WA_TOKEN
+        sync: false
+      - key: WA_PHONE_NUMBER_ID
+        sync: false

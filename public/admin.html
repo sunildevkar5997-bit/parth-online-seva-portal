@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Parth Online Seva • Web Admin Dashboard</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #F1F5F9; color: #0F172A; }
+    .top { background: linear-gradient(135deg, #1E3A8A, #1D4ED8); color: #FFF; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 14px; }
+    .card { background: #FFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    .kpi { background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 10px; text-align: center; }
+    .kpi small { font-size: 11px; color: #64748B; font-weight: 800; display: block; }
+    .kpi strong { font-size: 20px; font-weight: 900; display: block; margin-top: 2px; }
+    .btn { border: 1px solid #CBD5E1; background: #F8FAFC; color: #0F172A; padding: 8px 12px; border-radius: 9px; font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+    .btn-p { background: #1D4ED8; border-color: #1D4ED8; color: #FFF; }
+    .btn-g { background: #15803D; border-color: #15803D; color: #FFF; }
+    .btn-w { background: #D97706; border-color: #D97706; color: #FFF; }
+    .inp { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #CBD5E1; border-radius: 9px; font-size: 14px; margin-top: 4px; background: #FFF; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
+    .tab { padding: 8px 14px; border-radius: 999px; border: 1.5px solid #CBD5E1; background: #FFF; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
+    .tab.act { background: #1D4ED8; border-color: #1D4ED8; color: #FFF; }
+    .ord { border-left: 4px solid #1D4ED8; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .chip { background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 7px; padding: 3px 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .hid { display: none !important; }
+    @media (max-width: 600px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <div id="topTitle" style="font-size:17px;font-weight:900;">🖥️ PARTH ONLINE SEVA • Admin Panel</div>
+      <div style="font-size:12px;opacity:0.9;">ऑनलाईन वेबसाइट ऑर्डर्स, दस्तऐवज डाउनलोड व कस्टमर पीडीएफ अपलोड</div>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <a class="btn" href="/" style="background:rgba(255,255,255,0.2);color:#FFF;border-color:rgba(255,255,255,0.35);">🌐 पोर्टल पहा</a>
+      <button id="btnLogout" class="btn hid" onclick="logout()" style="background:rgba(255,255,255,0.2);color:#FFF;border-color:rgba(255,255,255,0.35);">🔒 बाहेर पडा</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div id="loginBox" class="card" style="max-width:400px;margin:40px auto;">
+      <h3 style="margin:0 0 8px;color:#1D4ED8;">🔐 दुकानदार लॉगिन (Shop Sync PIN)</h3>
+      <p style="font-size:13px;color:#475569;margin:0 0 10px;">वेबसाइटवरील ऑर्डर्स पाहण्यासाठी तुमचा <b>SHOP_PIN</b> (उदा. 4321) टाका:</p>
+      <input id="pinIn" type="password" class="inp" placeholder="Shop PIN टाका" onkeydown="if(event.key==='Enter')login()" />
+      <button class="btn btn-p" style="width:100%;justify-content:center;margin-top:10px;padding:11px;" onclick="login()">🔓 Admin उघडा</button>
+      <div id="loginErr" style="color:#B91C1C;font-size:12px;font-weight:800;margin-top:8px;"></div>
+    </div>
+
+    <div id="dashBox" class="hid">
+      <div class="kpis">
+        <div class="kpi"><small>⏳ प्रलंबित</small><strong id="kPend" style="color:#D97706;">0</strong></div>
+        <div class="kpi"><small>⚙️ प्रक्रिया सुरू</small><strong id="kProc" style="color:#1D4ED8;">0</strong></div>
+        <div class="kpi"><small>✅ पूर्ण</small><strong id="kDone" style="color:#15803D;">0</strong></div>
+        <div class="kpi"><small>💳 एकूण रक्कम</small><strong id="kRev" style="color:#0F766E;">₹0</strong></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab act" id="tOrd" onclick="showTab('orders')">⚡ ऑर्डर्स</button>
+        <button class="tab" id="tCfg" onclick="showTab('cfg')">🏪 दुकान व बॅनर सेटिंग्ज</button>
+        <button class="tab" onclick="loadOrders()">🔄 रिफ्रेश</button>
+      </div>
+
+      <div id="paneOrd">
+        <div class="card" style="padding:10px;">
+          <input id="qSearch" class="inp" style="margin:0 0 8px;" placeholder="🔍 नाव, मोबाईल, टोकन (#WEB) किंवा सेवा शोधा..." oninput="renderOrders()" />
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-p" data-f="all" onclick="setF('all',this)">सर्व</button>
+            <button class="btn" data-f="Pending" onclick="setF('Pending',this)">⏳ प्रलंबित</button>
+            <button class="btn" data-f="Processing" onclick="setF('Processing',this)">⚙️ प्रक्रिया सुरू</button>
+            <button class="btn" data-f="Done" onclick="setF('Done',this)">✅ पूर्ण</button>
+          </div>
+        </div>
+        <div id="ordList"></div>
+      </div>
+
+      <div id="paneCfg" class="hid">
+        <div class="card">
+          <h3 style="margin:0 0 10px;color:#1D4ED8;">🏪 दुकान माहिती व योजना बॅनर (Live Update)</h3>
+          <label style="font-size:12px;font-weight:800;">दुकानाचे नाव</label><input id="mShop" class="inp" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">📢 वरती दिसणारी योजना / सूचना पट्टी (Banner)</label><input id="mBanner" class="inp" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">UPI ID</label><input id="mUpi" class="inp" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">संपर्क / WhatsApp नंबर (१० अंक)</label><input id="mPhone" class="inp" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">दुकानाचा पत्ता</label><input id="mAddr" class="inp" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Google Map लिंक (ऐच्छिक)</label><input id="mMap" class="inp" placeholder="https://maps.google.com/..." />
+          <button class="btn btn-g" style="width:100%;justify-content:center;margin-top:12px;padding:11px;" onclick="saveMeta()">💾 वेबसाइट सेटिंग सेव्ह करा</button>
+          <div id="cfgMsg" style="font-size:12px;font-weight:800;color:#15803D;margin-top:6px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <input id="fulfillInp" type="file" accept="application/pdf,image/*" class="hid" onchange="onFulfillFile(this)" />
+
+<script>
+let PIN = sessionStorage.getItem("parth_admin_pin") || "";
+let ORDERS = [], FILTER = "all", PEND_ID = "";
+const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+async function api(method, path, body) {
+  const r = await fetch(path, {
+    method,
+    headers: { "X-Shop-Pin": PIN, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return r.json();
+}
+
+async function login() {
+  PIN = pinIn.value.trim();
+  const j = await api("GET", "/api/admin/orders");
+  if (!j.ok) { loginErr.textContent = j.error || "चुकीचा पिन"; return; }
+  sessionStorage.setItem("parth_admin_pin", PIN);
+  loginBox.classList.add("hid"); dashBox.classList.remove("hid"); btnLogout.classList.remove("hid");
+  applyMeta(j.meta || {});
+  ORDERS = j.orders || [];
+  renderOrders();
+}
+
+function logout() {
+  sessionStorage.removeItem("parth_admin_pin"); PIN = "";
+  dashBox.classList.add("hid"); btnLogout.classList.add("hid"); loginBox.classList.remove("hid");
+}
+
+function applyMeta(m) {
+  mShop.value = m.shop || ""; mBanner.value = m.banner || ""; mUpi.value = m.upi || "";
+  mPhone.value = m.phone || ""; mAddr.value = m.address || ""; mMap.value = m.mapUrl || "";
+}
+
+async function loadOrders() {
+  const j = await api("GET", "/api/admin/orders");
+  if (!j.ok) return alert(j.error);
+  ORDERS = j.orders || [];
+  applyMeta(j.meta || {});
+  renderOrders();
+}
+
+function showTab(t) {
+  paneOrd.classList.toggle("hid", t !== "orders");
+  paneCfg.classList.toggle("hid", t !== "cfg");
+  tOrd.classList.toggle("act", t === "orders");
+  tCfg.classList.toggle("act", t === "cfg");
+}
+
+function setF(f, b) {
+  FILTER = f;
+  document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("btn-p", x === b));
+  renderOrders();
+}
+
+function cp(t) { navigator.clipboard?.writeText(t); }
+
+function dlUrl(dataUrl, name) {
+  const a = document.createElement("a"); a.href = dataUrl; a.download = name; a.click();
+}
+
+async function setStatus(id, st) {
+  const note = prompt("ग्राहकासाठी स्टेटस संदेश (उदा. फॉर्म सबमिट झाला / उद्या तयार होईल):", st === "Processing" ? "पोर्टलवर प्रक्रिया सुरू आहे" : "काम पूर्ण झाले आहे");
+  if (note === null) return;
+  await api("POST", "/api/admin/update-status", { id, status: st, statusNote: note });
+  loadOrders();
+}
+
+function pickFulfill(id) { PEND_ID = id; fulfillInp.click(); }
+
+function onFulfillFile(inp) {
+  const f = inp.files && inp.files[0]; inp.value = "";
+  if (!f || !PEND_ID) return;
+  const fr = new FileReader();
+  fr.onload = async () => {
+    await api("POST", "/api/admin/fulfill", { id: PEND_ID, fileName: f.name, mime: f.type || "application/pdf", dataUrl: fr.result, statusNote: "तयार PDF पोर्टलवर अपलोड केली आहे — डाउनलोड करा!" });
+    PEND_ID = "";
+    loadOrders();
+  };
+  fr.readAsDataURL(f);
+}
+
+async function saveMeta() {
+  const j = await api("POST", "/api/sync-config", {
+    shop: mShop.value, banner: mBanner.value, upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value
+  });
+  cfgMsg.textContent = j.ok ? "✅ वेबसाइट सेटिंग्ज सेव्ह झाल्या!" : (j.error || "त्रुटी");
+}
+
+function renderOrders() {
+  const pend = ORDERS.filter(o => o.status === "Pending").length;
+  const proc = ORDERS.filter(o => o.status === "Processing").length;
+  const done = ORDERS.filter(o => o.status === "Done").length;
+  const rev = ORDERS.filter(o => o.status === "Done").reduce((s, o) => s + (Number(o.rate) || 0), 0);
+  kPend.textContent = pend; kProc.textContent = proc; kDone.textContent = done; kRev.textContent = "₹" + rev;
+
+  const q = (qSearch.value || "").trim().toLowerCase();
+  const vis = ORDERS.filter(o => (FILTER === "all" || o.status === FILTER) && (!q || `${o.token} ${o.customerName} ${o.mobile} ${o.cardLabel} ${o.utr}`.toLowerCase().includes(q)));
+  if (!vis.length) { ordList.innerHTML = `<div class="card" style="text-align:center;color:#64748B;">कोणतीही ऑर्डर नाही.</div>`; return; }
+
+  ordList.innerHTML = vis.map(o => {
+    const d = o.details || {};
+    const fields = [["आधार", d.aadhaarNo], ["OTP मो.", d.linkedMobile], ["क्र./गट", d.docNo], ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district], ["DOB", d.dob], ["पुरावा", d.dobProof], ["वडील/पती", d.fatherName], ["पत्ता", d.address]].filter(x => x[1]);
+    const atts = Array.isArray(o.attachments) ? o.attachments : [];
+    const stCol = o.status === "Done" ? "#15803D" : (o.status === "Processing" ? "#1D4ED8" : "#D97706");
+    return `<div class="card ord" style="border-left-color:${stCol};">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div>
+          <div style="font-weight:900;font-size:15px;">#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate})</div>
+          <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.razorpayVerified ? "✅ RZP Paid" : (o.utr ? `• UTR: ${esc(o.utr)}` : "")}</div>
+          ${o.statusNote ? `<div style="font-size:12px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
+        </div>
+        ${o.payProofUrl ? `<button class="btn" onclick='dlUrl(${JSON.stringify(o.payProofUrl)},"Pay_${esc(o.token)}.png")'>💳 Pay Proof ⬇</button>` : ""}
+      </div>
+      ${fields.length ? `<div class="chips">${fields.map(([k, v]) => `<span class="chip" onclick='cp(${JSON.stringify(v)})'>📋 ${esc(k)}: ${esc(v)}</span>`).join("")}</div>` : ""}
+      ${atts.length ? `<div class="chips">${atts.map((a, i) => a.dataUrl ? `<button class="btn" onclick='dlUrl(${JSON.stringify(a.dataUrl)},${JSON.stringify(a.name || ("Doc_" + (i + 1) + ".pdf"))})'>📎 ${esc(a.name)} ⬇</button>` : `<span class="chip">📎 ${esc(a.name)}</span>`).join("")}</div>` : ""}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+        <button class="btn btn-w" onclick="setStatus('${esc(o.id)}','Processing')">⚙️ प्रक्रिया सुरू</button>
+        <button class="btn btn-g" onclick="pickFulfill('${esc(o.id)}')">📤 तयार PDF अपलोड → पूर्ण</button>
+        <a class="btn" target="_blank" href="https://wa.me/91${esc(o.mobile)}?text=${encodeURIComponent(`नमस्कार ${o.customerName}, तुमचे ${o.cardLabel} (#${o.token}) चे स्टेटस: ${o.status}. वेबसाइटवरून तपासा/डाउनलोड करा.`)}" style="background:#DCFCE7;color:#15803D;">📲 WA संदेश</a>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+if (PIN) { pinIn.value = PIN; login(); }
+</script>
+</body>
+</html>

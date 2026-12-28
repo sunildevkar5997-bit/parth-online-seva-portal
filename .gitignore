@@ -1,0 +1,6 @@
+.env
+node_modules/
+orders_cache.json
+data/
+uploads/
+orders/

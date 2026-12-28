@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Parth Online Seva • ऑनलाइन सेवा, दाखले, ७/१२ व कार्ड पोर्टल</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 14px; background: #F1F5F9; color: #0F172A; }
+    h2 { color: #1D4ED8; margin: 4px 0; }
+    .sub { color: #475569; font-size: 13px; margin: 0 0 10px; }
+    .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+    .cat { flex: 0 0 auto; padding: 7px 11px; border-radius: 999px; border: 1.5px solid #CBD5E1; background: #FFF; font-weight: 800; font-size: 12px; cursor: pointer; }
+    .cat.act { border-color: #1D4ED8; background: #1D4ED8; color: #FFF; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .tile { background: #FFF; border: 2px solid #E2E8F0; border-radius: 14px; padding: 9px 5px; text-align: center; cursor: pointer; font-weight: 800; font-size: 12px; }
+    .tile.sel { border-color: #1D4ED8; background: #EFF6FF; }
+    .tile .ic { font-size: 22px; display: block; margin-bottom: 3px; }
+    .tile .pr { display: inline-block; margin-top: 3px; background: #DCFCE7; color: #15803D; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+    .card { background: #FFF; border-radius: 16px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 2px solid #CBD5E1; background: #F8FAFC; font-weight: 800; font-size: 12px; cursor: pointer; }
+    .tab.act { border-color: #1D4ED8; background: #EFF6FF; color: #1D4ED8; }
+    .docs-box { background: #FFFBEB; border: 1.5px solid #F59E0B; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.45; }
+    .docs-box .fee { font-weight: 900; color: #B45309; margin-bottom: 4px; font-size: 13px; }
+    .docs-box ul { margin: 4px 0 0 16px; padding: 0; color: #334155; font-weight: 700; }
+    .slot-box { background: #F8FAFC; border: 1.5px dashed #94A3B8; border-radius: 12px; padding: 9px 10px; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .slot-box.done { background: #ECFDF5; border: 1.5px solid #16A34A; }
+    .slot-meta { min-width: 0; flex: 1; }
+    .slot-lbl { font-size: 12px; font-weight: 800; color: #1E293B; }
+    .slot-st { font-size: 11px; color: #64748B; margin-top: 2px; word-break: break-all; }
+    .slot-box.done .slot-st { color: #15803D; font-weight: 800; }
+    .slot-btn { flex: 0 0 auto; background: #EFF6FF; border: 1px solid #93C5FD; color: #1D4ED8; border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .slot-rm { border: none; background: #FEE2E2; color: #DC2626; border-radius: 8px; padding: 6px 8px; font-weight: 900; cursor: pointer; }
+    .hid { display: none; }
+    label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin: 8px 0 4px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 15px; background: #FFF; }
+    .land-box { background: #F0FDF4; border: 1.5px solid #16A34A; border-radius: 12px; padding: 10px 11px; margin-top: 8px; }
+    .land-step { font-size: 11px; font-weight: 900; color: #166534; margin: 8px 0 3px; }
+    .land-prev { margin-top: 8px; background: #DCFCE7; color: #14532D; padding: 7px 9px; border-radius: 8px; font-size: 12px; font-weight: 800; }
+    .subs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+    .subp { padding: 6px 10px; border-radius: 10px; border: 1.5px solid #CBD5E1; background: #F8FAFC; font-size: 12px; font-weight: 800; cursor: pointer; color: #1E293B; }
+    .subp.act { border-color: #1D4ED8; background: #1D4ED8; color: #FFF; }
+    .btn { display: block; width: 100%; box-sizing: border-box; padding: 12px; border: none; border-radius: 12px; font-size: 15px; font-weight: 900; cursor: pointer; margin-top: 10px; text-decoration: none; text-align: center; }
+    .btn-pay { background: #15803D; color: #FFF; }
+    .ok { background: #ECFDF5; border: 2px solid #16A34A; color: #065F46; padding: 16px; border-radius: 14px; text-align: center; display: none; }
+  </style>
+</head>
+<body>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+    <h2 id="shopTitle" style="margin:0;">🪪 PARTH ONLINE SEVA</h2>
+    <div style="display:flex;gap:5px;flex-shrink:0;">
+      <button type="button" id="navOrderBtn" onclick="setPortalPage('order')" style="padding:6px 10px;border-radius:999px;border:1.5px solid #1D4ED8;background:#1D4ED8;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">📝 नवीन अर्ज</button>
+      <button type="button" id="navTrackBtn" onclick="setPortalPage('track')" style="padding:6px 10px;border-radius:999px;border:1.5px solid #CBD5E1;background:#FFF;color:#0F172A;font-weight:800;font-size:11px;cursor:pointer;">🔍 ट्रॅक / डाउनलोड</button>
+    </div>
+  </div>
+  <div id="schemeBanner" style="margin:6px 0 8px;background:#DBEAFE;border:1px solid #93C5FD;color:#1E3A8A;border-radius:10px;padding:7px 10px;font-size:12px;font-weight:800;">📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • ७/१२ गाव यादी • आधार पत्ता बदल • दाखले</div>
+  <p class="sub">सेवा निवडा → लागणारी कागदपत्रे व खर्च पहा → प्रत्येक कागदपत्र अपलोड करा → पेमेंट करून ऑर्डर पाठवा!</p>
+  <div id="orderPageWrap">
+  <div id="catBar" class="cats"></div>
+  <div id="cardsGrid" class="grid"></div>
+  <div id="formCard" class="card">
+    <div id="selCardTitle" style="font-weight:900;color:#1D4ED8;margin-bottom:8px;">निवडलेली सेवा</div>
+    <div id="subOptBox" class="hid"><div style="font-size:11px;font-weight:900;color:#1E40AF;margin-bottom:5px;">📌 कामाचा प्रकार / उप-सेवा निवडा:</div><div id="subOptBar" class="subs"></div></div>
+    <div id="reqDocsBox" class="docs-box"></div>
+    <div class="tabs">
+      <button type="button" id="tabNoPdf" class="tab act" onclick="setMode('no_pdf')">📝 नवीन काढणे / ऑनलाइन अर्ज</button>
+      <button type="button" id="tabPdf" class="tab" onclick="setMode('pdf')">📄 तयार PDF आहे (फक्त प्रिंट)</button>
+    </div>
+    <label>तुमचे पूर्ण नाव *</label><input id="cName" placeholder="उदा. दिगंबर नामदेव शेवाळे" />
+    <label>WhatsApp नंबर (कार्ड/दाखला पाठवण्यासाठी) *</label><input id="cMob" type="tel" maxlength="10" placeholder="10 अंकी नंबर" />
+
+    <div id="noPdfFields">
+      <div id="aadWrap"><label>१२ अंकी आधार नंबर *</label><input id="cAadhaar" type="tel" maxlength="14" placeholder="1234 5678 9012" /></div>
+      <div id="lmobWrap"><label>आधारशी लिंक मोबाईल नंबर (OTP साठी) *</label><input id="cLinkedMob" type="tel" maxlength="10" placeholder="आधार लिंक मोबाईल नंबर" /></div>
+      <div id="docIdWrap" class="hid"><label id="docIdLbl">PAN / EPIC / वाहन / गट क्र.</label><input id="cDocNo" placeholder="नंबर टाका" /></div>
+      <div id="dobWrap"><label>जन्मतारीख / जन्मवर्ष (DOB)</label><input id="cDob" placeholder="DD-MM-YYYY किंवा YYYY" /></div>
+      <div id="relWrap" class="hid"><label>वडील / पतीचे नाव</label><input id="cRel" placeholder="पूर्ण नाव" /></div>
+      <div id="gatWrap" class="hid"><label id="gatLbl">गाव व ७/१२ गट क्रमांक</label><input id="cGat" placeholder="उदा. काळमवाडी, गट नं. ११४/२" /></div>
+      <div id="landBox" class="land-box hid">
+        <div style="font-weight:900;color:#15803D;font-size:13px;margin-bottom:4px;">📜 महाभूलेख पायरी-पायरीने निवडा (७/१२ व ८-अ):</div>
+        <div class="land-step">१) राज्य व विभाग (State &amp; Division) *</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <select id="lState" onchange="onLandStateChg()"><option value="महाराष्ट्र">महाराष्ट्र</option><option value="इतर राज्य">इतर राज्य</option></select>
+          <select id="lDiv" onchange="onLandDivChg()"></select>
+        </div>
+        <div id="lCustomStateWrap" class="hid"><input id="lStateCust" placeholder="राज्याचे नाव टाका" style="margin-top:6px;" oninput="updateLandPreview()" /></div>
+        <div class="land-step">२) जिल्हा निवडा (District) *</div>
+        <select id="lDist" onchange="onLandDistChg()"></select>
+        <div class="land-step">३) तालुका निवडा (Taluka) *</div>
+        <select id="lTal" onchange="onLandTalChg()"></select>
+        <div id="lCustomTalWrap" class="hid"><input id="lTalCust" placeholder="तालुक्याचे नाव लिहा *" style="margin-top:6px;" oninput="updateLandPreview()" /></div>
+        <div class="land-step">४) गाव निवडा / टाका (Village) *</div>
+        <select id="lVilSel" class="hid" onchange="onPickVilSel(this)" style="margin-bottom:5px;"></select>
+        <input id="lVil" placeholder="गावाचे नाव टाका (उदा. काळमवाडी)" oninput="updateLandPreview()" />
+        <div class="land-step">५) शोध प्रकार निवडा (Search By) *</div>
+        <div class="tabs" style="margin:4px 0 6px;">
+          <button type="button" id="sbGat" class="tab act" onclick="setLandSearch('सर्व्हे / गट क्र.')">🔢 सर्व्हे / गट क्र.</button>
+          <button type="button" id="sbKhata" class="tab" onclick="setLandSearch('खाते क्रमांक')">📒 खाते क्र. / नाव</button>
+        </div>
+        <div id="lQueryLbl" class="land-step">६) सर्व्हे क्र. / गट क्रमांक टाका *</div>
+        <input id="lQuery" placeholder="उदा. 114/2 किंवा 955, 979" oninput="updateLandPreview()" />
+        <div id="landPreview" class="land-prev">📍 जिल्हा → तालुका → गाव • गट क्र.</div>
+      </div>
+      <div id="addrWrap"><label>संपूर्ण पत्ता (गाव, तालुका, जिल्हा, पिनकोड)</label><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" /></div>
+      <div id="slotUploadsWrap"></div>
+    </div>
+
+    <div id="pdfUploadWrap" class="hid">
+      <label id="fileLbl">मूळ PDF / कार्ड फोटो निवडा *</label>
+      <input id="cf" type="file" accept="application/pdf,image/*" onchange="onPickSinglePdf(this)" />
+      <div id="passWrap"><label>PDF पासवर्ड (असल्यास)</label><input id="cPass" placeholder="e-Aadhaar / e-PAN पासवर्ड" /></div>
+    </div>
+
+    <div id="payGateBox" style="margin-top:12px;border:1.5px solid #16A34A;background:#F0FDF4;border-radius:12px;padding:10px 11px;">
+      <div style="font-weight:900;color:#166534;font-size:13px;margin-bottom:4px;">💳 पेमेंट पडताळणी (Payment Verification) *</div>
+      <div style="font-size:11px;color:#B91C1C;font-weight:800;margin-bottom:6px;">⚠️ Payment Failed / Insufficient Funds असल्यास ऑर्डर स्वीकारली जाणार नाही!</div>
+      <div id="upiManualBox">
+        <a id="upiBtn" class="btn btn-pay" href="#" style="margin-top:4px;background:#1D4ED8;" onclick="onUpiPayClick()">💳 १) UPI ने ₹50 पेमेंट करा (GPay / PhonePe)</a>
+        <label>UPI UTR / Transaction ID (किमान ६-१२ अंक) *</label>
+        <input id="cUtr" placeholder="यशस्वी पेमेंटचा UTR क्रमांक टाका" />
+        <div id="payProofSlotWrap" style="margin-top:6px;"></div>
+        <label style="display:flex;align-items:flex-start;gap:6px;font-size:11px;margin-top:8px;color:#1E293B;">
+          <input id="chkPayOk" type="checkbox" style="width:auto;margin-top:2px;" />
+          <span>माझे पेमेंट यशस्वी (Paid) झाले आहे. Payment Failed असल्यास ऑर्डर रद्द होईल हे मला मान्य आहे.</span>
+        </label>
+      </div>
+      <button id="paySubmitBtn" class="btn btn-pay" onclick="payAndSubmit()">✅ २) पेमेंटसह ऑर्डर सबमिट करा</button>
+    </div>
+    <div id="errBox" style="color:#B91C1C;font-weight:800;margin-top:8px;font-size:13px;"></div>
+  </div>
+  <div id="doneBox" class="ok">
+    <h3>✅ ऑर्डर व पेमेंट नोंदवले गेले!</h3>
+    <div id="tkOut" style="font-size:28px;font-weight:900;margin:8px 0;"></div>
+    <p>तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
+    <button type="button" onclick="setPortalPage('track', tkOut.textContent.replace('#',''))" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 ऑर्डर स्टेटस / डाउनलोड पहा</button>
+  </div>
+  </div>
+
+  <div id="trackPageWrap" class="card hid">
+    <h3 style="margin:0 0 6px;color:#1D4ED8;">🔍 ऑर्डर स्टेटस व तयार PDF डाउनलोड</h3>
+    <p style="font-size:12px;color:#475569;margin:0 0 8px;">तुमचा १० अंकी WhatsApp मोबाईल नंबर किंवा टोकन क्रमांक (उदा. <b>WEB-100</b>) टाका:</p>
+    <div style="display:flex;gap:6px;">
+      <input id="trackQIn" placeholder="मोबाईल क्र. किंवा WEB-100" style="flex:1;" />
+      <button type="button" onclick="runTrackSearch()" style="flex:0 0 auto;padding:0 14px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 शोधा</button>
+    </div>
+    <div id="trackOut" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="shopFooter" style="margin-top:14px;padding:11px;border-radius:12px;background:#FFF;border:1px solid #CBD5E1;font-size:12px;color:#334155;">
+    <div id="shopAddrTxt" style="font-weight:800;">🏪 PARTH ONLINE SEVA • महा-ई-सेवा केंद्र</div>
+    <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
+  </div>
+
+  <div id="sigModal" class="hid" style="position:fixed;inset:0;z-index:99;background:rgba(15,23,42,0.72);display:flex;align-items:center;justify-content:center;padding:14px;">
+    <div style="background:#FFF;border-radius:16px;padding:14px;width:100%;max-width:400px;">
+      <div style="font-weight:900;color:#1D4ED8;margin-bottom:4px;">✍️ पांढऱ्या बॉक्समध्ये बोटाने सही करा</div>
+      <div style="font-size:11px;color:#64748B;margin-bottom:8px;">काळ्या शाईत स्पष्ट सही काढून 'सही जोडा' दाबा.</div>
+      <canvas id="sigCanvas" width="360" height="170" style="width:100%;height:170px;border:2px dashed #94A3B8;border-radius:10px;background:#FFF;touch-action:none;"></canvas>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button type="button" onclick="clearSigPad()" style="flex:1;padding:10px;border:1px solid #CBD5E1;border-radius:10px;background:#F8FAFC;font-weight:800;cursor:pointer;">🧹 साफ करा</button>
+        <button type="button" onclick="saveSigPad()" style="flex:1;padding:10px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-weight:900;cursor:pointer;">✅ सही जोडा</button>
+        <button type="button" onclick="closeSigModal()" style="padding:10px 12px;border:none;border-radius:10px;background:#FEE2E2;color:#DC2626;font-weight:900;cursor:pointer;">✕</button>
+      </div>
+    </div>
+  </div>
+<script>
+let CFG = { shop: "PARTH ONLINE SEVA", upi: "", razorpayEnabled: false, cards: [], villages: [] };
+let SEL = null, SUB = null, MODE = "no_pdf", CAT = "all";
+function getActiveCard() {
+  if (!SEL) return null;
+  if (!SUB) return SEL;
+  return {
+    ...SEL,
+    lbl: `${SEL.lbl} — ${SUB.lbl}`,
+    rate: SUB.rate != null ? SUB.rate : SEL.rate,
+    defMode: SUB.mode || SEL.defMode,
+    feeNote: SUB.feeNote || SEL.feeNote,
+    docs: Array.isArray(SUB.docs) ? SUB.docs : SEL.docs,
+    docSlots: Array.isArray(SUB.docSlots) ? SUB.docSlots : SEL.docSlots,
+    docIdLbl: SUB.docIdLbl || "",
+    docIdPh: SUB.docIdPh || "",
+    docIdReq: !!SUB.docIdReq,
+    hideAad: !!SUB.hideAad,
+    hideLmob: !!SUB.hideLmob
+  };
+}
+function getSlotKey() { return SEL ? (SEL.id + (SUB ? "_" + SUB.sid : "")) : ""; }
+const SLOT_FILES = {};
+const SLOT_PROOFS = {};
+let SINGLE_PDF = null;
+let PAY_PROOF = null;
+let UPI_CLICKED = false;
+let MH_GEO = { "पुणे विभाग": { "सांगली": ["वाळवा (इस्लामपूर)", "शिराळा", "मिरज", "तासगाव", "पलूस", "कडेगाव", "खानापूर (विटा)", "आटपाडी", "कवठेमहांकाळ", "जत"] } };
+let MH_VILS = {};
+let LAND_SB = "सर्व्हे / गट क्र.";
+
+function normTal(s) {
+  return String(s || "").split("(")[0].trim().replace(/\s+/g, "").replace(/ू/g, "ु").replace(/ी/g, "ि").replace(/ई/g, "इ").replace(/े/g, "ा").replace(/ळ्/g, "ळ").replace(/ड/g, "ल").replace(/ळ/g, "ल");
+}
+function findTalVillages(dist, tal) {
+  const dm = MH_VILS[dist];
+  if (!dm || !tal) return [];
+  if (Array.isArray(dm[tal])) return dm[tal];
+  const nt = normTal(tal);
+  for (const k of Object.keys(dm)) {
+    if (normTal(k) === nt) return dm[k];
+  }
+  return [];
+}
+function populateLandVillages() {
+  const dist = lDist.value, tal = lTal.value === "__custom__" ? "" : lTal.value;
+  const list = lState.value === "महाराष्ट्र" ? findTalVillages(dist, tal) : [];
+  const localVils = (Array.isArray(CFG.villages) ? CFG.villages : []).map((v) => v.name).filter(Boolean);
+  const seen = new Set();
+  const opts = [];
+  if (list.length) {
+    opts.push(`<option value="">-- ${tal} मधून गाव निवडा (${list.length} गावे) --</option>`);
+    list.forEach((v) => { if (!seen.has(v)) { seen.add(v); opts.push(`<option value="${v}">${v}</option>`); } });
+  } else {
+    opts.push(`<option value="">-- खाली गावाचे नाव लिहा --</option>`);
+    localVils.forEach((v) => { if (!seen.has(v)) { seen.add(v); opts.push(`<option value="${v}">⭐ ${v}</option>`); } });
+  }
+  opts.push(`<option value="__other__">✍️ यादीत नाही — स्वतः गावाचे नाव लिहा</option>`);
+  lVilSel.className = "";
+  lVilSel.innerHTML = opts.join("");
+}
+function onPickVilSel(sel) {
+  if (sel.value === "__other__") { lVil.value = ""; lVil.focus(); }
+  else if (sel.value) lVil.value = sel.value;
+  updateLandPreview();
+}
+function initLandGeo() {
+  const divs = Object.keys(MH_GEO);
+  lDiv.innerHTML = divs.map((d) => `<option value="${d}">${d}</option>`).join("");
+  if (MH_GEO["पुणे विभाग"]) lDiv.value = "पुणे विभाग";
+  onLandDivChg();
+}
+function onLandStateChg() {
+  const isMh = lState.value === "महाराष्ट्र";
+  lDiv.disabled = !isMh; lDist.disabled = !isMh; lTal.disabled = !isMh;
+  lCustomStateWrap.className = isMh ? "hid" : "";
+  populateLandVillages();
+  updateLandPreview();
+}
+function onLandDivChg() {
+  const dists = Object.keys(MH_GEO[lDiv.value] || {});
+  lDist.innerHTML = dists.map((d) => `<option value="${d}">${d}</option>`).join("");
+  if (dists.includes("सांगली")) lDist.value = "सांगली";
+  onLandDistChg();
+}
+function onLandDistChg() {
+  const tals = (MH_GEO[lDiv.value] && MH_GEO[lDiv.value][lDist.value]) || [];
+  lTal.innerHTML = tals.map((t) => `<option value="${t}">${t}</option>`).join("") + `<option value="__custom__">✍️ इतर तालुका (स्वतः लिहा)</option>`;
+  onLandTalChg();
+}
+function onLandTalChg() {
+  lCustomTalWrap.className = lTal.value === "__custom__" ? "" : "hid";
+  lVil.value = "";
+  populateLandVillages();
+  updateLandPreview();
+}
+function setLandSearch(sb) {
+  LAND_SB = sb;
+  sbGat.className = "tab" + (sb === "सर्व्हे / गट क्र." ? " act" : "");
+  sbKhata.className = "tab" + (sb === "खाते क्रमांक" ? " act" : "");
+  lQueryLbl.textContent = sb === "खाते क्रमांक" ? "६) ८-अ खाते क्रमांक किंवा पहिले नाव *" : "६) सर्व्हे क्र. / गट क्रमांक टाका *";
+  lQuery.placeholder = sb === "खाते क्रमांक" ? "उदा. खाते क्र. 412 किंवा नाव" : "उदा. 114/2 किंवा 955, 979";
+  updateLandPreview();
+}
+function getLandFields() {
+  const st = lState.value === "महाराष्ट्र" ? "महाराष्ट्र" : (lStateCust.value.trim() || "इतर राज्य");
+  const tal = lTal.value === "__custom__" ? lTalCust.value.trim() : lTal.value;
+  return {
+    state: st, division: st === "महाराष्ट्र" ? lDiv.value : "",
+    district: st === "महाराष्ट्र" ? lDist.value : "",
+    taluka: tal, village: lVil.value.trim(), searchBy: LAND_SB, query: lQuery.value.trim()
+  };
+}
+function updateLandPreview() {
+  const f = getLandFields();
+  landPreview.textContent = `📍 ${f.division || f.state} → ${f.district || "-"} → ${f.taluka || "-"} → ${f.village || "गाव"} • ${f.searchBy}: ${f.query || "-"}`;
+}
+
+const CATS = [
+  { id: "all", lbl: "सर्व सेवा" },
+  { id: "online", lbl: "🌐 नवीन अर्ज / ७-१२" },
+  { id: "card", lbl: "🪪 कार्ड / PVC" },
+  { id: "cert", lbl: "🏛️ सेतू दाखले" },
+  { id: "biz", lbl: "🏢 बिझनेस / कर / राजपत्र" }
+];
+
+function setCat(c) { CAT = c; render(); }
+
+function setMode(m) {
+  MODE = m;
+  tabPdf.className = "tab" + (m === "pdf" ? " act" : "");
+  tabNoPdf.className = "tab" + (m === "no_pdf" ? " act" : "");
+  noPdfFields.className = m === "no_pdf" ? "" : "hid";
+  pdfUploadWrap.className = m === "pdf" ? "" : "hid";
+  render();
+}
+
+async function readB64(f) {
+  const raw = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(f); });
+  if (!String(f.type || "").startsWith("image/") || typeof Image !== "function") return raw;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1100;
+      let w = img.width, h = img.height;
+      if (w <= maxDim && h <= maxDim && raw.length < 350000) return resolve(raw);
+      if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+      else if (h >= w && h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const cx = cv.getContext("2d"); cx.fillStyle = "#FFF"; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
+      resolve(cv.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw;
+  });
+}
+
+let SIG_TARGET = null, SIG_DRAWING = false;
+function openSigModal(key, idx) {
+  SIG_TARGET = { key, idx };
+  sigModal.className = "";
+  clearSigPad();
+  const cx = sigCanvas.getContext("2d");
+  if (!sigCanvas._wired) {
+    sigCanvas._wired = true;
+    const pt = (e) => {
+      const r = sigCanvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: (t.clientX - r.left) * (sigCanvas.width / r.width), y: (t.clientY - r.top) * (sigCanvas.height / r.height) };
+    };
+    const start = (e) => { e.preventDefault(); SIG_DRAWING = true; const p = pt(e); cx.beginPath(); cx.moveTo(p.x, p.y); };
+    const move = (e) => { if (!SIG_DRAWING) return; e.preventDefault(); const p = pt(e); cx.lineWidth = 3; cx.lineCap = "round"; cx.strokeStyle = "#0F172A"; cx.lineTo(p.x, p.y); cx.stroke(); };
+    const end = () => { SIG_DRAWING = false; };
+    sigCanvas.addEventListener("mousedown", start); sigCanvas.addEventListener("mousemove", move); window.addEventListener("mouseup", end);
+    sigCanvas.addEventListener("touchstart", start, { passive: false }); sigCanvas.addEventListener("touchmove", move, { passive: false }); window.addEventListener("touchend", end);
+  }
+}
+function clearSigPad() {
+  const cx = sigCanvas.getContext("2d"); cx.fillStyle = "#FFF"; cx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
+}
+function closeSigModal() { sigModal.className = "hid"; SIG_TARGET = null; }
+function saveSigPad() {
+  if (!SIG_TARGET || !SEL) return;
+  const { key, idx } = SIG_TARGET;
+  const sk = getSlotKey() + "__" + idx;
+  const dataUrl = sigCanvas.toDataURL("image/png");
+  const pf = SLOT_PROOFS[sk];
+  SLOT_FILES[sk] = { key, name: `[${pf ? key + ": " + pf : key}] Digital_Sign.png`, mime: "image/png", kb: Math.max(1, Math.round(dataUrl.length * 0.75 / 1024)), dataUrl };
+  closeSigModal();
+  renderSlots();
+}
+
+function setPortalPage(pg, preQ = "") {
+  const isTrk = pg === "track";
+  orderPageWrap.className = isTrk ? "hid" : "";
+  trackPageWrap.className = isTrk ? "card" : "card hid";
+  navOrderBtn.style.background = isTrk ? "#FFF" : "#1D4ED8"; navOrderBtn.style.color = isTrk ? "#0F172A" : "#FFF";
+  navTrackBtn.style.background = isTrk ? "#1D4ED8" : "#FFF"; navTrackBtn.style.color = isTrk ? "#FFF" : "#0F172A";
+  if (isTrk && preQ) { trackQIn.value = preQ; runTrackSearch(); }
+}
+
+async function runTrackSearch() {
+  const q = (trackQIn.value || "").trim();
+  if (!q) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">कृपया मोबाईल क्र. किंवा टोकन टाका.</div>`; return; }
+  trackOut.innerHTML = `<div style="font-size:12px;color:#475569;">⏳ तपासत आहे...</div>`;
+  const r = await fetch(`/api/track?q=${encodeURIComponent(q)}`);
+  const j = await r.json();
+  if (!j.ok) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">${j.error}</div>`; return; }
+  if (!j.orders.length) { trackOut.innerHTML = `<div style="color:#64748B;font-size:12px;padding:10px;text-align:center;">कोणतीही ऑर्डर सापडली नाही.</div>`; return; }
+  trackOut.innerHTML = j.orders.map((o) => {
+    const col = o.status === "Done" ? "#15803D" : (o.status === "Processing" ? "#1D4ED8" : "#D97706");
+    const stLbl = o.status === "Done" ? "✅ पूर्ण झाले" : (o.status === "Processing" ? "⚙️ प्रक्रिया सुरू" : "⏳ प्रलंबित");
+    return `<div style="border:1px solid #CBD5E1;border-left:4px solid ${col};border-radius:10px;padding:10px;margin-bottom:8px;background:#F8FAFC;">
+      <div style="font-weight:900;font-size:14px;">#${o.token} • ${o.cardLabel} (₹${o.rate})</div>
+      <div style="font-size:12px;margin-top:3px;">👤 ${o.customerName} • <b style="color:${col};">${stLbl}</b></div>
+      ${o.statusNote ? `<div style="font-size:12px;color:#1E3A8A;margin-top:3px;">💬 ${o.statusNote}</div>` : ""}
+      ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(q)}">⬇️ तयार PDF डाउनलोड करा (${o.readyFileName || "Card.pdf"})</a>` : ""}
+    </div>`;
+  }).join("");
+}
+
+async function onPickSlotFile(key, idx, inp) {
+  const f = inp.files && inp.files[0];
+  if (!f || !SEL) return;
+  const sk = getSlotKey() + "__" + idx;
+  const dataUrl = await readB64(f);
+  const pf = SLOT_PROOFS[sk];
+  SLOT_FILES[sk] = {
+    key,
+    name: `[${pf ? key + ": " + pf : key}] ${f.name}`,
+    mime: f.type || "application/pdf",
+    kb: Math.max(1, Math.round(f.size / 1024)),
+    dataUrl
+  };
+  inp.value = "";
+  renderSlots();
+}
+
+function onPickSlotProof(key, idx, sel) {
+  if (!SEL) return;
+  const sk = getSlotKey() + "__" + idx;
+  SLOT_PROOFS[sk] = sel.value;
+  const ex = SLOT_FILES[sk];
+  if (ex) {
+    const rawName = ex.name.replace(/^\[[^\]]+\]\s*/, "");
+    ex.name = `[${sel.value ? key + ": " + sel.value : key}] ${rawName}`;
+  }
+  renderSlots();
+}
+
+function rmSlotFile(idx) {
+  if (!SEL) return;
+  delete SLOT_FILES[getSlotKey() + "__" + idx];
+  renderSlots();
+}
+
+async function onPickSinglePdf(inp) {
+  const f = inp.files && inp.files[0];
+  if (!f) { SINGLE_PDF = null; return; }
+  SINGLE_PDF = { name: f.name, mime: f.type || "application/pdf", dataUrl: await readB64(f) };
+}
+
+function onUpiPayClick() {
+  UPI_CLICKED = true;
+}
+
+async function onPickPayProof(inp) {
+  const f = inp.files && inp.files[0];
+  if (!f) return;
+  PAY_PROOF = { name: f.name, kb: Math.max(1, Math.round(f.size / 1024)), dataUrl: await readB64(f) };
+  inp.value = "";
+  renderPayProof();
+}
+
+function rmPayProof() { PAY_PROOF = null; renderPayProof(); }
+
+function renderPayProof() {
+  if (!payProofSlotWrap) return;
+  payProofSlotWrap.innerHTML = `<div class="slot-box ${PAY_PROOF ? "done" : ""}">
+    <div class="slot-meta">
+      <div class="slot-lbl">💳 पेमेंट यशस्वी (Success) स्क्रीनशॉट *</div>
+      <div class="slot-st">${PAY_PROOF ? `✅ ${PAY_PROOF.name} (${PAY_PROOF.kb} KB)` : "Failed स्क्रीनशॉट चालणार नाही — Paid स्क्रीनशॉट जोडा"}</div>
+    </div>
+    ${PAY_PROOF ? `<button type="button" class="slot-rm" onclick="rmPayProof()">✕</button>` : ""}
+    <label class="slot-btn" style="margin:0;">📁 ${PAY_PROOF ? "बदला" : "जोडा"}<input type="file" accept="image/*,application/pdf" class="hid" onchange="onPickPayProof(this)" /></label>
+  </div>`;
+}
+
+function renderSlots() {
+  const act = getActiveCard();
+  if (!act) return;
+  const slots = Array.isArray(act.docSlots) ? act.docSlots : [];
+  if (MODE !== "no_pdf" || !slots.length) {
+    slotUploadsWrap.innerHTML = "";
+    return;
+  }
+  const skPrefix = getSlotKey();
+  slotUploadsWrap.innerHTML = `<div style="font-size:12px;font-weight:900;color:#1D4ED8;margin:10px 0 2px;">📎 या कामासाठी आवश्यक कागदपत्रे अपलोड करा:</div>` +
+    slots.map((s, idx) => {
+      const f = SLOT_FILES[skPrefix + "__" + idx];
+      const safeKey = String(s.k || "").replace(/'/g, "");
+      const opts = Array.isArray(s.proofOpts) ? s.proofOpts : null;
+      const curPf = SLOT_PROOFS[skPrefix + "__" + idx] || "";
+      const selHtml = opts
+        ? `<select style="margin:5px 0 3px;padding:7px;font-size:13px;" onchange="onPickSlotProof('${safeKey}',${idx},this)"><option value="">-- Please Select Proof (पुरावा निवडा) --</option>${opts.map((o) => `<option value="${o.replace(/"/g, "&quot;")}" ${curPf === o ? "selected" : ""}>${o}</option>`).join("")}</select>`
+        : "";
+      const isSignSlot = /सही|sign/i.test(safeKey + " " + s.l);
+      const sigBtn = isSignSlot ? `<button type="button" class="slot-btn" style="margin:0;background:#FEF3C7;border-color:#F59E0B;color:#B45309;" onclick="openSigModal('${safeKey}',${idx})">✍️ सही करा</button>` : "";
+      return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;">
+        <div class="slot-meta">
+          <div class="slot-lbl">${s.l}</div>
+          ${selHtml}
+          <div class="slot-st">${f ? `✅ ${f.name} (${f.kb} KB)` : "अद्याप अपलोड केले नाही"}</div>
+        </div>
+        ${f ? `<button type="button" class="slot-rm" onclick="rmSlotFile(${idx})">✕</button>` : ""}
+        ${sigBtn}
+        <label class="slot-btn" style="margin:0;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickSlotFile('${safeKey}',${idx},this)" /></label>
+      </div>`;
+    }).join("");
+}
+
+function render() {
+  shopTitle.textContent = "🪪 " + CFG.shop;
+  catBar.innerHTML = CATS.map((c) =>
+    `<button type="button" class="cat ${CAT === c.id ? "act" : ""}" onclick="setCat('${c.id}')">${c.lbl}</button>`
+  ).join("");
+  const vis = CAT === "all" ? CFG.cards : CFG.cards.filter((c) => c.cat === CAT);
+  cardsGrid.innerHTML = vis.map((c) =>
+    `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}')"><span class="ic">${c.ic}</span>${c.lbl}<span class="pr">₹${c.rate}</span></div>`
+  ).join("");
+  const act = getActiveCard();
+  if (act) {
+    selCardTitle.textContent = `निवडलेली सेवा: ${act.ic} ${act.lbl} (₹${act.rate})`;
+    const subs = Array.isArray(SEL.subOpts) ? SEL.subOpts : [];
+    subOptBox.className = subs.length ? "" : "hid";
+    subOptBar.innerHTML = subs.map((s) =>
+      `<button type="button" class="subp ${SUB && SUB.sid === s.sid ? "act" : ""}" onclick="pickSub('${s.sid}')">${s.lbl} (₹${s.rate})</button>`
+    ).join("");
+    const docsHtml = (act.docs && act.docs.length)
+      ? `<div><b>📋 लागणारी कागदपत्रे:</b><ul>${act.docs.map((d) => `<li>${d}</li>`).join("")}</ul></div>`
+      : "";
+    reqDocsBox.innerHTML = `<div class="fee">💰 एकूण खर्च: ₹${act.rate}${act.feeNote ? " — " + act.feeNote : ""}</div>${docsHtml}`;
+    upiManualBox.className = CFG.razorpayEnabled ? "hid" : "";
+    if (!CFG.razorpayEnabled) {
+      upiBtn.textContent = `💳 १) UPI ने ₹${act.rate} पेमेंट करा`;
+      upiBtn.href = CFG.upi ? `upi://pay?pa=${encodeURIComponent(CFG.upi)}&pn=${encodeURIComponent(CFG.shop)}&am=${act.rate}&cu=INR&tn=${encodeURIComponent(act.lbl)}` : "#";
+      upiBtn.style.opacity = CFG.upi ? "1" : "0.65";
+      renderPayProof();
+    }
+    paySubmitBtn.textContent = CFG.razorpayEnabled ? `💳 ₹${act.rate} Razorpay ने पेमेंट करा + ऑर्डर पाठवा` : `✅ २) पेमेंट प्रूफसह ₹${act.rate} ऑर्डर पाठवा`;
+    const id = act.id;
+    const isLand = (id === "satbara" || id === "aath_a");
+    aadWrap.className = (isLand || act.hideAad) ? "hid" : "";
+    lmobWrap.className = (isLand || act.hideLmob) ? "hid" : "";
+    dobWrap.className = isLand ? "hid" : "";
+    addrWrap.className = isLand ? "hid" : "";
+    gatWrap.className = (id === "farmercard") ? "" : "hid";
+    landBox.className = (isLand && MODE === "no_pdf") ? "land-box" : "land-box hid";
+    if (isLand) setLandSearch(id === "aath_a" ? "खाते क्रमांक" : "सर्व्हे / गट क्र.");
+    relWrap.className = ["pan", "newpan", "voterpvc", "newvoter", "mahasarathi", "income", "domicile", "caste", "ncl", "gazette"].includes(id) ? "" : "hid";
+    const showDocId = !!(act.docIdLbl || ["pan", "voterpvc", "rcdl", "rationcard", "abha", "eshram", "ayushman", "income", "caste", "ncl", "shopact", "udyam", "fssai", "gst", "itr", "gazette"].includes(id));
+    docIdWrap.className = showDocId ? "" : "hid";
+    docIdLbl.textContent = act.docIdLbl ? act.docIdLbl
+      : id === "income" ? "वार्षिक उत्पन्न व कारण (उदा. ₹90,000 शिक्षण)"
+      : id === "caste" || id === "ncl" ? "जात / पोटजात व तालुका"
+      : ["shopact", "udyam", "fssai", "gst"].includes(id) ? "व्यवसाय / दुकानाचे नाव व प्रकार *"
+      : id === "itr" ? "आर्थिक वर्ष व अंदाजे वार्षिक उत्पन्न"
+      : id === "gazette" ? "जुने नाव आणि नवीन नाव (राजपत्र) *"
+      : id === "pan" ? "PAN नंबर (डाउनलोडसाठी)"
+      : id === "voterpvc" ? "मतदार EPIC नंबर"
+      : id === "rcdl" ? "गाडी / DL नंबर *"
+      : id === "rationcard" ? "रेशन कार्ड १२ अंकी नंबर"
+      : "ABHA / UAN / PM-JAY नंबर";
+    cDocNo.placeholder = act.docIdPh || "नंबर किंवा तपशील टाका";
+    renderSlots();
+  }
+}
+
+function pick(id) {
+  SEL = CFG.cards.find((x) => x.id === id) || CFG.cards[0];
+  SUB = (Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null;
+  setMode(SUB?.mode || SEL?.defMode || "no_pdf");
+}
+
+function pickSub(sid) {
+  if (!SEL || !Array.isArray(SEL.subOpts)) return;
+  SUB = SEL.subOpts.find((s) => s.sid === sid) || SEL.subOpts[0];
+  setMode(SUB?.mode || SEL?.defMode || "no_pdf");
+}
+
+fetch("/mh-geo.json").then((r) => r.json()).then((g) => { if (g && g["पुणे विभाग"]) MH_GEO = g; initLandGeo(); }).catch(initLandGeo);
+fetch("/mh-villages.json").then((r) => r.json()).then((v) => { if (v && v["सांगली"]) MH_VILS = v; populateLandVillages(); }).catch(() => {});
+fetch("/api/config").then((r) => r.json()).then((d) => {
+  CFG = d;
+  if (d.banner && typeof schemeBanner !== "undefined") schemeBanner.textContent = d.banner;
+  if (typeof shopAddrTxt !== "undefined") {
+    shopAddrTxt.textContent = `🏪 ${d.shop || "PARTH ONLINE SEVA"}${d.address ? " • " + d.address : ""}`;
+    const links = [];
+    if (d.phone) {
+      const d10 = String(d.phone).replace(/\D/g, "").slice(-10);
+      links.push(`<a href="tel:${d10}" style="padding:5px 10px;border-radius:8px;background:#EFF6FF;color:#1D4ED8;font-weight:800;text-decoration:none;">📞 कॉल करा (${d10})</a>`);
+      links.push(`<a target="_blank" href="https://wa.me/91${d10}?text=${encodeURIComponent("नमस्कार, मला ऑनलाईन सेवेबद्दल मदत हवी आहे.")}" style="padding:5px 10px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:800;text-decoration:none;">📲 WhatsApp मदत</a>`);
+    }
+    if (d.mapUrl) links.push(`<a target="_blank" href="${d.mapUrl}" style="padding:5px 10px;border-radius:8px;background:#FEF3C7;color:#B45309;font-weight:800;text-decoration:none;">📍 Google Map</a>`);
+    shopLinksRow.innerHTML = links.join("");
+  }
+  SEL = CFG.cards.find((c) => c.id === "newpan") || CFG.cards[0];
+  SUB = (Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null;
+  initLandGeo();
+  setMode(SUB?.mode || SEL?.defMode || "no_pdf");
+  if (typeof location !== "undefined" && location.pathname === "/track") setPortalPage("track");
+});
+
+function getCurrentAttachments() {
+  if (MODE === "pdf") return SINGLE_PDF ? [SINGLE_PDF] : [];
+  const act = getActiveCard();
+  const slots = Array.isArray(act?.docSlots) ? act.docSlots : [];
+  const skPrefix = getSlotKey();
+  const list = [];
+  slots.forEach((_, idx) => {
+    const f = SLOT_FILES[skPrefix + "__" + idx];
+    if (f) list.push({ name: f.name, mime: f.mime, dataUrl: f.dataUrl });
+  });
+  return list;
+}
+
+async function sendFinalOrder(extra = {}) {
+  const act = getActiveCard();
+  const name = cName.value.trim(), mob = cMob.value.replace(/\D/g, "").slice(-10);
+  const atts = getCurrentAttachments();
+  const first = atts[0] || {};
+  const isLand = act && (act.id === "satbara" || act.id === "aath_a");
+  const lf = getLandFields();
+  const skPrefix = getSlotKey() + "__";
+  const allProofs = Object.keys(SLOT_PROOFS).filter((k) => k.startsWith(skPrefix) && SLOT_PROOFS[k]).map((k) => SLOT_PROOFS[k]).join(", ");
+  const details = isLand ? {
+    state: lf.state, division: lf.division, district: lf.district, taluka: lf.taluka,
+    village: lf.village, searchBy: lf.searchBy, docNo: lf.query,
+    gatNo: `${lf.village}, ता. ${lf.taluka}, जि. ${lf.district}`
+  } : {
+    aadhaarNo: cAadhaar.value.replace(/\D/g, ""),
+    linkedMobile: cLinkedMob.value.replace(/\D/g, "").slice(-10) || mob,
+    docNo: cDocNo.value.trim(), dob: cDob.value.trim(),
+    dobProof: allProofs,
+    fatherName: cRel.value.trim(), gatNo: cGat.value.trim(), address: cAddr.value.trim()
+  };
+  const res = await fetch("/api/submit-order", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: act.rate,
+      customerName: name, mobile: mob,
+      password: cPass.value.trim(), utr: cUtr.value.trim(),
+      fileName: atts.map((a) => a.name).join(", "),
+      mime: first.mime || "", dataUrl: first.dataUrl || "",
+      payProofUrl: PAY_PROOF ? PAY_PROOF.dataUrl : "",
+      attachments: atts, details, ...extra
+    })
+  });
+  const j = await res.json();
+  if (j.ok) {
+    formCard.style.display = "none";
+    doneBox.style.display = "block";
+    tkOut.textContent = "#" + j.token;
+  } else {
+    errBox.textContent = j.error || "सबमिट करताना त्रुटी";
+    paySubmitBtn.disabled = false;
+  }
+}
+
+async function payAndSubmit() {
+  errBox.textContent = "";
+  const act = getActiveCard();
+  const name = cName.value.trim(), mob = cMob.value.replace(/\D/g, "").slice(-10);
+  const aad = cAadhaar.value.replace(/\D/g, "");
+  const isLand = act && (act.id === "satbara" || act.id === "aath_a");
+  const atts = getCurrentAttachments();
+  if (!name || mob.length !== 10 || (MODE === "pdf" && !atts.length)) {
+    errBox.textContent = MODE === "pdf" ? "नाव, १० अंकी WhatsApp नंबर व PDF/फोटो आवश्यक आहे." : "नाव व १० अंकी WhatsApp नंबर आवश्यक आहे.";
+    return;
+  }
+  if (MODE === "no_pdf" && isLand) {
+    const lf = getLandFields();
+    if (!lf.taluka || !lf.village || !lf.query) {
+      errBox.textContent = "कृपया तालुका, गाव आणि सर्व्हे / गट / खाते क्रमांक निवडा व भरा.";
+      return;
+    }
+  }
+  if (MODE === "no_pdf" && !isLand) {
+    if (act.docIdReq && !cDocNo.value.trim()) {
+      errBox.textContent = `⚠️ कृपया '${act.docIdLbl}' भरा!`;
+      return;
+    }
+    const slots = Array.isArray(act?.docSlots) ? act.docSlots : [];
+    const skPrefix = getSlotKey();
+    for (let i = 0; i < slots.length; i++) {
+      if (Array.isArray(slots[i].proofOpts) && !SLOT_PROOFS[skPrefix + "__" + i]) {
+        errBox.textContent = `⚠️ कृपया '${slots[i].l}' साठी कोणता पुरावा जोडताय ते यादीतून निवडा!`;
+        return;
+      }
+      if (String(slots[i].l || "").includes("*") && !SLOT_FILES[skPrefix + "__" + i]) {
+        errBox.textContent = `⚠️ कृपया आवश्यक कागदपत्र अपलोड करा: ${slots[i].l}`;
+        return;
+      }
+    }
+    if (!act.hideAad && aad.length < 12 && !cDocNo.value.trim() && !atts.length) {
+      errBox.textContent = "कृपया १२ अंकी आधार नंबर किंवा आवश्यक कागदपत्र निवडा.";
+      return;
+    }
+  }
+  if (!CFG.razorpayEnabled) {
+    const utrClean = cUtr.value.replace(/[^0-9A-Za-z]/g, "");
+    if (utrClean.length < 6) {
+      errBox.textContent = "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI ने पेमेंट करून किमान ६-१२ अंकी UTR क्रमांक टाका.";
+      return;
+    }
+    if (!PAY_PROOF) {
+      errBox.textContent = "⚠️ कृपया पेमेंट यशस्वी (Payment Successful) झाल्याचा स्क्रीनशॉट अपलोड करा.";
+      return;
+    }
+    if (!chkPayOk.checked) {
+      errBox.textContent = "⚠️ कृपया 'माझे पेमेंट यशस्वी झाले आहे' चेकबॉक्स टिक करा.";
+      return;
+    }
+  }
+  paySubmitBtn.disabled = true;
+  if (CFG.razorpayEnabled && typeof Razorpay === "function") {
+    const ord = await (await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "" }) })).json();
+    if (ord.ok && ord.orderId) {
+      const rzp = new Razorpay({
+        key: ord.keyId, amount: ord.amount, currency: "INR",
+        name: CFG.shop, description: act.lbl, order_id: ord.orderId,
+        prefill: { name, contact: mob },
+        modal: { ondismiss: () => { errBox.textContent = "⚠️ पेमेंट रद्द केले — पेमेंट केल्याशिवाय ऑर्डर होणार नाही."; paySubmitBtn.disabled = false; } },
+        handler: (resp) => sendFinalOrder({ razorpayOrderId: resp.razorpay_order_id, razorpayPaymentId: resp.razorpay_payment_id, razorpaySignature: resp.razorpay_signature })
+      });
+      rzp.on("payment.failed", (r) => {
+        errBox.textContent = `❌ पेमेंट अयशस्वी (Payment Failed): ${r?.error?.description || "Insufficient funds / Declined"}. पेमेंटशिवाय ऑर्डर होणार नाही.`;
+        paySubmitBtn.disabled = false;
+      });
+      rzp.open();
+      return;
+    }
+    errBox.textContent = "⚠️ पेमेंट गेटवे सुरू होऊ शकला नाही. पुन्हा प्रयत्न करा.";
+    paySubmitBtn.disabled = false;
+    return;
+  }
+  await sendFinalOrder();
+}
+</script>
+</body>
+</html>
