@@ -37,7 +37,8 @@
     .slot-box.done .slot-st { color: #15803D; font-weight: 800; }
     .slot-btn { flex: 0 0 auto; background: #EFF6FF; border: 1px solid #93C5FD; color: #0b2543; border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
     .slot-rm { border: none; background: #FEE2E2; color: #DC2626; border-radius: 8px; padding: 6px 8px; font-weight: 900; cursor: pointer; }
-    .hid { display: none; }
+    .hid { display: none !important; }
+    .sig-modal { position: fixed; inset: 0; z-index: 99; background: rgba(15,23,42,0.72); display: flex; align-items: center; justify-content: center; padding: 14px; }
     label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin: 8px 0 4px; }
     input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 15px; background: #FFF; }
     .land-box { background: #F0FDF4; border: 1.5px solid #16A34A; border-radius: 12px; padding: 10px 11px; margin-top: 8px; }
@@ -171,7 +172,7 @@
     <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
   </div>
 
-  <div id="sigModal" class="hid" style="position:fixed;inset:0;z-index:99;background:rgba(15,23,42,0.72);display:flex;align-items:center;justify-content:center;padding:14px;">
+  <div id="sigModal" class="sig-modal hid">
     <div style="background:#FFF;border-radius:16px;padding:14px;width:100%;max-width:400px;">
       <div style="font-weight:900;color:#1D4ED8;margin-bottom:4px;">✍️ पांढऱ्या बॉक्समध्ये बोटाने सही करा</div>
       <div style="font-size:11px;color:#64748B;margin-bottom:8px;">काळ्या शाईत स्पष्ट सही काढून 'सही जोडा' दाबा.</div>
@@ -343,7 +344,7 @@ async function readB64(f) {
 let SIG_TARGET = null, SIG_DRAWING = false;
 function openSigModal(key, idx) {
   SIG_TARGET = { key, idx };
-  sigModal.className = "";
+  sigModal.className = "sig-modal";
   clearSigPad();
   const cx = sigCanvas.getContext("2d");
   if (!sigCanvas._wired) {
@@ -363,7 +364,7 @@ function openSigModal(key, idx) {
 function clearSigPad() {
   const cx = sigCanvas.getContext("2d"); cx.fillStyle = "#FFF"; cx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
 }
-function closeSigModal() { sigModal.className = "hid"; SIG_TARGET = null; }
+function closeSigModal() { sigModal.className = "sig-modal hid"; SIG_TARGET = null; }
 function saveSigPad() {
   if (!SIG_TARGET || !SEL) return;
   const { key, idx } = SIG_TARGET;
