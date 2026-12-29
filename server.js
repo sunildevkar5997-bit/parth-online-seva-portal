@@ -1740,6 +1740,8 @@ const DB = {
     banner: SHOP_BANNER
   },
   rates: {},
+  customCards: [],
+  customSubOpts: {},
   orders: []
 };
 const ORDERS = DB.orders;
@@ -1751,6 +1753,8 @@ function loadDb() {
       const parsed = JSON.parse(fs.readFileSync(DB_FILE, "utf8") || "{}");
       if (parsed.meta && typeof parsed.meta === "object") Object.assign(DB.meta, parsed.meta);
       if (parsed.rates && typeof parsed.rates === "object") Object.assign(DB.rates, parsed.rates);
+      if (Array.isArray(parsed.customCards)) DB.customCards = parsed.customCards;
+      if (parsed.customSubOpts && typeof parsed.customSubOpts === "object") DB.customSubOpts = parsed.customSubOpts;
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
@@ -1858,6 +1862,8 @@ async function hydrateCloudDb() {
     if (m && typeof m === "object") {
       if (m.meta && typeof m.meta === "object") Object.assign(DB.meta, m.meta);
       if (m.rates && typeof m.rates === "object") Object.assign(DB.rates, m.rates);
+      if (Array.isArray(m.customCards)) DB.customCards = m.customCards;
+      if (m.customSubOpts && typeof m.customSubOpts === "object") DB.customSubOpts = m.customSubOpts;
     }
     if (Array.isArray(o) && o.length) {
       DB.orders.length = 0;
@@ -1865,7 +1871,7 @@ async function hydrateCloudDb() {
     }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, orders: DB.orders.slice(0, 200) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, orders: DB.orders.slice(0, 200) }), "utf8");
     } catch {}
   } catch (e) {
     console.error("Cloud DB hydrate warn:", e.message);
@@ -1885,14 +1891,14 @@ function buildCompactOrdersForCloud() {
 async function saveDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, orders: DB.orders.slice(0, 200) }), "utf8");
+    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, orders: DB.orders.slice(0, 200) }), "utf8");
   } catch (e) {
     console.error("DB save warn:", e.message);
   }
   if (getCloudDbKind() !== "local") {
     try {
       await Promise.all([
-        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates }),
+        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts }),
         cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
       ]);
     } catch (e) {
@@ -1904,16 +1910,32 @@ loadDb();
 const cloudHydratePromise = hydrateCloudDb();
 
 function getEffectiveCards() {
-  return CARDS.map((c) => ({
-    ...c,
-    rate: Number(DB.rates[c.id] ?? c.rate) || c.rate,
-    subOpts: Array.isArray(c.subOpts)
-      ? c.subOpts.map((s) => ({
-          ...s,
-          rate: Number(DB.rates[`${c.id}__${s.sid}`] ?? s.rate) || s.rate
-        }))
-      : undefined
-  }));
+  const customList = Array.isArray(DB.customCards) ? DB.customCards : [];
+  const mergedBase = [...CARDS];
+  customList.forEach((cc) => {
+    if (cc && cc.id && !mergedBase.some((x) => x.id === cc.id)) {
+      mergedBase.push(cc);
+    }
+  });
+  const subMap = (DB.customSubOpts && typeof DB.customSubOpts === "object") ? DB.customSubOpts : {};
+  return mergedBase.map((c) => {
+    const baseSubs = Array.isArray(c.subOpts) ? c.subOpts : [];
+    const extraSubs = Array.isArray(subMap[c.id]) ? subMap[c.id] : [];
+    const allSubs = [...baseSubs];
+    extraSubs.forEach((es) => {
+      if (es && es.sid && !allSubs.some((x) => x.sid === es.sid)) allSubs.push(es);
+    });
+    return {
+      ...c,
+      rate: Number(DB.rates[c.id] ?? c.rate) || Number(c.rate) || 50,
+      subOpts: allSubs.length
+        ? allSubs.map((s) => ({
+            ...s,
+            rate: Number(DB.rates[`${c.id}__${s.sid}`] ?? s.rate) || Number(s.rate) || 50
+          }))
+        : undefined
+    };
+  });
 }
 
 function requireShopPin(req, res) {
@@ -2130,6 +2152,39 @@ async function notifyOwnerText(title, msg) {
   return { ok: sentVia.length > 0, sentVia, errors };
 }
 
+async function sendGreenApiFile(mobile10, urlFile, fileName, caption) {
+  const wa = getWaCreds();
+  const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
+  if (!wa.greenApiId || !wa.greenApiToken || mob.length !== 10 || !urlFile) {
+    return { ok: false, detail: "GreenAPI File: missing config" };
+  }
+  let host = "api.green-api.com";
+  try { if (wa.greenApiUrl) host = new URL(wa.greenApiUrl).hostname; } catch {}
+  const data = Buffer.from(JSON.stringify({
+    chatId: `91${mob}@c.us`,
+    urlFile: String(urlFile),
+    fileName: String(fileName || "ParthOnlineSeva.pdf"),
+    caption: String(caption || "")
+  }), "utf8");
+  return httpReqResult("GreenAPI-File", {
+    hostname: host,
+    path: `/waInstance${encodeURIComponent(wa.greenApiId)}/sendFileByUrl/${encodeURIComponent(wa.greenApiToken)}`,
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Content-Length": data.length }
+  }, data);
+}
+
+async function sendCustomerWaFile(phone, urlFile, fileName, caption) {
+  const digits = String(phone || "").replace(/\D/g, "").slice(-10);
+  if (digits.length !== 10 || !urlFile) return { ok: false };
+  const wa = getWaCreds();
+  if (wa.greenApiId && wa.greenApiToken) {
+    const r = await sendGreenApiFile(digits, urlFile, fileName, caption);
+    if (r && r.ok) return r;
+  }
+  return { ok: false };
+}
+
 async function sendCustomerWa(phone, msg) {
   const digits = String(phone || "").replace(/\D/g, "").slice(-10);
   if (digits.length !== 10) return { ok: false, detail: "Invalid customer phone" };
@@ -2191,10 +2246,17 @@ const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
 
-    if (req.method === "GET" && u.pathname === "/health") {
-      return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", orders: ORDERS.length, cloudDb: getCloudDbKind() });
-    }
     await cloudHydratePromise;
+    if (req.method === "GET" && (u.pathname === "/health" || u.pathname === "/api/health")) {
+      return sendJson(res, 200, {
+        ok: true,
+        service: "parth-online-seva-portal",
+        orders: ORDERS.length,
+        ratesCount: Object.keys(DB.rates).length,
+        customCards: (DB.customCards || []).length,
+        cloudDb: getCloudDbKind()
+      });
+    }
 
     if (req.method === "GET" && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
       const html = fs.readFileSync(path.join(__dirname, "public", "index.html"));
@@ -2236,8 +2298,35 @@ const server = http.createServer(async (req, res) => {
         razorpayKeyId: rzp.id,
         ratesCount: Object.keys(DB.rates).length,
         ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || 0,
+        customCards: Array.isArray(DB.customCards) ? DB.customCards : [],
+        customSubOpts: (DB.customSubOpts && typeof DB.customSubOpts === "object") ? DB.customSubOpts : {},
         cards: getEffectiveCards()
       });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/track/resubmit") {
+      const body = await readJsonBody(req, 12 * 1024 * 1024);
+      const ord = ORDERS.find((o) => o.id === body.id);
+      if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही." });
+      const qRaw = String(body.q || "").trim().toUpperCase().replace(/^#/, "");
+      const qDigits = qRaw.replace(/\D/g, "").slice(-10);
+      const okAuth = (qRaw && String(ord.token || "").toUpperCase() === qRaw) || (qDigits.length === 10 && String(ord.mobile || "").endsWith(qDigits));
+      if (!okAuth) return sendJson(res, 403, { ok: false, error: "ऑर्डर पडताळणी जुळली नाही." });
+      if (ord.status === "Done") return sendJson(res, 400, { ok: false, error: "ही ऑर्डर आधीच पूर्ण झाली आहे." });
+      if (body.dataUrl) {
+        const fObj = { name: String(body.fileName || "Reupload_Doc.jpg"), mime: String(body.mime || "image/jpeg"), dataUrl: String(body.dataUrl) };
+        ord.dataUrl = fObj.dataUrl;
+        ord.fileName = fObj.name;
+        ord.mime = fObj.mime;
+        ord.attachments = Array.isArray(ord.attachments) ? [fObj, ...ord.attachments.slice(0, 4)] : [fObj];
+      }
+      if (body.utr) ord.utr = String(body.utr).trim();
+      const noteTxt = String(body.note || "").trim();
+      ord.status = "Pending";
+      ord.statusNote = noteTxt ? `पुन्हा अपलोड: ${noteTxt}` : "ग्राहकाने दुरुस्त कागदपत्र पुन्हा अपलोड केले आहे";
+      await saveDb();
+      notifyOwnerText(`Resubmit #${ord.token}`, `🔁 ग्राहकाने पुन्हा कागदपत्र पाठवले! #${ord.token}\nनाव: ${ord.customerName} (${ord.mobile})\nसेवा: ${ord.cardLabel}\nटीप: ${ord.statusNote}`).catch(() => {});
+      return sendJson(res, 200, { ok: true });
     }
 
     if (req.method === "GET" && u.pathname === "/api/track") {
@@ -2479,9 +2568,43 @@ const server = http.createServer(async (req, res) => {
           }
         });
       }
+      if (Array.isArray(body.customCards)) {
+        DB.customCards = body.customCards
+          .filter((c) => c && typeof c.id === "string" && c.id.trim() && c.lbl)
+          .slice(0, 60)
+          .map((c) => ({
+            id: String(c.id).trim(),
+            cat: String(c.cat || "online").trim(),
+            ic: String(c.ic || "📄").trim(),
+            lbl: String(c.lbl).trim(),
+            rate: Math.max(0, Number(c.rate) || 50),
+            defMode: c.defMode === "pdf" ? "pdf" : "no_pdf",
+            feeNote: String(c.feeNote || "").trim(),
+            docs: Array.isArray(c.docs) ? c.docs.map(String) : ["आधार कार्ड"],
+            docSlots: Array.isArray(c.docSlots) && c.docSlots.length ? c.docSlots : [{ k: "आधार", l: "🪪 आधार कार्ड / पुरावा *" }]
+          }));
+        updatedRates = true;
+      }
+      if (body.customSubOpts && typeof body.customSubOpts === "object") {
+        const cleanSubs = {};
+        Object.entries(body.customSubOpts).forEach(([cid, list]) => {
+          if (!Array.isArray(list)) return;
+          const valid = list.filter((s) => s && s.sid && s.lbl).slice(0, 30).map((s) => ({
+            sid: String(s.sid).trim(),
+            lbl: String(s.lbl).trim(),
+            rate: Math.max(0, Number(s.rate) || 50),
+            mode: s.mode === "pdf" ? "pdf" : "no_pdf",
+            feeNote: String(s.feeNote || "").trim(),
+            docs: Array.isArray(s.docs) ? s.docs.map(String) : undefined
+          }));
+          if (valid.length) cleanSubs[cid] = valid;
+        });
+        DB.customSubOpts = cleanSubs;
+        updatedRates = true;
+      }
       if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();
       await saveDb();
-      return sendJson(res, 200, { ok: true, cardsCount: CARDS.length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
+      return sendJson(res, 200, { ok: true, cardsCount: getEffectiveCards().length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/test-whatsapp") {
@@ -2568,7 +2691,12 @@ const server = http.createServer(async (req, res) => {
       await saveDb();
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
-      sendCustomerWa(ord.mobile, `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) तयार झाले आहे ✅!\n📥 PDF डाउनलोड करण्यासाठी खालील लिंक उघडा:\n${trackUrl}`).catch(() => {});
+      const cap = `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) तयार झाले आहे ✅!\n📥 PDF डाउनलोड लिंक:\n${trackUrl}`;
+      sendCustomerWa(ord.mobile, cap).catch(() => {});
+      if (base && ord.readyFile && ord.readyFile.dataUrl) {
+        const directFileUrl = `${base}/api/order-result?id=${encodeURIComponent(ord.id)}&q=${encodeURIComponent(ord.token || "")}`;
+        sendCustomerWaFile(ord.mobile, directFileUrl, ord.readyFile.name || `${ord.token}.pdf`, `📄 *${ord.cardLabel}* (#${ord.token}) — ${DB.meta.shop || SHOP_NAME}`).catch(() => {});
+      }
       return sendJson(res, 200, { ok: true });
     }
 

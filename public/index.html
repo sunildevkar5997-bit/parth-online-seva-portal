@@ -874,11 +874,123 @@ async function runTrackSearch() {
       ${o.statusNote ? `<div style="font-size:12px;color:#1E3A8A;margin-top:3px;">💬 ${o.statusNote}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="cat" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="downloadPortalReceipt(${idx})">🧾 पावती डाउनलोड</button>
+        <button type="button" class="cat" style="background:#ECFDF5;border-color:#6EE7B7;color:#047857;" onclick="downloadTrackBillA4(${idx})">📄 पक्के A4 बिल</button>
         ${o.cardType ? `<button type="button" class="cat" style="background:#FFF7ED;border-color:#FDBA74;color:#C2410C;" onclick="jumpService('${String(o.cardType).replace(/'/g, "")}')">🔄 पुन्हा ऑर्डर</button>` : ""}
       </div>
+      ${o.status === "Reverted" ? `<div style="margin-top:8px;padding:9px;border-radius:10px;background:#FFF7ED;border:1.5px dashed #F97316;">
+        <div style="font-size:12px;font-weight:900;color:#C2410C;margin-bottom:5px;">🔁 दुरुस्ती / कागदपत्र पुन्हा अपलोड करा:</div>
+        <input id="trkReFile_${idx}" type="file" accept="image/*,application/pdf" style="padding:6px;font-size:12px;margin-bottom:5px;" />
+        <input id="trkReUtr_${idx}" placeholder="नवीन UTR क्रमांक (असल्यास)" style="padding:7px;font-size:12px;margin-bottom:5px;" />
+        <input id="trkReNote_${idx}" placeholder="टीप (ऐच्छिक)" style="padding:7px;font-size:12px;margin-bottom:6px;" />
+        <button type="button" id="trkReBtn_${idx}" class="btn" style="margin:0;padding:8px;font-size:12.5px;background:#EA580C;color:#FFF;" onclick="resubmitTrackOrder(${idx})">📤 दुरुस्त कागदपत्र पुन्हा पाठवा</button>
+        <div id="trkReMsg_${idx}" style="font-size:11.5px;font-weight:800;margin-top:4px;color:#15803D;"></div>
+      </div>` : ""}
       ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(q)}">⬇️ तयार PDF डाउनलोड करा (${o.readyFileName || "Card.pdf"})</a>` : ""}
     </div>`;
   }).join("");
+}
+
+async function resubmitTrackOrder(idx) {
+  const o = LAST_TRACK_ORDERS[idx];
+  if (!o) return;
+  const fInp = document.getElementById("trkReFile_" + idx);
+  const utrInp = document.getElementById("trkReUtr_" + idx);
+  const noteInp = document.getElementById("trkReNote_" + idx);
+  const msgEl = document.getElementById("trkReMsg_" + idx);
+  const btnEl = document.getElementById("trkReBtn_" + idx);
+  const f = fInp?.files?.[0];
+  const utr = (utrInp?.value || "").trim();
+  const note = (noteInp?.value || "").trim();
+  if (!f && !utr && !note) {
+    if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = "कृपया नवीन कागदपत्र/फोटो निवडा किंवा UTR लिहा."; }
+    return;
+  }
+  if (btnEl) btnEl.disabled = true;
+  let fileObj = {};
+  if (f) {
+    fileObj = { fileName: f.name, mime: f.type || "image/jpeg", dataUrl: await readB64(f) };
+  }
+  const r = await fetch("/api/track/resubmit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: o.id, q: trackQIn.value.trim() || o.token, utr, note, ...fileObj })
+  });
+  const j = await r.json();
+  if (j.ok) {
+    if (msgEl) { msgEl.style.color = "#15803D"; msgEl.textContent = "✅ दुरुस्त फाईल यशस्वीरित्या पाठवली!"; }
+    setTimeout(runTrackSearch, 700);
+  } else {
+    if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = j.error || "त्रुटी आली"; }
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
+function downloadTrackBillA4(idx) {
+  const o = LAST_TRACK_ORDERS[idx];
+  if (!o) return;
+  const c = document.createElement("canvas");
+  c.width = 1240; c.height = 1754;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, 1240, 1754);
+  ctx.fillStyle = "#0b2543"; ctx.fillRect(0, 0, 1240, 210);
+  ctx.fillStyle = "#ff6a00"; ctx.fillRect(0, 210, 1240, 10);
+  ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 48px sans-serif";
+  ctx.fillText(CFG.shop || "PARTH ONLINE SEVA", 60, 88);
+  ctx.font = "25px sans-serif"; ctx.fillStyle = "#E2E8F0";
+  ctx.fillText(`${CFG.address || "महा-ई-सेवा केंद्र"}${CFG.phone ? " • 📞 " + CFG.phone : ""}`, 60, 138);
+  ctx.textAlign = "right";
+  ctx.font = "bold 36px sans-serif"; ctx.fillStyle = "#FFFFFF";
+  ctx.fillText("TAX / SERVICE INVOICE", 1180, 88);
+  ctx.font = "bold 28px sans-serif"; ctx.fillStyle = "#FDBA74";
+  ctx.fillText(`#${o.token || "WEB"}`, 1180, 136);
+  const dt = o.ts ? new Date(Number(o.ts)).toLocaleString("en-IN") : new Date().toLocaleString("en-IN");
+  ctx.font = "22px sans-serif"; ctx.fillStyle = "#E2E8F0";
+  ctx.fillText(dt, 1180, 178);
+  ctx.textAlign = "left";
+
+  ctx.fillStyle = "#F8FAFC"; ctx.fillRect(60, 260, 1120, 145);
+  ctx.strokeStyle = "#CBD5E1"; ctx.lineWidth = 2; ctx.strokeRect(60, 260, 1120, 145);
+  ctx.fillStyle = "#0F172A"; ctx.font = "bold 30px sans-serif";
+  ctx.fillText(`ग्राहकाचे नाव: ${o.customerName || "Customer"}`, 86, 315);
+  ctx.font = "25px sans-serif"; ctx.fillStyle = "#334155";
+  ctx.fillText(`पेमेंट प्रकार: ${o.razorpayVerified ? "Razorpay Verified" : ("UPI " + (o.utr || "-"))}`, 86, 362);
+  ctx.fillText(`स्थिती: ${o.status}`, 86, 395);
+
+  let y = 450;
+  ctx.fillStyle = "#0b2543"; ctx.fillRect(60, y, 1120, 54);
+  ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 26px sans-serif";
+  ctx.fillText("अ.क्र.", 85, y + 36);
+  ctx.fillText("सेवा तपशील (Particulars)", 200, y + 36);
+  ctx.fillText("रक्कम (₹)", 1030, y + 36);
+  y += 90;
+  ctx.fillStyle = "#0F172A"; ctx.font = "bold 28px sans-serif";
+  ctx.fillText("1.", 90, y);
+  ctx.fillText(String(o.cardLabel || "Online Seva"), 200, y, 780);
+  ctx.fillText(`₹${o.rate}`, 1030, y);
+  if (o.discount) {
+    y += 48;
+    ctx.fillStyle = "#15803D"; ctx.font = "24px sans-serif";
+    ctx.fillText(`कूपन सूट (${o.couponCode || "DISCOUNT"})`, 200, y);
+    ctx.fillText(`-₹${o.discount}`, 1030, y);
+  }
+  y = Math.max(y + 90, 720);
+  ctx.fillStyle = "#ECFDF5"; ctx.fillRect(680, y, 500, 96);
+  ctx.strokeStyle = "#16A34A"; ctx.strokeRect(680, y, 500, 96);
+  ctx.fillStyle = "#065F46"; ctx.font = "bold 36px sans-serif";
+  ctx.fillText(`एकूण जमा: ₹${o.rate}`, 715, y + 60);
+
+  if (typeof drawQrOnCanvas === "function") {
+    const trkUrl = `${location.origin}/track?q=${encodeURIComponent(o.token || "")}`;
+    drawQrOnCanvas(ctx, trkUrl, 70, y - 20, 175);
+    ctx.fillStyle = "#334155"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText("Track / Verify QR", 70, y + 178);
+  }
+  ctx.fillStyle = "#64748B"; ctx.font = "22px sans-serif";
+  ctx.fillText("✅ डिजिटल प्रमाणित पक्के बिल — सेवा निवडल्याबद्दल आभार!", 60, 1660);
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/jpeg", 0.92);
+  a.download = `Parth_Invoice_${o.token || "WEB"}.jpg`;
+  a.click();
 }
 
 function downloadPortalReceipt(idx) {
