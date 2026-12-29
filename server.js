@@ -1821,10 +1821,17 @@ function readJsonBody(req, maxBytes = 22 * 1024 * 1024) {
   });
 }
 
+function getRzpCreds() {
+  const id = String(DB.meta.razorpayKeyId || RZP_ID || "").trim();
+  const secret = String(DB.meta.razorpayKeySecret || RZP_SECRET || "").trim();
+  return { id, secret, enabled: !!(id && secret) };
+}
+
 function rzpRequest(method, apiPath, payloadObj) {
   return new Promise((resolve, reject) => {
+    const rzp = getRzpCreds();
     const data = payloadObj ? JSON.stringify(payloadObj) : "";
-    const auth = Buffer.from(`${RZP_ID}:${RZP_SECRET}`).toString("base64");
+    const auth = Buffer.from(`${rzp.id}:${rzp.secret}`).toString("base64");
     const req = https.request({
       hostname: "api.razorpay.com",
       path: apiPath,
@@ -1909,6 +1916,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && u.pathname === "/api/config") {
+      const rzp = getRzpCreds();
       return sendJson(res, 200, {
         ok: true,
         shop: DB.meta.shop || SHOP_NAME,
@@ -1917,8 +1925,8 @@ const server = http.createServer(async (req, res) => {
         address: DB.meta.address || SHOP_ADDR,
         mapUrl: DB.meta.mapUrl || SHOP_MAP_URL,
         banner: DB.meta.banner || SHOP_BANNER,
-        razorpayEnabled: !!(RZP_ID && RZP_SECRET),
-        razorpayKeyId: RZP_ID,
+        razorpayEnabled: rzp.enabled,
+        razorpayKeyId: rzp.id,
         cards: getEffectiveCards()
       });
     }
@@ -1974,13 +1982,20 @@ const server = http.createServer(async (req, res) => {
       const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
       const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
       const amt = (sub && sub.rate != null) ? sub.rate : card.rate;
-      if (!RZP_ID || !RZP_SECRET) return sendJson(res, 200, { ok: true, manualMode: true, amount: amt });
+      const rzp = getRzpCreds();
+      if (!rzp.enabled) return sendJson(res, 200, { ok: true, manualMode: true, amount: amt });
       const rzpOrder = await rzpRequest("POST", "/v1/orders", {
         amount: amt * 100,
         currency: "INR",
         receipt: `pos_${Date.now()}`
       });
-      return sendJson(res, 200, { ok: !!rzpOrder.id, orderId: rzpOrder.id, amount: rzpOrder.amount, keyId: RZP_ID });
+      return sendJson(res, 200, {
+        ok: !!rzpOrder.id,
+        orderId: rzpOrder.id,
+        amount: rzpOrder.amount,
+        keyId: rzp.id,
+        error: rzpOrder.error?.description || ""
+      });
     }
 
     if (req.method === "POST" && u.pathname === "/api/submit-order") {
@@ -1995,23 +2010,29 @@ const server = http.createServer(async (req, res) => {
       const firstDataUrl = body.dataUrl || (atts[0]?.dataUrl || "");
       const utrClean = String(body.utr || "").replace(/[^0-9A-Za-z]/g, "");
       const payProofUrl = String(body.payProofUrl || "");
+      const rzp = getRzpCreds();
       let razorpayVerified = false;
+      let payMethod = "UPI_QR";
       if (!body.customerName || mob.length !== 10 || (mode === "pdf" && !firstDataUrl)) {
         return sendJson(res, 400, { ok: false, error: "नाव, १० अंकी WhatsApp क्र. व PDF/तपशील आवश्यक आहे." });
       }
-      if (RZP_ID && RZP_SECRET) {
+      if (body.razorpayOrderId || body.razorpayPaymentId || body.razorpaySignature) {
+        if (!rzp.enabled) {
+          return sendJson(res, 400, { ok: false, error: "Razorpay सेटिंग सर्व्हरवर सुरू नाही." });
+        }
         if (!body.razorpayOrderId || !body.razorpayPaymentId || !body.razorpaySignature) {
           return sendJson(res, 403, { ok: false, error: "⚠️ Razorpay पेमेंट पूर्ण झालेले नाही! पेमेंट यशस्वी झाल्याशिवाय ऑर्डर नोंदवली जाणार नाही." });
         }
-        const expected = crypto.createHmac("sha256", RZP_SECRET)
+        const expected = crypto.createHmac("sha256", rzp.secret)
           .update(`${body.razorpayOrderId}|${body.razorpayPaymentId}`)
           .digest("hex");
         if (expected !== body.razorpaySignature) {
           return sendJson(res, 403, { ok: false, error: "Invalid Razorpay payment signature" });
         }
         razorpayVerified = true;
+        payMethod = "Razorpay";
       } else if (utrClean.length < 6 || !payProofUrl) {
-        return sendJson(res, 400, { ok: false, error: "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI पेमेंट करून किमान ६-१२ अंकी UTR क्र. व पेमेंट यशस्वी स्क्रीनशॉट अपलोड करा." });
+        return sendJson(res, 400, { ok: false, error: "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI QR ने पेमेंट करून किमान ६-१२ अंकी UTR क्र. व पेमेंट यशस्वी स्क्रीनशॉट अपलोड करा." });
       }
       const token = "WEB-" + String(100 + (ORDERS.length % 900));
       const order = {
@@ -2024,6 +2045,7 @@ const server = http.createServer(async (req, res) => {
         customerName: String(body.customerName).trim(),
         mobile: mob,
         password: String(body.password || "").trim(),
+        payMethod,
         utr: String(body.utr || "").trim(),
         payProofUrl,
         razorpayVerified,
@@ -2049,16 +2071,30 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/admin/orders") {
       if (!requireShopPin(req, res)) return;
+      const rzp = getRzpCreds();
+      const safeMeta = {
+        ...DB.meta,
+        razorpayKeyId: rzp.id,
+        razorpayKeySecret: undefined,
+        razorpaySecretSet: !!rzp.secret,
+        razorpayEnabled: rzp.enabled
+      };
       const out = ORDERS.slice(0, 100).map((o) => ({ ...o, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl), readyFileName: o.readyFile?.name || "", readyFile: undefined }));
-      return sendJson(res, 200, { ok: true, meta: DB.meta, orders: out });
+      return sendJson(res, 200, { ok: true, meta: safeMeta, orders: out });
     }
 
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 512 * 1024);
-      ["shop", "upi", "phone", "address", "mapUrl", "banner"].forEach((k) => {
+      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
+      if (typeof body.razorpayKeySecret === "string" && body.razorpayKeySecret.trim()) {
+        DB.meta.razorpayKeySecret = body.razorpayKeySecret.trim();
+      }
+      if (body.clearRazorpaySecret === true) {
+        delete DB.meta.razorpayKeySecret;
+      }
       if (body.rates && typeof body.rates === "object") {
         Object.entries(body.rates).forEach(([k, v]) => {
           const n = Number(v);

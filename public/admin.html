@@ -87,6 +87,12 @@
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">संपर्क / WhatsApp नंबर (१० अंक)</label><input id="mPhone" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">दुकानाचा पत्ता</label><input id="mAddr" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Google Map लिंक (ऐच्छिक)</label><input id="mMap" class="inp" placeholder="https://maps.google.com/..." />
+          <div style="margin-top:12px;padding:10px;border:1.5px solid #93C5FD;border-radius:10px;background:#EFF6FF;">
+            <div style="font-size:13px;font-weight:900;color:#1D4ED8;margin-bottom:4px;">💳 Razorpay पेमेंट गेटवे सेटिंग (ऐच्छिक — ऑटो व्हेरिफाय पेमेंटसाठी)</div>
+            <div style="font-size:11px;color:#334155;margin-bottom:6px;">Razorpay Dashboard → Settings → API Keys मधून Key ID आणि Secret येथे सेव्ह करा (किंवा Render Env मध्ये ठेवा). हे टाकताच वेबसाइटवर Razorpay + UPI QR दोन्ही पर्याय सुरू होतात.</div>
+            <label style="font-size:12px;font-weight:800;display:block;">Razorpay Key ID</label><input id="mRzpId" class="inp" placeholder="rzp_live_... किंवा rzp_test_..." />
+            <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Razorpay Key Secret <span id="rzpSecHint" style="color:#15803D;"></span></label><input id="mRzpSec" type="password" class="inp" placeholder="बदलण्यासाठी किंवा नवीन जोडण्यासाठी Key Secret टाका" />
+          </div>
           <button class="btn btn-g" style="width:100%;justify-content:center;margin-top:12px;padding:11px;" onclick="saveMeta()">💾 वेबसाइट सेटिंग सेव्ह करा</button>
           <div id="cfgMsg" style="font-size:12px;font-weight:800;color:#15803D;margin-top:6px;"></div>
         </div>
@@ -128,6 +134,9 @@ function logout() {
 function applyMeta(m) {
   mShop.value = m.shop || ""; mBanner.value = m.banner || ""; mUpi.value = m.upi || "";
   mPhone.value = m.phone || ""; mAddr.value = m.address || ""; mMap.value = m.mapUrl || "";
+  mRzpId.value = m.razorpayKeyId || "";
+  mRzpSec.value = "";
+  rzpSecHint.textContent = m.razorpaySecretSet ? "(✅ सेव्ह आहे)" : "(अद्याप नाही)";
 }
 
 async function loadOrders() {
@@ -179,10 +188,14 @@ function onFulfillFile(inp) {
 }
 
 async function saveMeta() {
-  const j = await api("POST", "/api/sync-config", {
-    shop: mShop.value, banner: mBanner.value, upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value
-  });
+  const payload = {
+    shop: mShop.value, banner: mBanner.value, upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
+    razorpayKeyId: mRzpId.value
+  };
+  if (mRzpSec.value.trim()) payload.razorpayKeySecret = mRzpSec.value.trim();
+  const j = await api("POST", "/api/sync-config", payload);
   cfgMsg.textContent = j.ok ? "✅ वेबसाइट सेटिंग्ज सेव्ह झाल्या!" : (j.error || "त्रुटी");
+  if (j.ok) loadOrders();
 }
 
 function renderOrders() {

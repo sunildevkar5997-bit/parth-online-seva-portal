@@ -134,8 +134,25 @@
     <div id="payGateBox" style="margin-top:12px;border:1.5px solid #16A34A;background:#F0FDF4;border-radius:12px;padding:10px 11px;">
       <div style="font-weight:900;color:#166534;font-size:13px;margin-bottom:4px;">💳 पेमेंट पडताळणी (Payment Verification) *</div>
       <div style="font-size:11px;color:#B91C1C;font-weight:800;margin-bottom:6px;">⚠️ Payment Failed / Insufficient Funds असल्यास ऑर्डर स्वीकारली जाणार नाही!</div>
+      <div id="payModeTabs" class="tabs hid" style="margin:6px 0 8px;">
+        <button id="pmRzpBtn" type="button" class="tab act" onclick="setPayMode('razorpay')">💳 Razorpay Online (ऑटो व्हेरिफाय)</button>
+        <button id="pmUpiBtn" type="button" class="tab" onclick="setPayMode('upi')">📷 UPI QR / GPay (०% फी)</button>
+      </div>
+      <div id="rzpInfoBox" class="hid" style="background:#EFF6FF;border:1.5px solid #93C5FD;border-radius:10px;padding:9px 10px;font-size:12px;color:#1E3A8A;margin-bottom:8px;">
+        <b>⚡ त्वरित ऑटो-व्हेरिफाय पेमेंट (Razorpay):</b> खालील बटण दाबून <b>UPI QR, PhonePe, GPay, Card किंवा NetBanking</b> ने पेमेंट करा. यशस्वी होताच ऑर्डर आपोआप सबमिट होईल (UTR / स्क्रीनशॉट अपलोडची गरज नाही).
+      </div>
       <div id="upiManualBox">
-        <a id="upiBtn" class="btn btn-pay" href="#" style="margin-top:4px;background:#1D4ED8;" onclick="onUpiPayClick()">💳 १) UPI ने ₹50 पेमेंट करा (GPay / PhonePe)</a>
+        <div id="upiQrCard" style="background:#FFF;border:1.5px solid #CBD5E1;border-radius:12px;padding:10px;text-align:center;margin-bottom:8px;">
+          <div style="font-size:12px;font-weight:900;color:#0b2543;margin-bottom:6px;">📷 स्कॅन करून पेमेंट करा (<span id="upiQrAmtTxt">₹50</span>)</div>
+          <canvas id="upiQrCanvas" width="184" height="184" style="display:block;margin:0 auto;border:1px solid #E2E8F0;border-radius:8px;background:#FFF;"></canvas>
+          <div id="upiIdPill" style="display:inline-block;margin-top:6px;background:#F1F5F9;border:1px solid #CBD5E1;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:900;color:#1E293B;">UPI: -</div>
+          <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:7px;">
+            <button type="button" class="cat" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="copyUpiId()">📋 UPI ID कॉपी</button>
+            <button type="button" class="cat" style="background:#ECFDF5;border-color:#6EE7B7;color:#047857;" onclick="downloadUpiQr()">⬇️ QR डाउनलोड (GPay/PhonePe)</button>
+          </div>
+          <div id="upiQrCopyMsg" style="font-size:11px;font-weight:800;color:#15803D;margin-top:4px;"></div>
+        </div>
+        <a id="upiBtn" class="btn btn-pay" href="#" style="margin-top:4px;background:#1D4ED8;" onclick="onUpiPayClick()">💳 १) GPay / PhonePe अ‍ॅपने ₹50 पेमेंट करा</a>
         <label>UPI UTR / Transaction ID (किमान ६-१२ अंक) *</label>
         <input id="cUtr" placeholder="यशस्वी पेमेंटचा UTR क्रमांक टाका" />
         <div id="payProofSlotWrap" style="margin-top:6px;"></div>
@@ -197,6 +214,190 @@ const SLOT_PROOFS = {};
 let SINGLE_PDF = null;
 let PAY_PROOF = null;
 let UPI_CLICKED = false;
+let PAY_MODE = "upi";
+
+const QR_GF_EXP = new Uint8Array(512), QR_GF_LOG = new Uint8Array(256);
+(() => { let x = 1; for (let i = 0; i < 255; i++) { QR_GF_EXP[i] = x; QR_GF_LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; } for (let i = 255; i < 512; i++) QR_GF_EXP[i] = QR_GF_EXP[i - 255]; })();
+const qrMul = (a, b) => (a === 0 || b === 0) ? 0 : QR_GF_EXP[QR_GF_LOG[a] + QR_GF_LOG[b]];
+function qrRsEncode(data, ecLen) {
+  let poly = [1];
+  for (let i = 0; i < ecLen; i++) {
+    const next = new Array(poly.length + 1).fill(0);
+    for (let j = 0; j < poly.length; j++) { next[j] ^= poly[j]; next[j + 1] ^= qrMul(poly[j], QR_GF_EXP[i]); }
+    poly = next;
+  }
+  const res = new Uint8Array(data.length + ecLen); res.set(data);
+  for (let i = 0; i < data.length; i++) {
+    const coef = res[i];
+    if (coef !== 0) for (let j = 0; j < poly.length; j++) res[i + j] ^= qrMul(poly[j], coef);
+  }
+  return res.slice(data.length);
+}
+const QR_V_M = [
+  null, [14, 10, 1, 16, 0, 0, []], [26, 16, 1, 28, 0, 0, [6, 18]], [42, 26, 1, 44, 0, 0, [6, 22]],
+  [62, 18, 2, 32, 0, 0, [6, 26]], [84, 24, 2, 43, 0, 0, [6, 30]], [106, 16, 4, 27, 0, 0, [6, 34]],
+  [122, 18, 4, 31, 0, 0, [6, 22, 38]], [152, 22, 2, 38, 2, 39, [6, 24, 42]],
+  [180, 22, 3, 36, 2, 37, [6, 26, 46]], [213, 26, 4, 43, 1, 44, [6, 28, 50]]
+];
+function makeQrMatrix(text) {
+  const bytes = new TextEncoder().encode(text);
+  let ver = 1;
+  while (ver <= 10 && bytes.length > QR_V_M[ver][0]) ver++;
+  if (ver > 10) throw new Error("QR too long");
+  const [, ecLen, g1B, g1D, g2B, g2D, align] = QR_V_M[ver];
+  const totalData = g1B * g1D + g2B * g2D;
+  const bits = [];
+  const pushBits = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+  pushBits(0b0100, 4); pushBits(bytes.length, ver >= 10 ? 16 : 8);
+  for (const b of bytes) pushBits(b, 8);
+  if (bits.length + 4 <= totalData * 8) pushBits(0, 4);
+  while (bits.length % 8 !== 0) bits.push(0);
+  const dataBytes = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+    dataBytes.push(v);
+  }
+  let padToggle = 0;
+  while (dataBytes.length < totalData) { dataBytes.push(padToggle ? 0x11 : 0xEC); padToggle ^= 1; }
+  const blocks = [], ecs = [];
+  let p = 0;
+  for (let i = 0; i < g1B; i++) { const blk = Uint8Array.from(dataBytes.slice(p, p + g1D)); p += g1D; blocks.push(blk); ecs.push(qrRsEncode(blk, ecLen)); }
+  for (let i = 0; i < g2B; i++) { const blk = Uint8Array.from(dataBytes.slice(p, p + g2D)); p += g2D; blocks.push(blk); ecs.push(qrRsEncode(blk, ecLen)); }
+  const finalStream = [];
+  const maxD = Math.max(g1D, g2D);
+  for (let i = 0; i < maxD; i++) for (const b of blocks) if (i < b.length) finalStream.push(b[i]);
+  for (let i = 0; i < ecLen; i++) for (const e of ecs) finalStream.push(e[i]);
+  const sz = ver * 4 + 17;
+  const mat = Array.from({ length: sz }, () => new Int8Array(sz));
+  const resv = Array.from({ length: sz }, () => new Uint8Array(sz));
+  const setMod = (r, c, v) => { mat[r][c] = v ? 1 : 0; resv[r][c] = 1; };
+  const drawFinder = (r0, c0) => {
+    for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+      const rr = r0 + r, cc = c0 + c;
+      if (rr < 0 || rr >= sz || cc < 0 || cc >= sz) continue;
+      const on = (r >= 0 && r <= 6 && c >= 0 && c <= 6) && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+      setMod(rr, cc, on);
+    }
+  };
+  drawFinder(0, 0); drawFinder(0, sz - 7); drawFinder(sz - 7, 0);
+  for (let i = 8; i < sz - 8; i++) { setMod(6, i, i % 2 === 0); setMod(i, 6, i % 2 === 0); }
+  setMod(sz - 8, 8, 1);
+  for (const r of align) for (const c of align) {
+    if (resv[r][c]) continue;
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setMod(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+  }
+  for (let i = 0; i < 9; i++) { if (i !== 6) { resv[8][i] = 1; resv[i][8] = 1; } }
+  for (let i = 0; i < 8; i++) { resv[8][sz - 1 - i] = 1; resv[sz - 1 - i][8] = 1; }
+  if (ver >= 7) {
+    let rem = ver << 12;
+    for (let i = 5; i >= 0; i--) if ((rem >> (i + 12)) & 1) rem ^= (0x1F25 << i);
+    const vbits = (ver << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const bit = (vbits >> i) & 1, a = Math.floor(i / 3), b = sz - 11 + (i % 3);
+      setMod(a, b, bit); setMod(b, a, bit);
+    }
+  }
+  const streamBits = [];
+  for (const b of finalStream) for (let i = 7; i >= 0; i--) streamBits.push((b >> i) & 1);
+  let bi = 0, dir = -1;
+  for (let col = sz - 1; col > 0; col -= 2) {
+    if (col === 6) col--;
+    for (let i = 0; i < sz; i++) {
+      const r = dir === -1 ? sz - 1 - i : i;
+      for (let dc = 0; dc < 2; dc++) {
+        const cc = col - dc;
+        if (!resv[r][cc]) { const raw = bi < streamBits.length ? streamBits[bi++] : 0; mat[r][cc] = ((r + cc) % 2 === 0) ? (raw ^ 1) : raw; }
+      }
+    }
+    dir = -dir;
+  }
+  const fmt = 0x5412;
+  const fCoords1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+  const fCoords2 = [[sz-1,8],[sz-2,8],[sz-3,8],[sz-4,8],[sz-5,8],[sz-6,8],[sz-7,8],[8,sz-8],[8,sz-7],[8,sz-6],[8,sz-5],[8,sz-4],[8,sz-3],[8,sz-2],[8,sz-1]];
+  for (let i = 0; i < 15; i++) {
+    const bit = (fmt >> (14 - i)) & 1;
+    mat[fCoords1[i][0]][fCoords1[i][1]] = bit;
+    mat[fCoords2[i][0]][fCoords2[i][1]] = bit;
+  }
+  return { mat, sz };
+}
+function drawQrOnCanvas(ctx, text, x, y, size) {
+  try {
+    const { mat, sz } = makeQrMatrix(text);
+    const cell = size / (sz + 4), pad = cell * 2;
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = "#0F172A";
+    for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) {
+      if (mat[r][c]) ctx.fillRect(x + pad + c * cell, y + pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+    }
+  } catch {}
+}
+function buildUpiUri(act) {
+  if (!CFG.upi || !act) return "";
+  return `upi://pay?pa=${encodeURIComponent(String(CFG.upi).trim())}&pn=${encodeURIComponent(CFG.shop || "PARTH ONLINE SEVA")}&am=${Number(act.rate) || 0}&cu=INR`;
+}
+function setPayMode(m) {
+  PAY_MODE = (m === "razorpay" && CFG.razorpayEnabled) ? "razorpay" : "upi";
+  renderPaySection();
+}
+function renderPaySection() {
+  const act = getActiveCard();
+  if (!act) return;
+  const rzpAvail = !!CFG.razorpayEnabled;
+  payModeTabs.className = rzpAvail ? "tabs" : "tabs hid";
+  if (!rzpAvail) PAY_MODE = "upi";
+  pmRzpBtn.className = "tab" + (PAY_MODE === "razorpay" ? " act" : "");
+  pmUpiBtn.className = "tab" + (PAY_MODE === "upi" ? " act" : "");
+  rzpInfoBox.className = PAY_MODE === "razorpay" ? "" : "hid";
+  upiManualBox.className = PAY_MODE === "upi" ? "" : "hid";
+  if (PAY_MODE === "upi") {
+    const uri = buildUpiUri(act);
+    upiQrAmtTxt.textContent = `₹${act.rate}`;
+    upiIdPill.textContent = CFG.upi ? `UPI: ${CFG.upi}` : "UPI ID सेट केलेला नाही";
+    upiBtn.textContent = `💳 १) GPay / PhonePe अ‍ॅपने ₹${act.rate} पेमेंट करा`;
+    upiBtn.href = uri || "#";
+    upiBtn.style.opacity = CFG.upi ? "1" : "0.65";
+    const cv = typeof upiQrCanvas !== "undefined" ? upiQrCanvas : null;
+    if (cv) {
+      const ctx = cv.getContext("2d");
+      if (uri) drawQrOnCanvas(ctx, uri, 0, 0, cv.width);
+      else { ctx.fillStyle = "#F8FAFC"; ctx.fillRect(0, 0, cv.width, cv.height); }
+    }
+    renderPayProof();
+  }
+  paySubmitBtn.textContent = PAY_MODE === "razorpay"
+    ? `💳 ₹${act.rate} Razorpay ने पेमेंट करा + ऑर्डर पाठवा`
+    : `✅ २) पेमेंट प्रूफसह ₹${act.rate} ऑर्डर पाठवा`;
+}
+function copyUpiId() {
+  if (!CFG.upi) return;
+  navigator.clipboard?.writeText(CFG.upi).catch(() => {});
+  upiQrCopyMsg.textContent = `✅ UPI ID कॉपी झाला: ${CFG.upi}`;
+  setTimeout(() => { upiQrCopyMsg.textContent = ""; }, 2600);
+}
+function downloadUpiQr() {
+  const act = getActiveCard();
+  const uri = buildUpiUri(act);
+  if (!uri) return;
+  const c = document.createElement("canvas");
+  c.width = 360; c.height = 440;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, 360, 440);
+  ctx.fillStyle = "#0b2543"; ctx.fillRect(0, 0, 360, 62);
+  ctx.fillStyle = "#FFFFFF"; ctx.textAlign = "center"; ctx.font = "bold 19px sans-serif";
+  ctx.fillText(String(CFG.shop || "PARTH ONLINE SEVA").slice(0, 26), 180, 30);
+  ctx.font = "bold 15px sans-serif"; ctx.fillStyle = "#FDE68A";
+  ctx.fillText(`${act.lbl} • ₹${act.rate}`, 180, 52);
+  drawQrOnCanvas(ctx, uri, 45, 76, 270);
+  ctx.fillStyle = "#0F172A"; ctx.font = "bold 15px sans-serif";
+  ctx.fillText(`UPI: ${CFG.upi}`, 180, 375);
+  ctx.fillStyle = "#15803D"; ctx.font = "bold 13px sans-serif";
+  ctx.fillText("PhonePe / GPay / Paytm मधून स्कॅन करा", 180, 405);
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/png");
+  a.download = `${(act.id || "seva")}_UPI_QR_${act.rate}.png`;
+  a.click();
+}
 let MH_GEO = { "पुणे विभाग": { "सांगली": ["वाळवा (इस्लामपूर)", "शिराळा", "मिरज", "तासगाव", "पलूस", "कडेगाव", "खानापूर (विटा)", "आटपाडी", "कवठेमहांकाळ", "जत"] } };
 let MH_VILS = {};
 let LAND_SB = "सर्व्हे / गट क्र.";
@@ -487,14 +688,8 @@ function render() {
       ? `<div><b>📋 लागणारी कागदपत्रे:</b><ul>${act.docs.map((d) => `<li>${d}</li>`).join("")}</ul></div>`
       : "";
     reqDocsBox.innerHTML = `<div class="fee">💰 एकूण खर्च: ₹${act.rate}${act.feeNote ? " — " + act.feeNote : ""}</div>${docsHtml}`;
-    upiManualBox.className = CFG.razorpayEnabled ? "hid" : "";
-    if (!CFG.razorpayEnabled) {
-      upiBtn.textContent = `💳 १) UPI ने ₹${act.rate} पेमेंट करा`;
-      upiBtn.href = CFG.upi ? `upi://pay?pa=${encodeURIComponent(CFG.upi)}&pn=${encodeURIComponent(CFG.shop)}&am=${act.rate}&cu=INR&tn=${encodeURIComponent(act.lbl)}` : "#";
-      upiBtn.style.opacity = CFG.upi ? "1" : "0.65";
-      renderPayProof();
-    }
-    paySubmitBtn.textContent = CFG.razorpayEnabled ? `💳 ₹${act.rate} Razorpay ने पेमेंट करा + ऑर्डर पाठवा` : `✅ २) पेमेंट प्रूफसह ₹${act.rate} ऑर्डर पाठवा`;
+    upiManualBox.className = "hid";
+    renderPaySection();
     const id = act.id;
     const isLand = (id === "satbara" || id === "aath_a");
     aadWrap.className = (isLand || act.hideAad) ? "hid" : "";
@@ -539,6 +734,7 @@ fetch("/mh-geo.json").then((r) => r.json()).then((g) => { if (g && g["पुण�
 fetch("/mh-villages.json").then((r) => r.json()).then((v) => { if (v && v["सांगली"]) MH_VILS = v; populateLandVillages(); }).catch(() => {});
 fetch("/api/config").then((r) => r.json()).then((d) => {
   CFG = d;
+  PAY_MODE = d.razorpayEnabled ? "razorpay" : "upi";
   if (d.banner && typeof schemeBanner !== "undefined") schemeBanner.textContent = d.banner;
   if (typeof shopAddrTxt !== "undefined") {
     shopAddrTxt.textContent = `🏪 ${d.shop || "PARTH ONLINE SEVA"}${d.address ? " • " + d.address : ""}`;
@@ -655,10 +851,10 @@ async function payAndSubmit() {
       return;
     }
   }
-  if (!CFG.razorpayEnabled) {
+  if (PAY_MODE !== "razorpay") {
     const utrClean = cUtr.value.replace(/[^0-9A-Za-z]/g, "");
     if (utrClean.length < 6) {
-      errBox.textContent = "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI ने पेमेंट करून किमान ६-१२ अंकी UTR क्रमांक टाका.";
+      errBox.textContent = "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI QR ने पेमेंट करून किमान ६-१२ अंकी UTR क्रमांक टाका.";
       return;
     }
     if (!PAY_PROOF) {
@@ -671,7 +867,7 @@ async function payAndSubmit() {
     }
   }
   paySubmitBtn.disabled = true;
-  if (CFG.razorpayEnabled && typeof Razorpay === "function") {
+  if (PAY_MODE === "razorpay" && CFG.razorpayEnabled && typeof Razorpay === "function") {
     const ord = await (await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "" }) })).json();
     if (ord.ok && ord.orderId) {
       const rzp = new Razorpay({
@@ -688,7 +884,7 @@ async function payAndSubmit() {
       rzp.open();
       return;
     }
-    errBox.textContent = "⚠️ पेमेंट गेटवे सुरू होऊ शकला नाही. पुन्हा प्रयत्न करा.";
+    errBox.textContent = `⚠️ पेमेंट गेटवे सुरू होऊ शकला नाही${ord.error ? ": " + ord.error : ". कृपया UPI QR पर्याय वापरा."}`;
     paySubmitBtn.disabled = false;
     return;
   }
