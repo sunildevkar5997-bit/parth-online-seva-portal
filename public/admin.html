@@ -88,6 +88,7 @@
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">संपर्क / WhatsApp नंबर (१० अंक)</label><input id="mPhone" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">दुकानाचा पत्ता</label><input id="mAddr" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Google Map लिंक (ऐच्छिक)</label><input id="mMap" class="inp" placeholder="https://maps.google.com/..." />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">🎟️ ऑफर कूपन कोड्स (उदा. SEVA10:10, PARTH20:20)</label><input id="mCoupons" class="inp" placeholder="CODE:सूट_रुपये" />
           <div style="margin-top:12px;padding:10px;border:1.5px solid #93C5FD;border-radius:10px;background:#EFF6FF;">
             <div style="font-size:13px;font-weight:900;color:#1D4ED8;margin-bottom:4px;">💳 Razorpay पेमेंट गेटवे सेटिंग (ऐच्छिक — ऑटो व्हेरिफाय पेमेंटसाठी)</div>
             <div style="font-size:11px;color:#334155;margin-bottom:6px;">Razorpay Dashboard → Settings → API Keys मधून Key ID आणि Secret येथे सेव्ह करा (किंवा Render Env मध्ये ठेवा). हे टाकताच वेबसाइटवर Razorpay + UPI QR दोन्ही पर्याय सुरू होतात.</div>
@@ -170,7 +171,7 @@ function applyMeta(m) {
       : "⚠️ तात्पुरता लोकल डेटाबेस — Render Environment मध्ये UPSTASH_REDIS_REST_URL व TOKEN (किंवा FIREBASE_DB_URL) जोडल्यास डेटा कधीच पुसला जाणार नाही.";
   }
   mShop.value = m.shop || ""; mBanner.value = m.banner || ""; mUpi.value = m.upi || "";
-  mPhone.value = m.phone || ""; mAddr.value = m.address || ""; mMap.value = m.mapUrl || "";
+  mPhone.value = m.phone || ""; mAddr.value = m.address || ""; mMap.value = m.mapUrl || ""; mCoupons.value = m.coupons || "";
   mRzpId.value = m.razorpayKeyId || "";
   mRzpSec.value = "";
   rzpSecHint.textContent = m.razorpaySecretSet ? "(✅ सेव्ह आहे)" : "(अद्याप नाही)";
@@ -243,7 +244,7 @@ function onFulfillFile(inp) {
 async function saveMeta() {
   const payload = {
     shop: mShop.value, banner: mBanner.value, upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
-    razorpayKeyId: mRzpId.value, ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value,
+    coupons: mCoupons.value, razorpayKeyId: mRzpId.value, ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value,
     greenApiId: mGreenId.value, greenApiUrl: mGreenUrl.value, ntfyTopic: mNtfyTopic.value, tgChatId: mTgChatId.value
   };
   if (mRzpSec.value.trim()) payload.razorpayKeySecret = mRzpSec.value.trim();

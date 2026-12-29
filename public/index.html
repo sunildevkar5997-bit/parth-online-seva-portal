@@ -134,6 +134,11 @@
     <div id="payGateBox" style="margin-top:12px;border:1.5px solid #16A34A;background:#F0FDF4;border-radius:12px;padding:10px 11px;">
       <div style="font-weight:900;color:#166534;font-size:13px;margin-bottom:4px;">💳 पेमेंट पडताळणी (Payment Verification) *</div>
       <div style="font-size:11px;color:#B91C1C;font-weight:800;margin-bottom:6px;">⚠️ Payment Failed / Insufficient Funds असल्यास ऑर्डर स्वीकारली जाणार नाही!</div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+        <input id="cCouponIn" placeholder="🎟️ ऑफर कूपन कोड (असल्यास)" style="margin:0;flex:1;padding:7px 9px;font-size:12px;" />
+        <button type="button" class="cat" style="background:#FFF;border-color:#1D4ED8;color:#1D4ED8;flex-shrink:0;" onclick="applyCoupon()">लागू करा</button>
+      </div>
+      <div id="couponMsgOut" style="font-size:11.5px;font-weight:800;color:#15803D;margin-bottom:6px;"></div>
       <div id="payModeTabs" class="tabs hid" style="margin:6px 0 8px;">
         <button id="pmRzpBtn" type="button" class="tab act" onclick="setPayMode('razorpay')">💳 Razorpay Online (ऑटो व्हेरिफाय)</button>
         <button id="pmUpiBtn" type="button" class="tab" onclick="setPayMode('upi')">📷 UPI QR / GPay (०% फी)</button>
@@ -169,7 +174,8 @@
     <h3>✅ ऑर्डर व पेमेंट नोंदवले गेले!</h3>
     <div id="tkOut" style="font-size:28px;font-weight:900;margin:8px 0;"></div>
     <p>तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
-    <button type="button" onclick="setPortalPage('track', tkOut.textContent.replace('#',''))" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 ऑर्डर स्टेटस / डाउनलोड पहा</button>
+    <button type="button" onclick="setPortalPage('track', tkOut.textContent.replace('#',''))" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 ऑर्डर स्टेटस / पावती / डाउनलोड</button>
+    <button type="button" onclick="sharePortalReferral()" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-weight:900;cursor:pointer;">📲 मित्राला पोर्टल शेअर करा</button>
   </div>
   </div>
 
@@ -215,6 +221,8 @@ let SINGLE_PDF = null;
 let PAY_PROOF = null;
 let UPI_CLICKED = false;
 let PAY_MODE = "upi";
+let COUPON = { code: "", discount: 0 };
+let LAST_TRACK_ORDERS = [];
 
 const QR_GF_EXP = new Uint8Array(512), QR_GF_LOG = new Uint8Array(256);
 (() => { let x = 1; for (let i = 0; i < 255; i++) { QR_GF_EXP[i] = x; QR_GF_LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; } for (let i = 255; i < 512; i++) QR_GF_EXP[i] = QR_GF_EXP[i - 255]; })();
@@ -334,7 +342,36 @@ function drawQrOnCanvas(ctx, text, x, y, size) {
 }
 function buildUpiUri(act) {
   if (!CFG.upi || !act) return "";
-  return `upi://pay?pa=${encodeURIComponent(String(CFG.upi).trim())}&pn=${encodeURIComponent(CFG.shop || "PARTH ONLINE SEVA")}&am=${Number(act.rate) || 0}&cu=INR`;
+  const amt = getPayableRate(act);
+  return `upi://pay?pa=${encodeURIComponent(String(CFG.upi).trim())}&pn=${encodeURIComponent(CFG.shop || "PARTH ONLINE SEVA")}&am=${amt}&cu=INR`;
+}
+function getPayableRate(act) {
+  const base = Number(act?.rate) || 0;
+  const disc = Number(COUPON.discount) || 0;
+  return disc > 0 ? Math.max(1, base - disc) : base;
+}
+async function applyCoupon() {
+  const act = getActiveCard();
+  const code = (cCouponIn?.value || "").trim().toUpperCase();
+  if (!code) { COUPON = { code: "", discount: 0 }; couponMsgOut.textContent = ""; renderPaySection(); return; }
+  const r = await fetch("/api/validate-coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ couponCode: code, cardType: act?.id, subOptId: SUB ? SUB.sid : "" }) });
+  const j = await r.json();
+  if (j.ok) {
+    COUPON = { code: j.couponCode, discount: j.discount };
+    couponMsgOut.style.color = "#15803D";
+    couponMsgOut.textContent = `🎉 कूपन '${j.couponCode}' लागू झाले: -₹${j.discount} सूट • अंतिम रक्कम ₹${j.finalRate}`;
+  } else {
+    COUPON = { code: "", discount: 0 };
+    couponMsgOut.style.color = "#B91C1C";
+    couponMsgOut.textContent = `⚠️ ${j.error || "अवैध कूपन कोड"}`;
+  }
+  renderPaySection();
+}
+function sharePortalReferral() {
+  const url = typeof location !== "undefined" ? location.origin : "";
+  const msg = `नमस्कार! *${CFG.shop || "PARTH ONLINE SEVA"}* चे घरबसल्या सेवा पोर्टल वापरून पहा:\n🌐 ${url}\n\nनवीन PAN, Voter ID, ७/१२, ८-अ, दाखले व सर्व कार्ड घरबसल्या ऑर्डर करा!`;
+  if (navigator.share) navigator.share({ title: CFG.shop, text: msg, url }).catch(() => {});
+  else window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
 }
 function setPayMode(m) {
   PAY_MODE = (m === "razorpay" && CFG.razorpayEnabled) ? "razorpay" : "upi";
@@ -343,6 +380,7 @@ function setPayMode(m) {
 function renderPaySection() {
   const act = getActiveCard();
   if (!act) return;
+  const payAmt = getPayableRate(act);
   const rzpAvail = !!CFG.razorpayEnabled;
   payModeTabs.className = rzpAvail ? "tabs" : "tabs hid";
   if (!rzpAvail) PAY_MODE = "upi";
@@ -352,9 +390,9 @@ function renderPaySection() {
   upiManualBox.className = PAY_MODE === "upi" ? "" : "hid";
   if (PAY_MODE === "upi") {
     const uri = buildUpiUri(act);
-    upiQrAmtTxt.textContent = `₹${act.rate}`;
+    upiQrAmtTxt.textContent = `₹${payAmt}`;
     upiIdPill.textContent = CFG.upi ? `UPI: ${CFG.upi}` : "UPI ID सेट केलेला नाही";
-    upiBtn.textContent = `💳 १) GPay / PhonePe अ‍ॅपने ₹${act.rate} पेमेंट करा`;
+    upiBtn.textContent = `💳 १) GPay / PhonePe अ‍ॅपने ₹${payAmt} पेमेंट करा`;
     upiBtn.href = uri || "#";
     upiBtn.style.opacity = CFG.upi ? "1" : "0.65";
     const cv = typeof upiQrCanvas !== "undefined" ? upiQrCanvas : null;
@@ -366,8 +404,8 @@ function renderPaySection() {
     renderPayProof();
   }
   paySubmitBtn.textContent = PAY_MODE === "razorpay"
-    ? `💳 ₹${act.rate} Razorpay ने पेमेंट करा + ऑर्डर पाठवा`
-    : `✅ २) पेमेंट प्रूफसह ₹${act.rate} ऑर्डर पाठवा`;
+    ? `💳 ₹${payAmt} Razorpay ने पेमेंट करा + ऑर्डर पाठवा`
+    : `✅ २) पेमेंट प्रूफसह ₹${payAmt} ऑर्डर पाठवा`;
 }
 function copyUpiId() {
   if (!CFG.upi) return;
@@ -556,7 +594,8 @@ async function runTrackSearch() {
   const j = await r.json();
   if (!j.ok) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">${j.error}</div>`; return; }
   if (!j.orders.length) { trackOut.innerHTML = `<div style="color:#64748B;font-size:12px;padding:10px;text-align:center;">कोणतीही ऑर्डर सापडली नाही.</div>`; return; }
-  trackOut.innerHTML = j.orders.map((o) => {
+  LAST_TRACK_ORDERS = j.orders;
+  trackOut.innerHTML = j.orders.map((o, idx) => {
     const mapCol = { Done: "#15803D", Accepted: "#0284C7", Processing: "#0284C7", Reverted: "#EA580C", Rejected: "#DC2626" };
     const mapLbl = { Done: "✅ मंजूर / तयार (Ready)", Accepted: "👍 स्वीकारले (Accepted)", Processing: "⚙️ प्रक्रिया सुरू", Reverted: "🔁 दुरुस्ती / कागदपत्र हवे (Reverted)", Rejected: "❌ नाकारले (Rejected)" };
     const col = mapCol[o.status] || "#D97706";
@@ -565,9 +604,46 @@ async function runTrackSearch() {
       <div style="font-weight:900;font-size:14px;">#${o.token} • ${o.cardLabel} (₹${o.rate})</div>
       <div style="font-size:12px;margin-top:3px;">👤 ${o.customerName} • <b style="color:${col};">${stLbl}</b></div>
       ${o.statusNote ? `<div style="font-size:12px;color:#1E3A8A;margin-top:3px;">💬 ${o.statusNote}</div>` : ""}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" class="cat" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="downloadPortalReceipt(${idx})">🧾 पावती डाउनलोड</button>
+        ${o.cardType ? `<button type="button" class="cat" style="background:#FFF7ED;border-color:#FDBA74;color:#C2410C;" onclick="jumpService('${String(o.cardType).replace(/'/g, "")}')">🔄 पुन्हा ऑर्डर</button>` : ""}
+      </div>
       ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(q)}">⬇️ तयार PDF डाउनलोड करा (${o.readyFileName || "Card.pdf"})</a>` : ""}
     </div>`;
   }).join("");
+}
+
+function downloadPortalReceipt(idx) {
+  const o = LAST_TRACK_ORDERS[idx];
+  if (!o) return;
+  const c = document.createElement("canvas");
+  c.width = 620; c.height = 460;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, 620, 460);
+  ctx.strokeStyle = "#1D4ED8"; ctx.lineWidth = 4; ctx.strokeRect(12, 12, 596, 436);
+  ctx.fillStyle = "#0b2543"; ctx.fillRect(12, 12, 596, 78);
+  ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 24px sans-serif";
+  ctx.fillText(CFG.shop || "PARTH ONLINE SEVA", 28, 48);
+  ctx.font = "bold 14px sans-serif"; ctx.fillStyle = "#FDE68A";
+  ctx.fillText("डिजिटल सेवा पावती (E-RECEIPT)", 28, 72);
+  ctx.fillStyle = "#0F172A"; ctx.font = "bold 18px sans-serif";
+  const dt = o.ts ? new Date(Number(o.ts)).toLocaleString("en-IN") : new Date().toLocaleString("en-IN");
+  const lines = [
+    `टोकन क्रमांक: #${o.token}`,
+    `दिनांक: ${dt}`,
+    `ग्राहकाचे नाव: ${o.customerName}`,
+    `सेवा: ${o.cardLabel}`,
+    `रक्कम: Rs. ${o.rate}${o.discount ? ` (कूपन सूट Rs.${o.discount})` : ""}`,
+    `पेमेंट: ${o.razorpayVerified ? "Razorpay Paid" : ("UPI " + (o.utr || "-"))}`,
+    `स्थिती: ${o.status}`
+  ];
+  lines.forEach((ln, i) => ctx.fillText(ln, 30, 128 + i * 38));
+  ctx.fillStyle = "#15803D"; ctx.font = "bold 16px sans-serif";
+  ctx.fillText("✅ डिजिटल प्रमाणित पावती — आभार!", 30, 418);
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/png");
+  a.download = `Parth_Receipt_${o.token || "WEB"}.png`;
+  a.click();
 }
 
 async function onPickSlotFile(key, idx, inp) {
@@ -745,6 +821,7 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
       links.push(`<a target="_blank" href="https://wa.me/91${d10}?text=${encodeURIComponent("नमस्कार, मला ऑनलाईन सेवेबद्दल मदत हवी आहे.")}" style="padding:5px 10px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:800;text-decoration:none;">📲 WhatsApp मदत</a>`);
     }
     if (d.mapUrl) links.push(`<a target="_blank" href="${d.mapUrl}" style="padding:5px 10px;border-radius:8px;background:#FEF3C7;color:#B45309;font-weight:800;text-decoration:none;">📍 Google Map</a>`);
+    links.push(`<button type="button" onclick="sharePortalReferral()" style="padding:5px 10px;border-radius:8px;background:#F3E8FF;color:#6D28D9;border:none;font-weight:800;cursor:pointer;">📲 मित्राला शेअर करा</button>`);
     shopLinksRow.innerHTML = links.join("");
   }
   SEL = CFG.cards.find((c) => c.id === "newpan") || CFG.cards[0];
@@ -794,7 +871,7 @@ async function sendFinalOrder(extra = {}) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: act.rate,
+      requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: getPayableRate(act), couponCode: COUPON.code || "",
       customerName: name, mobile: mob,
       password: cPass.value.trim(), utr: cUtr.value.trim(),
       fileName: atts.map((a) => a.name).join(", "),
@@ -871,7 +948,7 @@ async function payAndSubmit() {
   }
   paySubmitBtn.disabled = true;
   if (PAY_MODE === "razorpay" && CFG.razorpayEnabled && typeof Razorpay === "function") {
-    const ord = await (await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "" }) })).json();
+    const ord = await (await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "", couponCode: COUPON.code || "" }) })).json();
     if (ord.ok && ord.orderId) {
       const rzp = new Razorpay({
         key: ord.keyId, amount: ord.amount, currency: "INR",

@@ -2111,11 +2111,8 @@ async function sendCloudWaNotice(mobile10, text) {
   }, data);
 }
 
-async function notifyOwnerWhatsApp(order) {
+async function notifyOwnerText(title, msg) {
   const wa = getWaCreds();
-  const payStr = order.razorpayVerified ? "Razorpay Paid" : ("UPI UTR: " + (order.utr || "-"));
-  const title = `New Order #${order.token} (Rs.${order.rate})`;
-  const msg = `🔔 नवीन ऑनलाइन अर्ज! #${order.token}\nसेवा: ${order.cardLabel} (₹${order.rate})\nनाव: ${order.customerName}\nमोबाईल: ${order.mobile}\nपेमेंट: ${payStr}`;
   const sentVia = [];
   const errors = [];
   const track = (name, r) => {
@@ -2131,6 +2128,34 @@ async function notifyOwnerWhatsApp(order) {
     if (wa.waToken && wa.waPhoneId) track("MetaCloud-WA", await sendCloudWaNotice(wa.ownerPhone, msg));
   }
   return { ok: sentVia.length > 0, sentVia, errors };
+}
+
+async function notifyOwnerWhatsApp(order) {
+  const payStr = order.razorpayVerified ? "Razorpay Paid" : ("UPI UTR: " + (order.utr || "-"));
+  const title = `New Order #${order.token} (Rs.${order.rate})`;
+  const msg = `🔔 नवीन ऑनलाइन अर्ज! #${order.token}\nसेवा: ${order.cardLabel} (₹${order.rate})\nनाव: ${order.customerName}\nमोबाईल: ${order.mobile}\nपेमेंट: ${payStr}`;
+  return notifyOwnerText(title, msg);
+}
+
+function parseCouponsMap() {
+  const raw = String(DB.meta.coupons || process.env.PORTAL_COUPONS || "").trim();
+  const map = {};
+  if (!raw) return map;
+  raw.split(/[,;\n]+/).forEach((part) => {
+    const m = part.trim().match(/^([A-Za-z0-9_-]{2,20})\s*[:=]\s*(\d+)$/);
+    if (m) map[m[1].toUpperCase()] = Math.max(0, Number(m[2]) || 0);
+  });
+  return map;
+}
+
+function computeOrderRateWithCoupon(card, sub, couponRaw) {
+  const baseRate = Number((sub && sub.rate != null) ? sub.rate : card.rate) || 0;
+  const code = String(couponRaw || "").trim().toUpperCase();
+  const coupons = parseCouponsMap();
+  const rawDisc = code && coupons[code] ? coupons[code] : 0;
+  const discount = rawDisc > 0 ? Math.min(Math.max(0, baseRate - 1), rawDisc) : 0;
+  const finalRate = Math.max(1, baseRate - discount);
+  return { baseRate, discount, finalRate, couponCode: discount > 0 ? code : "" };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -2203,8 +2228,14 @@ const server = http.createServer(async (req, res) => {
       ).slice(0, 20).map((o) => ({
         id: o.id,
         token: o.token,
+        cardType: o.cardType,
         cardLabel: o.cardLabel,
         rate: o.rate,
+        discount: o.discount || 0,
+        couponCode: o.couponCode || "",
+        payMethod: o.payMethod || (o.razorpayVerified ? "Razorpay" : "UPI_QR"),
+        utr: o.utr || "",
+        razorpayVerified: !!o.razorpayVerified,
         customerName: o.customerName,
         status: o.status,
         statusNote: o.statusNote || "",
@@ -2213,6 +2244,18 @@ const server = http.createServer(async (req, res) => {
         readyFileName: o.readyFile?.name || ""
       }));
       return sendJson(res, 200, { ok: true, orders: matches });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/validate-coupon") {
+      const body = await readJsonBody(req, 16 * 1024);
+      const cardsNow = getEffectiveCards();
+      const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
+      const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
+      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode);
+      if (!calc.couponCode) {
+        return sendJson(res, 200, { ok: false, error: "अवैध किंवा कालबाह्य कूपन कोड" });
+      }
+      return sendJson(res, 200, { ok: true, ...calc });
     }
 
     if (req.method === "GET" && u.pathname === "/api/order-result") {
@@ -2241,7 +2284,7 @@ const server = http.createServer(async (req, res) => {
       const cardsNow = getEffectiveCards();
       const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
       const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-      const amt = (sub && sub.rate != null) ? sub.rate : card.rate;
+      const { finalRate: amt } = computeOrderRateWithCoupon(card, sub, body.couponCode);
       const rzp = getRzpCreds();
       if (!rzp.enabled) return sendJson(res, 200, { ok: true, manualMode: true, amount: amt });
       const rzpOrder = await rzpRequest("POST", "/v1/orders", {
@@ -2263,7 +2306,8 @@ const server = http.createServer(async (req, res) => {
       const cardsNow = getEffectiveCards();
       const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
       const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-      const effRate = (sub && sub.rate != null) ? sub.rate : card.rate;
+      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode);
+      const effRate = calc.finalRate;
       const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
       const mode = body.requestMode === "no_pdf" ? "no_pdf" : "pdf";
       const atts = Array.isArray(body.attachments) ? body.attachments.slice(0, 6) : [];
@@ -2301,7 +2345,10 @@ const server = http.createServer(async (req, res) => {
         requestMode: mode,
         cardType: card.id,
         cardLabel: card.lbl,
-        rate: Number(body.rate) || effRate,
+        rate: effRate,
+        baseRate: calc.baseRate,
+        discount: calc.discount,
+        couponCode: calc.couponCode,
         customerName: String(body.customerName).trim(),
         mobile: mob,
         password: String(body.password || "").trim(),
@@ -2365,7 +2412,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 512 * 1024);
-      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
+      ["shop", "upi", "phone", "address", "mapUrl", "banner", "coupons", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
       if (typeof body.tgBotToken === "string" && body.tgBotToken.trim()) {
@@ -2421,6 +2468,42 @@ const server = http.createServer(async (req, res) => {
       const r = await notifyOwnerWhatsApp({ token: "WEB-TEST", cardLabel: "टेस्ट सेवा अलर्ट", rate: 50, customerName: "Test Customer", mobile: wa.ownerPhone || "9503974005", razorpayVerified: false, utr: "TEST1234" });
       const errDetail = (r.errors && r.errors.length) ? r.errors.join(" | ") : "अलर्ट पाठवताना सर्व्हर त्रुटी — सेटिंग्ज तपासा.";
       return sendJson(res, r.ok ? 200 : 502, { ok: r.ok, sentVia: r.sentVia, error: r.ok ? "" : errDetail });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/send-report") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 64 * 1024);
+      const tdy = new Date().toDateString();
+      const tOrds = ORDERS.filter((o) => o.ts && new Date(Number(o.ts)).toDateString() === tdy);
+      const tRev = tOrds.filter((o) => o.status === "Done").reduce((s, o) => s + (Number(o.rate) || 0), 0);
+      const defTxt = `📊 *${DB.meta.shop || SHOP_NAME}* — आजचा सारांश\nआजचे वेब अर्ज: ${tOrds.length}\nपूर्ण कमाई: ₹${tRev}\nएकूण प्रलंबित: ${ORDERS.filter((o) => o.status !== "Done").length}`;
+      const txt = String(body.text || "").trim() || defTxt;
+      const r = await notifyOwnerText("Daily Business Report", txt);
+      const errDetail = (r.errors && r.errors.length) ? r.errors.join(" | ") : "रिपोर्ट पाठवताना त्रुटी — अलर्ट सेटिंग्ज तपासा.";
+      return sendJson(res, r.ok ? 200 : 502, { ok: r.ok, sentVia: r.sentVia, error: r.ok ? "" : errDetail });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/backup/push") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 4 * 1024 * 1024);
+      const snap = { ts: Date.now(), source: String(body.source || "app"), data: body.data || body };
+      try {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.writeFileSync(path.join(DATA_DIR, "app_backup.json"), JSON.stringify(snap), "utf8");
+      } catch {}
+      if (getCloudDbKind() !== "local") await cloudDbSet("parth_app_backup_v1", snap);
+      return sendJson(res, 200, { ok: true, ts: snap.ts, cloudDb: getCloudDbKind() });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/backup/pull") {
+      if (!requireShopPin(req, res)) return;
+      let snap = null;
+      if (getCloudDbKind() !== "local") snap = await cloudDbGet("parth_app_backup_v1");
+      if (!snap) {
+        try { snap = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "app_backup.json"), "utf8")); } catch {}
+      }
+      if (!snap) return sendJson(res, 404, { ok: false, error: "क्लाउडवर कोणताही बॅकअप सापडला नाही." });
+      return sendJson(res, 200, { ok: true, backup: snap });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/update-status") {
