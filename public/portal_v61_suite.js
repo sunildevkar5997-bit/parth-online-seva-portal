@@ -1,0 +1,495 @@
+(() => {
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+  let LAST_TRACK_PIN_MAP = {};
+  let LAST_VAULT_DOCS = [];
+  let LAST_VAULT_MOB = "";
+  let IFSC_CACHE = {};
+
+  function setStatus(id, html, col) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = html;
+    if (col) el.style.color = col;
+  }
+
+  // ==========================================================
+  // 1. AADHAAR QR (XML + Secure QR) & SMART DATA PARSER
+  // ==========================================================
+  async function decodeSecureAadhaarBigInt(numStr) {
+    try {
+      let n = BigInt(numStr);
+      if (n <= 0n) return null;
+      let hex = n.toString(16);
+      if (hex.length % 2) hex = "0" + hex;
+      const bytes = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+      if (typeof DecompressionStream === "undefined") return null;
+      const ds = new DecompressionStream("deflate");
+      const wr = ds.writable.getWriter();
+      wr.write(bytes);
+      wr.close();
+      const decBuf = await new Response(ds.readable).arrayBuffer();
+      const u8 = new Uint8Array(decBuf);
+      const td = new TextDecoder("latin1");
+      const fields = [];
+      let start = 0;
+      const isV2 = u8[0] === 86 && (u8[1] === 50 || u8[1] === 51);
+      const offsetFlag = isV2 ? 1 : 0;
+      for (let i = 0; i < u8.length && fields.length < 18; i++) {
+        if (u8[i] === 255) {
+          fields.push(td.decode(u8.slice(start, i)));
+          start = i + 1;
+        }
+      }
+      if (fields.length < 10) return null;
+      const idx = (base) => fields[base + offsetFlag] || "";
+      return {
+        aadhaar: (idx(2) || "").replace(/\D/g, "").slice(-4) ? `XXXX-XXXX-${idx(2).slice(0, 4)}` : "",
+        name: idx(3),
+        dob: idx(4),
+        gender: idx(5),
+        fatherName: idx(6).replace(/^(S\/O|D\/O|W\/O|C\/O)[:\s]*/i, "").trim(),
+        district: idx(7),
+        house: idx(9),
+        street: idx(10),
+        pincode: idx(11),
+        state: idx(13),
+        taluka: idx(15),
+        village: idx(16) || idx(12)
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function parseAadhaarQrText(raw) {
+    const txt = String(raw || "").trim();
+    if (!txt) return null;
+    if (/PrintLetterBarcodeData/i.test(txt) || /\buid="\d{12}"/i.test(txt)) {
+      const attr = (k) => {
+        const m = txt.match(new RegExp(`${k}="([^"]*)"`, "i"));
+        return m ? m[1].trim() : "";
+      };
+      const co = attr("co").replace(/^(S\/O|D\/O|W\/O|C\/O)[:\s]*/i, "").trim();
+      const addrParts = [attr("house"), attr("street"), attr("lm"), attr("loc")].filter(Boolean);
+      return {
+        aadhaar: attr("uid"),
+        name: attr("name"),
+        gender: attr("gender"),
+        dob: attr("dob") || (attr("yob") ? `01-01-${attr("yob")}` : ""),
+        fatherName: co,
+        address: addrParts.join(", "),
+        village: attr("vtc") || attr("loc") || attr("po"),
+        taluka: attr("subdist"),
+        district: attr("dist"),
+        state: attr("state"),
+        pincode: attr("pc")
+      };
+    }
+    if (/^\d{300,}$/.test(txt)) {
+      return { __secureDigits: txt };
+    }
+    const uidM = txt.match(/\b(\d{4}\s?\d{4}\s?\d{4})\b/);
+    const pinM = txt.match(/\b([1-9]\d{5})\b/);
+    const dobM = txt.match(/\b(\d{2}[\/\-]\d{2}[\/\-]\d{4})\b/);
+    if (uidM || pinM || dobM) {
+      return {
+        aadhaar: uidM ? uidM[1].replace(/\s+/g, "") : "",
+        pincode: pinM ? pinM[1] : "",
+        dob: dobM ? dobM[1].replace(/\//g, "-") : ""
+      };
+    }
+    return null;
+  }
+
+  async function applyParsedIdentity(info) {
+    if (!info) return;
+    const outMsg = [];
+    if (info.name && typeof cName !== "undefined") {
+      cName.value = info.name;
+      if (typeof autoSplitCustomerName === "function") autoSplitCustomerName(info.name);
+      outMsg.push("नाव");
+    }
+    if (info.aadhaar && /^\d{12}$/.test(info.aadhaar.replace(/\D/g, ""))) {
+      const a12 = info.aadhaar.replace(/\D/g, "");
+      if (typeof cAadhaar !== "undefined") cAadhaar.value = a12;
+      if (typeof DYN_VALS !== "undefined") DYN_VALS.aadhaarNo = a12;
+      outMsg.push("आधार");
+    }
+    if (info.dob) {
+      const cleanDob = info.dob.replace(/\//g, "-");
+      if (typeof cDob !== "undefined") cDob.value = cleanDob;
+      if (typeof DYN_VALS !== "undefined") {
+        const m = cleanDob.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        DYN_VALS.dob = m ? `${m[3]}-${m[2]}-${m[1]}` : cleanDob;
+      }
+      outMsg.push("DOB");
+    }
+    if (info.fatherName) {
+      if (typeof cRel !== "undefined") cRel.value = info.fatherName;
+      if (typeof DYN_VALS !== "undefined") DYN_VALS.fatherName = info.fatherName;
+    }
+    if (info.gender && typeof DYN_VALS !== "undefined") {
+      const g = /^f/i.test(info.gender) ? "Female (महिला)" : (/^t/i.test(info.gender) ? "Transgender" : "Male (पुरुष)");
+      DYN_VALS.gender = g;
+    }
+    if (info.pincode) {
+      if (typeof cAddrPin !== "undefined") cAddrPin.value = info.pincode;
+      if (typeof DYN_VALS !== "undefined") DYN_VALS.pincode = info.pincode;
+      outMsg.push("PIN");
+    }
+    const mrDist = (typeof matchMhDistrict === "function" && info.district) ? (matchMhDistrict(info.district) || info.district) : (info.district || "");
+    const mrTal = (typeof matchMhTaluka === "function" && mrDist && info.taluka) ? (matchMhTaluka(mrDist, info.taluka) || info.taluka) : (info.taluka || "");
+    if (mrDist) {
+      if (typeof cAddrDist !== "undefined") cAddrDist.value = mrDist;
+      if (typeof DYN_VALS !== "undefined") DYN_VALS.district = mrDist;
+    }
+    if (mrTal) {
+      if (typeof cAddrTal !== "undefined") cAddrTal.value = mrTal;
+      if (typeof DYN_VALS !== "undefined") DYN_VALS.taluka = mrTal;
+    }
+    if (info.village) {
+      if (typeof cAddrVil !== "undefined") cAddrVil.value = info.village;
+      if (typeof DYN_VALS !== "undefined") DYN_VALS.village = info.village;
+    }
+    if (info.address) {
+      if (typeof cAddr !== "undefined") cAddr.value = info.address;
+      if (typeof DYN_VALS !== "undefined") DYN_VALS.address = info.address;
+    }
+    if (typeof renderDynServiceFields === "function" && typeof getActiveCard === "function") {
+      renderDynServiceFields(getActiveCard());
+    }
+    if (info.pincode && typeof _pinLooked !== "undefined") {
+      cAddrPin?.dispatchEvent?.(new Event("input", { bubbles: true }));
+    }
+    setStatus("qrAutoFillMsg", outMsg.length ? `✅ QR मधून ऑटो-फिल झाले: ${outMsg.join(", ")}` : "✅ आधार डेटा लागू केला!", "#15803D");
+  }
+
+  window.scanAadhaarQrFile = async (inp) => {
+    const f = inp?.files?.[0];
+    if (inp) inp.value = "";
+    if (!f) return;
+    setStatus("qrAutoFillMsg", "🔍 QR कोड तपासत आहे...", "#1D4ED8");
+    try {
+      const url = URL.createObjectURL(f);
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+      if ("BarcodeDetector" in window) {
+        const bd = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const codes = await bd.detect(img);
+        URL.revokeObjectURL(url);
+        if (codes && codes[0]?.rawValue) {
+          let parsed = parseAadhaarQrText(codes[0].rawValue);
+          if (parsed && parsed.__secureDigits) parsed = await decodeSecureAadhaarBigInt(parsed.__secureDigits);
+          if (parsed) return applyParsedIdentity(parsed);
+        }
+      } else {
+        URL.revokeObjectURL(url);
+      }
+      setStatus("qrAutoFillMsg", "⚠️ या ब्राउझरमध्ये थेट इमेज QR वाचता आला नाही — Google Lens ने QR कॉपी करून 'पेस्ट करा' वापरा.", "#B45309");
+    } catch {
+      setStatus("qrAutoFillMsg", "⚠️ स्पष्ट QR फोटो निवडा किंवा QR मजकूर पेस्ट करा.", "#DC2626");
+    }
+  };
+
+  window.pasteAadhaarQrText = async () => {
+    const box = document.getElementById("qrPasteBoxWrap");
+    if (box) box.classList.toggle("hid");
+  };
+
+  window.applyAadhaarQrPaste = async () => {
+    const txt = document.getElementById("qrPasteIn")?.value || "";
+    let parsed = parseAadhaarQrText(txt);
+    if (parsed && parsed.__secureDigits) parsed = await decodeSecureAadhaarBigInt(parsed.__secureDigits);
+    if (!parsed) {
+      setStatus("qrAutoFillMsg", "❌ वैध आधार QR मजकूर सापडला नाही.", "#DC2626");
+      return;
+    }
+    await applyParsedIdentity(parsed);
+    document.getElementById("qrPasteBoxWrap")?.classList.add("hid");
+  };
+
+  // ==========================================================
+  // 2. LIVE IFSC LOOKUP (Razorpay IFSC Open API)
+  // ==========================================================
+  document.addEventListener("input", async (e) => {
+    const t = e.target;
+    if (!t || !t.id || !/ifsc/i.test(t.id)) return;
+    const code = String(t.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 11 || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code)) return;
+    let info = IFSC_CACHE[code];
+    if (!info) {
+      try {
+        const resp = await fetch(`https://ifsc.razorpay.com/${code}`);
+        if (resp.ok) { info = await resp.json(); IFSC_CACHE[code] = info; }
+      } catch {}
+    }
+    if (!info || !info.BANK) return;
+    let pill = document.getElementById("liveIfscPill");
+    if (!pill) {
+      pill = document.createElement("div");
+      pill.id = "liveIfscPill";
+      pill.style.cssText = "font-size:11px;font-weight:800;color:#15803D;margin-top:4px;background:#DCFCE7;padding:4px 8px;border-radius:7px;";
+      t.parentElement?.appendChild(pill);
+    }
+    pill.textContent = `🏦 ${info.BANK} • ${info.BRANCH || ""} (${info.CITY || ""}) ✓`;
+    if (typeof DYN_VALS !== "undefined") {
+      if (document.getElementById("df_bankName") && !DYN_VALS.bankName) {
+        DYN_VALS.bankName = info.BANK;
+        document.getElementById("df_bankName").value = info.BANK;
+      }
+      if (document.getElementById("df_branchName") && !DYN_VALS.branchName) {
+        DYN_VALS.branchName = info.BRANCH || "";
+        document.getElementById("df_branchName").value = info.BRANCH || "";
+      }
+    }
+  });
+
+  // ==========================================================
+  // 3. DUPLICATE CHECK + FAMILY VAULT PICKER ON FORM
+  // ==========================================================
+  async function checkDupAndVault(mob) {
+    const m10 = String(mob || "").replace(/\D/g, "").slice(-10);
+    const dupEl = document.getElementById("dupOrderWarnBox");
+    const vBox = document.getElementById("portalVaultBox");
+    if (m10.length !== 10) {
+      if (dupEl) dupEl.classList.add("hid");
+      if (vBox) vBox.classList.add("hid");
+      return;
+    }
+    const act = typeof getActiveCard === "function" ? getActiveCard() : null;
+    if (act && dupEl) {
+      try {
+        const d = await fetch(`/api/check-duplicate?mobile=${m10}&cardType=${encodeURIComponent(act.id)}`).then((r) => r.json());
+        if (d.ok && d.duplicate) {
+          dupEl.classList.remove("hid");
+          dupEl.innerHTML = `<span>⚠️ <b>सावधान:</b> या मोबाईलवर <b>#${esc(d.duplicate.token)}</b> (${esc(d.duplicate.cardLabel)} • ${esc(d.duplicate.status)}) आधीच सुरू आहे!</span><button type="button" class="cat" style="background:#FFF;border-color:#EA580C;color:#C2410C;padding:3px 8px;font-size:11px;" onclick="setPortalPage('track','${esc(d.duplicate.token)}')">पहा →</button>`;
+        } else {
+          dupEl.classList.add("hid");
+        }
+      } catch {}
+    }
+    if (vBox && LAST_VAULT_MOB !== m10) {
+      await loadPortalVault(m10, "");
+    }
+  }
+
+  window.loadPortalVault = async (mob, pin) => {
+    const m10 = String(mob || cMob?.value || "").replace(/\D/g, "").slice(-10);
+    const vBox = document.getElementById("portalVaultBox");
+    if (!vBox || m10.length !== 10) return;
+    try {
+      const res = await fetch(`/api/vault?mobile=${m10}&pin=${encodeURIComponent(pin || LAST_TRACK_PIN_MAP[m10] || "")}`).then((r) => r.json());
+      if (!res.ok || !Array.isArray(res.docs) || !res.docs.length) {
+        vBox.classList.add("hid");
+        LAST_VAULT_DOCS = [];
+        return;
+      }
+      LAST_VAULT_MOB = m10;
+      LAST_VAULT_DOCS = res.docs;
+      vBox.classList.remove("hid");
+      if (res.pinRequired) {
+        vBox.innerHTML = `<div style="font-weight:900;color:#1E3A8A;margin-bottom:5px;">🔐 तुमचे ${res.docs.length} जुने डॉक्युमेंट्स व्हॉल्टमध्ये सेव्ह आहेत (PIN लॉक)</div>
+          <div style="display:flex;gap:6px;"><input id="vltPinIn" type="password" inputmode="numeric" maxlength="4" placeholder="४ अंकी ट्रॅक PIN" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" /><button type="button" class="cat act" onclick="loadPortalVault('${m10}', document.getElementById('vltPinIn').value)">उघडा 🔓</button></div>`;
+        return;
+      }
+      if (pin) LAST_TRACK_PIN_MAP[m10] = pin;
+      vBox.innerHTML = `<div style="font-weight:900;color:#15803D;margin-bottom:5px;">📁 जुने डॉक्युमेंट व्हॉल्ट (${res.docs.length}) — १-क्लिकमध्ये अर्जात जोडा:</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">${res.docs.map((d, i) => `<button type="button" class="cat" style="background:#FFF;border-color:#16A34A;color:#166534;font-size:11px;padding:4px 8px;" onclick="attachFromVault(${i})">+ ${esc(d.label || d.name)}</button>`).join("")}</div>`;
+    } catch {}
+  };
+
+  window.attachFromVault = (idx) => {
+    const doc = LAST_VAULT_DOCS[idx];
+    const act = typeof getActiveCard === "function" ? getActiveCard() : null;
+    if (!doc || !doc.dataUrl || !act) return;
+    if (typeof MODE !== "undefined" && MODE === "pdf") {
+      if (typeof window.setPortalSinglePdf === "function") {
+        window.setPortalSinglePdf({ name: doc.name, mime: doc.mime || "image/jpeg", dataUrl: doc.dataUrl });
+      }
+      setStatus("vaultAttachMsg", `✅ '${doc.label}' जोडले गेले!`, "#15803D");
+      return;
+    }
+    const slots = Array.isArray(act.docSlots) ? act.docSlots : [];
+    const skPre = (typeof getSlotKey === "function" ? getSlotKey() : "") + "__";
+    let targetIdx = slots.findIndex((s, i) => !(typeof SLOT_FILES !== "undefined" && SLOT_FILES[skPre + i]) && (doc.label && (s.k + s.l).toLowerCase().includes(doc.label.toLowerCase().slice(0, 4))));
+    if (targetIdx < 0) targetIdx = slots.findIndex((_, i) => !(typeof SLOT_FILES !== "undefined" && SLOT_FILES[skPre + i]));
+    if (targetIdx < 0) targetIdx = 0;
+    if (typeof SLOT_FILES !== "undefined" && slots[targetIdx]) {
+      SLOT_FILES[skPre + targetIdx] = {
+        key: slots[targetIdx].k,
+        name: doc.name,
+        mime: doc.mime || "image/jpeg",
+        kb: Math.round(String(doc.dataUrl).length * 0.75 / 1024),
+        dataUrl: doc.dataUrl
+      };
+      if (typeof renderSlots === "function") renderSlots();
+      setStatus("vaultAttachMsg", `✅ '${doc.label}' → '${slots[targetIdx].l}' मध्ये जोडले!`, "#15803D");
+    }
+  };
+
+  // ==========================================================
+  // 4. TRACK PIN + SUBMISSION PROOF + UDHAAR BALANCE ON TRACK
+  // ==========================================================
+  function getTrackPinPromptHtml(q, wrongPin, maskedMob) {
+    return `<div class="card" style="border:1.5px solid #2563EB;background:#EFF6FF;text-align:center;">
+      <div style="font-weight:900;color:#1E3A8A;font-size:14px;margin-bottom:4px;">🔐 ट्रॅक सुरक्षा पिन (Track Security PIN)</div>
+      <div style="font-size:12px;color:#334155;margin-bottom:8px;">मोबाईल <b>${esc(maskedMob || "")}</b> ची कागदपत्रे व माहिती पाहण्यासाठी ४ अंकी PIN टाका:</div>
+      ${wrongPin ? `<div style="color:#DC2626;font-size:12px;font-weight:800;margin-bottom:6px;">❌ चुकीचा PIN! पुन्हा प्रयत्न करा.</div>` : ""}
+      <div style="display:flex;gap:6px;max-width:260px;margin:0 auto;">
+        <input id="trackUnlockPinIn" type="password" inputmode="numeric" maxlength="4" placeholder="४ अंकी PIN" style="flex:1;margin:0;text-align:center;font-weight:900;font-size:16px;" />
+        <button type="button" class="btn" style="margin:0;width:auto;padding:8px 14px;background:#1D4ED8;color:#FFF;" onclick="unlockTrackWithPin('${esc(q)}')">उघडा 🔓</button>
+      </div>
+    </div>`;
+  }
+
+  window.unlockTrackWithPin = (q) => {
+    const p = (document.getElementById("trackUnlockPinIn")?.value || "").replace(/\D/g, "").slice(0, 4);
+    if (p.length !== 4) return;
+    LAST_TRACK_PIN_MAP[String(q || "").trim().toUpperCase()] = p;
+    if (typeof runTrackSearch === "function") runTrackSearch();
+  };
+
+  window.savePortalTrackPin = async (mob, token) => {
+    const np = (document.getElementById("setTrackPinNew")?.value || "").replace(/\D/g, "").slice(0, 4);
+    const op = (document.getElementById("setTrackPinOld")?.value || "").trim();
+    const out = document.getElementById("setTrackPinMsg");
+    if (np && np.length !== 4) { if (out) { out.style.color = "#DC2626"; out.textContent = "४ अंकी PIN टाका किंवा लॉक काढण्यासाठी रिकामा ठेवा."; } return; }
+    const j = await fetch("/api/track/set-pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mobile: mob, token, oldPin: op || LAST_TRACK_PIN_MAP[mob] || "", newPin: np })
+    }).then((r) => r.json());
+    if (j.ok) {
+      if (np) LAST_TRACK_PIN_MAP[mob] = np;
+      else delete LAST_TRACK_PIN_MAP[mob];
+      if (out) { out.style.color = "#15803D"; out.textContent = j.pinEnabled ? "✅ ४ अंकी सुरक्षा PIN लॉक सुरू झाले!" : "🔓 ट्रॅक सुरक्षा PIN लॉक काढले."; }
+    } else if (out) {
+      out.style.color = "#DC2626";
+      out.textContent = j.error || "PIN सेव्ह त्रुटी";
+    }
+  };
+
+  const origFetch = window.fetch;
+  window.fetch = function (input, init) {
+    const urlStr = typeof input === "string" ? input : (input?.url || "");
+    if (urlStr.startsWith("/api/track?")) {
+      try {
+        const u = new URL(urlStr, location.origin);
+        const qk = String(u.searchParams.get("q") || "").trim().toUpperCase();
+        const pin = LAST_TRACK_PIN_MAP[qk] || "";
+        if (pin && !u.searchParams.has("pin")) u.searchParams.set("pin", pin);
+        input = u.pathname + u.search;
+      } catch {}
+    }
+    if (init && init.method === "POST" && (urlStr === "/api/submit-order" || urlStr === "/api/submit-cart") && typeof init.body === "string") {
+      try {
+        const obj = JSON.parse(init.body);
+        obj.visitSlot = document.getElementById("selVisitSlot")?.value || "";
+        obj.deliveryMode = document.getElementById("selDeliveryMode")?.value || "";
+        init = { ...init, body: JSON.stringify(obj) };
+      } catch {}
+    }
+    return origFetch.call(this, input, init);
+  };
+
+  const origTrackFn = window.runTrackSearch;
+  if (typeof origTrackFn === "function") {
+    window.runTrackSearch = async function (...args) {
+      await origTrackFn.apply(this, args);
+      const qRaw = String(document.getElementById("trackQIn")?.value || "").trim().toUpperCase().replace(/^#/, "");
+      const out = document.getElementById("trackOut");
+      const list = typeof LAST_TRACK_ORDERS !== "undefined" ? LAST_TRACK_ORDERS : [];
+      if (!out) return;
+      if (!list.length && qRaw) {
+        try {
+          const pin = LAST_TRACK_PIN_MAP[qRaw] || "";
+          const chk = await origFetch(`/api/track?q=${encodeURIComponent(qRaw)}&pin=${encodeURIComponent(pin)}`).then((r) => r.json());
+          if (chk.ok && chk.pinRequired) {
+            out.innerHTML = getTrackPinPromptHtml(qRaw, chk.wrongPin, chk.mobileMasked);
+            return;
+          }
+        } catch {}
+      }
+      if (!list.length) return;
+      const pinVal = encodeURIComponent(LAST_TRACK_PIN_MAP[qRaw] || "");
+      const cards = [...out.children].filter((el) => el.style && el.style.background === "rgb(255, 255, 255)" || el.className?.includes("card") || el.querySelector("[data-idx]") || el.innerHTML.includes("#WEB"));
+      const orderCards = [...out.children].filter((el) => el.innerHTML.includes("#"));
+      list.forEach((o, i) => {
+        const card = orderCards[i];
+        if (!card) return;
+        const extraHtml = [];
+        if (o.hasSubmissionProof) {
+          extraHtml.push(`<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#ECFDF5;border:1px solid #6EE7B7;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;font-weight:800;color:#065F46;">
+            <span>🏛️ शासकीय पोर्टलवर अर्ज दाखल ✓ (${esc(o.submissionProofName || "पावती")})</span>
+            <a class="cat" style="background:#15803D;color:#FFF;border-color:#15803D;text-decoration:none;padding:4px 9px;font-size:11px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(o.token)}&pin=${pinVal}&kind=proof" download>📥 पावती पहा</a>
+          </div>`);
+        }
+        if (Number(o.dueAmt) > 0) {
+          const upiPay = (typeof CFG !== "undefined" && CFG.upi) ? `upi://pay?pa=${encodeURIComponent(CFG.upi)}&pn=${encodeURIComponent(CFG.shop || "PARTH ONLINE SEVA")}&am=${Number(o.dueAmt)}&cu=INR` : "";
+          extraHtml.push(`<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#FFF7ED;border:1px solid #FDBA74;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;font-weight:800;color:#9A3412;">
+            <span>📒 बाकी उधारी रक्कम: <b>₹${Number(o.dueAmt)}</b></span>
+            ${upiPay ? `<a class="cat" style="background:#EA580C;color:#FFF;border-color:#EA580C;text-decoration:none;padding:4px 9px;font-size:11px;" href="${upiPay}">💳 ₹${Number(o.dueAmt)} UPI भरा</a>` : ""}
+          </div>`);
+        }
+        if (o.visitSlot || o.deliveryMode) {
+          extraHtml.push(`<div style="margin-top:4px;font-size:11px;font-weight:800;color:#475569;">📦 डिलिव्हरी: ${esc(o.deliveryMode || "WhatsApp/पोर्टल")}${o.visitSlot ? ` • ⏰ स्लॉट: ${esc(o.visitSlot)}` : ""}</div>`);
+        }
+        if (extraHtml.length) card.insertAdjacentHTML("beforeend", extraHtml.join(""));
+      });
+      const firstMob = String(list[0]?.mobile || "").replace(/\D/g, "").slice(-10);
+      const firstTok = String(list[0]?.token || "");
+      if (firstMob.length === 10) {
+        out.insertAdjacentHTML("beforeend", `<div style="margin-top:10px;padding:10px;border-radius:11px;background:#F8FAFC;border:1px solid #CBD5E1;font-size:11.5px;">
+          <div style="font-weight:900;color:#0b2543;margin-bottom:5px;">🔐 खाजगी सुरक्षा: ४-अंकी Track PIN सेट/बदला</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <input id="setTrackPinOld" type="password" inputmode="numeric" maxlength="4" placeholder="जुना PIN (असल्यास)" style="margin:0;flex:1;min-width:110px;padding:6px;font-size:11.5px;" />
+            <input id="setTrackPinNew" type="password" inputmode="numeric" maxlength="4" placeholder="नवीन ४ अंकी PIN" style="margin:0;flex:1;min-width:110px;padding:6px;font-size:11.5px;" />
+            <button type="button" class="cat act" onclick="savePortalTrackPin('${firstMob}','${esc(firstTok)}')">PIN सेव्ह</button>
+          </div>
+          <div id="setTrackPinMsg" style="font-size:11px;font-weight:800;margin-top:4px;"></div>
+        </div>`);
+      }
+    };
+  }
+
+  // ==========================================================
+  // 5. INJECT UI BLOCKS CLEANLY ON DOMContentLoaded
+  // ==========================================================
+  window.addEventListener("DOMContentLoaded", () => {
+    const mobIn = document.getElementById("cMob");
+    if (mobIn && !document.getElementById("dupOrderWarnBox")) {
+      mobIn.insertAdjacentHTML("afterend", `<div id="dupOrderWarnBox" class="hid" style="background:#FFF7ED;border:1.5px solid #F97316;border-radius:9px;padding:7px 9px;margin:4px 0 8px;font-size:11.5px;font-weight:800;color:#9A3412;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"></div>`);
+      mobIn.addEventListener("input", () => checkDupAndVault(mobIn.value));
+    }
+    const tabPdfEl = document.querySelector("#wizStep1 .tabs");
+    if (tabPdfEl && !document.getElementById("qrAutoFillBar")) {
+      tabPdfEl.insertAdjacentHTML("afterend", `<div id="qrAutoFillBar" style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:10px;padding:7px 9px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:11.5px;font-weight:900;color:#3730A3;">🪪 आधार QR स्कॅन करा — फॉर्म आपोआप भरा!</span>
+          <div style="display:flex;gap:5px;">
+            <label class="cat" style="background:#4F46E5;color:#FFF;border-color:#4F46E5;font-size:11px;padding:4px 8px;cursor:pointer;margin:0;">📷 QR फोटो स्कॅन<input type="file" accept="image/*" capture="environment" class="hid" onchange="scanAadhaarQrFile(this)" /></label>
+            <button type="button" class="cat" style="background:#FFF;border-color:#6366F1;color:#3730A3;font-size:11px;padding:4px 8px;" onclick="pasteAadhaarQrText()">📋 QR मजकूर पेस्ट</button>
+          </div>
+        </div>
+        <div id="qrPasteBoxWrap" class="hid" style="margin-top:6px;">
+          <div style="display:flex;gap:5px;"><input id="qrPasteIn" placeholder="Google Lens ने कॉपी केलेला आधार QR मजकूर / XML पेस्ट करा" style="margin:0;flex:1;padding:6px;font-size:11.5px;" /><button type="button" class="cat act" onclick="applyAadhaarQrPaste()">भरा ✓</button></div>
+        </div>
+        <div id="qrAutoFillMsg" style="font-size:11px;font-weight:800;margin-top:3px;"></div>
+      </div>`);
+    }
+    const slotsWrap = document.getElementById("slotUploadsWrap");
+    if (slotsWrap && !document.getElementById("portalVaultBox")) {
+      slotsWrap.insertAdjacentHTML("beforebegin", `<div id="portalVaultBox" class="hid" style="background:#ECFDF5;border:1.5px solid #6EE7B7;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:11.5px;"></div><div id="vaultAttachMsg" style="font-size:11px;font-weight:800;margin-bottom:4px;"></div>`);
+    }
+    const payGate = document.getElementById("payGateBox");
+    if (payGate && !document.getElementById("visitSlotRow")) {
+      payGate.insertAdjacentHTML("beforebegin", `<div id="visitSlotRow" style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;margin-bottom:8px;">
+        <div style="font-size:11.5px;font-weight:900;color:#0b2543;margin-bottom:5px;">📦 डिलिव्हरी व भेट वेळ (ऐच्छिक):</div>
+        <div class="dyn-grid">
+          <div class="dyn-field"><label>दाखला / कार्ड कसे हवे?</label><select id="selDeliveryMode"><option value="📱 WhatsApp + पोर्टल PDF">📱 WhatsApp + पोर्टल PDF</option><option value="🏪 केंद्रातून प्रिंट/लॅमिनेशन पिकअप">🏪 केंद्रातून प्रिंट/लॅमिनेशन पिकअप</option><option value="🚚 घरपोच / एजंटमार्फत">🚚 घरपोच / एजंटमार्फत</option></select></div>
+          <div class="dyn-field"><label>दुकानात येण्याची वेळ (असल्यास)</label><select id="selVisitSlot"><option value="">ऑनलाईन (येण्याची गरज नाही)</option><option value="सकाळी १० ते १">सकाळी १० ते १</option><option value="दुपारी २ ते ५">दुपारी २ ते ५</option><option value="संध्याकाळी ५ ते ८">संध्याकाळी ५ ते ८</option></select></div>
+        </div>
+      </div>`);
+    }
+  });
+})();

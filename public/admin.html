@@ -59,13 +59,17 @@
 
       <div class="tabs">
         <button class="tab act" id="tOrd" onclick="showTab('orders')">⚡ ऑर्डर्स</button>
+        <button class="tab" id="tRep" onclick="showTab('rep')">📊 नफा / कमिशन / गाव कॅम्प</button>
         <button class="tab" id="tCfg" onclick="showTab('cfg')">🏪 दुकान व बॅनर सेटिंग्ज</button>
         <button class="tab" onclick="loadOrders()">🔄 रिफ्रेश</button>
       </div>
 
       <div id="paneOrd">
         <div class="card" style="padding:10px;">
-          <input id="qSearch" class="inp" style="margin:0 0 8px;" placeholder="🔍 नाव, मोबाईल, टोकन (#WEB) किंवा सेवा शोधा..." oninput="renderOrders()" />
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <input id="qSearch" class="inp" style="margin:0;flex:2;min-width:180px;" placeholder="🔍 नाव, मोबाईल, टोकन (#WEB) किंवा सेवा शोधा..." oninput="renderOrders()" />
+            <select id="vilFilterSel" class="inp" style="margin:0;flex:1;min-width:150px;" onchange="renderOrders()"><option value="">🏘️ सर्व गावे (कॅम्प फिल्टर)</option></select>
+          </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-p" data-f="all" onclick="setF('all',this)">सर्व</button>
             <button class="btn" data-f="Pending" onclick="setF('Pending',this)">⏳ Pending</button>
@@ -76,6 +80,12 @@
           </div>
         </div>
         <div id="ordList"></div>
+      </div>
+
+      <div id="paneRep" class="hid">
+        <div class="card" id="repSummaryCard">📊 हिशोब लोड होत आहे...</div>
+        <div class="card" id="repAgentsCard">👥 एजंट कमिशन लोड होत आहे...</div>
+        <div class="card" id="repVilCard">🏘️ गाव-निहाय कॅम्प सारांश लोड होत आहे...</div>
       </div>
 
       <div id="paneCfg" class="hid">
@@ -155,10 +165,22 @@
     </div>
   </div>
   <input id="fulfillInp" type="file" accept="application/pdf,image/*" class="hid" onchange="onFulfillFile(this)" />
+  <input id="proofInp" type="file" accept="application/pdf,image/*" class="hid" onchange="onProofFile(this)" />
 
 <script>
 let PIN = sessionStorage.getItem("parth_admin_pin") || "";
-let ORDERS = [], FILTER = "all", PEND_ID = "";
+let ORDERS = [], FILTER = "all", PEND_ID = "", PROOF_ID = "";
+const SEQ_COPY_IDX = {};
+const GOVT_PORTAL_URLS = {
+  aadhaar: "https://myaadhaar.uidai.gov.in/", pan: "https://www.onlineservices.nsdl.com/paam/endUserRegisterContact.html",
+  newpan: "https://www.onlineservices.nsdl.com/paam/endUserRegisterContact.html", farmercard: "https://mhfr.agristack.gov.in/farmer-registry-mh/",
+  satbara: "https://bhulekh.mahabhumi.gov.in/", aath_a: "https://bhulekh.mahabhumi.gov.in/",
+  income: "https://aaplesarkar.mahaonline.gov.in/", domicile: "https://aaplesarkar.mahaonline.gov.in/",
+  caste: "https://aaplesarkar.mahaonline.gov.in/", ncl: "https://aaplesarkar.mahaonline.gov.in/",
+  shopact: "https://lms.mahaonline.gov.in/", voterpvc: "https://voters.eci.gov.in/", newvoter: "https://voters.eci.gov.in/",
+  rationcard: "https://rcms.mahafood.gov.in/", rcdl: "https://parivahan.gov.in/", abha: "https://abha.abdm.gov.in/abha/v3/",
+  ayushman: "https://beneficiary.nha.gov.in/", mahasarathi: "https://mahasarathi.maharashtra.gov.in/"
+};
 const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
 async function api(method, path, body) {
@@ -235,14 +257,109 @@ async function loadOrders() {
   if (!j.ok) return alert(j.error);
   ORDERS = j.orders || [];
   applyMeta(j.meta || {});
+  const vilSel = document.getElementById("vilFilterSel");
+  if (vilSel) {
+    const prev = vilSel.value;
+    const vils = [...new Set(ORDERS.map(o => String(o.details?.village || "").trim()).filter(Boolean))].sort();
+    vilSel.innerHTML = `<option value="">🏘️ सर्व गावे (${vils.length})</option>` + vils.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    if (vils.includes(prev)) vilSel.value = prev;
+  }
   renderOrders();
 }
 
 function showTab(t) {
   paneOrd.classList.toggle("hid", t !== "orders");
+  if (typeof paneRep !== "undefined") paneRep.classList.toggle("hid", t !== "rep");
   paneCfg.classList.toggle("hid", t !== "cfg");
   tOrd.classList.toggle("act", t === "orders");
+  if (typeof tRep !== "undefined") tRep.classList.toggle("act", t === "rep");
   tCfg.classList.toggle("act", t === "cfg");
+  if (t === "rep") loadReportsSummary();
+}
+
+async function loadReportsSummary() {
+  const j = await api("GET", "/api/admin/reports-summary");
+  if (!j.ok) return;
+  const t = j.today || {}, al = j.overall || {};
+  repSummaryCard.innerHTML = `<h3 style="margin:0 0 8px;color:#1D4ED8;">💰 दैनंदिन व एकूण नफा-खर्च हिशोब</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:13px;">
+      <div style="background:#ECFDF5;border:1px solid #6EE7B7;border-radius:10px;padding:10px;"><small>📅 आजचे काम (${t.count || 0})</small><div style="font-weight:900;font-size:18px;color:#15803D;">₹${t.revenue || 0}</div><div style="font-size:11px;">शा. फी: ₹${t.govtFee || 0} • <b>निव्वळ नफा: ₹${t.netProfit || 0}</b></div></div>
+      <div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:10px;"><small>📊 एकूण कामे (${al.count || 0})</small><div style="font-weight:900;font-size:18px;color:#1D4ED8;">₹${al.revenue || 0}</div><div style="font-size:11px;">शा. फी: ₹${al.govtFee || 0} • <b>निव्वळ नफा: ₹${al.netProfit || 0}</b></div></div>
+    </div>`;
+  const ags = Array.isArray(j.agents) ? j.agents : [];
+  repAgentsCard.innerHTML = `<h3 style="margin:0 0 8px;color:#6B21A8;">👥 सब-एजंट कमिशन व पेआउट हिशोब</h3>` + (ags.length ? ags.map(a => `
+    <div style="border:1px solid #DDD6FE;background:#FAF5FF;border-radius:10px;padding:9px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;">
+      <div><b>${esc(a.code)} • ${esc(a.name)}</b> (${a.pct}%)<br/>ऑर्डर्स: <b>${a.orders}</b> (₹${a.totalAmt}) • कमिशन: <b>₹${a.commEarned}</b> • दिले: ₹${a.paidOut} • <b style="color:#DC2626;">बाकी: ₹${a.pending}</b></div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn btn-g" onclick="payAgentComm('${esc(a.code)}', ${a.pending || 0})">💸 पेआउट नोंदवा</button>
+        ${a.mobile ? `<a class="btn" target="_blank" href="https://wa.me/91${esc(String(a.mobile).replace(/\D/g,'').slice(-10))}?text=${encodeURIComponent(`नमस्कार ${a.name} (${a.code}), तुमचे एकूण काम ${a.orders} ऑर्डर्स (₹${a.totalAmt}). कमिशन (${a.pct}%): ₹${a.commEarned}, जमा: ₹${a.paidOut}, बाकी पेआउट: ₹${a.pending}. — ${mShop.value || 'PARTH ONLINE SEVA'}`)}" style="background:#DCFCE7;color:#15803D;">📲 स्लिप WA</a>` : ""}
+      </div>
+    </div>`).join("") : `<div style="font-size:12px;color:#64748B;">सब-एजंट नाहीत.</div>`);
+  const vils = Array.isArray(j.villages) ? j.villages : [];
+  repVilCard.innerHTML = `<h3 style="margin:0 0 8px;color:#0F766E;">🏘️ गाव-निहाय कॅम्प यादी (क्लिक करून फिल्टर करा)</h3><div class="chips">` +
+    (vils.length ? vils.map(v => `<button type="button" class="btn" onclick="filterByVillage('${esc(v.village)}')">🏘️ ${esc(v.village)}${v.taluka ? " (" + esc(v.taluka) + ")" : ""}: <b>${v.done}/${v.total}</b></button>`).join("") : `<span style="font-size:12px;color:#64748B;">गाव तपशील उपलब्ध नाही.</span>`) +
+    `</div>`;
+}
+function filterByVillage(v) {
+  showTab("orders");
+  const sel = document.getElementById("vilFilterSel");
+  if (sel) sel.value = v;
+  renderOrders();
+}
+async function payAgentComm(code, defAmt) {
+  const amt = Math.max(0, Math.round(Number(prompt(`${code} ला किती ₹ कमिशन दिले?`, String(defAmt || 100))) || 0));
+  if (!amt) return;
+  const note = prompt("टीप (उदा. PhonePe / Cash):", "कमिशन सेटलमेंट") || "कमिशन सेटलमेंट";
+  const j = await api("POST", "/api/admin/agent-payout", { code, amount: amt, note });
+  if (j.ok) loadReportsSummary();
+}
+function pickProof(id) { PROOF_ID = id; document.getElementById("proofInp").click(); }
+function onProofFile(inp) {
+  const f = inp.files && inp.files[0]; inp.value = "";
+  if (!f || !PROOF_ID) return;
+  const fr = new FileReader();
+  fr.onload = async () => {
+    const j = await api("POST", "/api/admin/order-extra-meta", { id: PROOF_ID, submissionProof: { name: f.name, mime: f.type || "image/jpeg", dataUrl: fr.result } });
+    PROOF_ID = "";
+    if (j.ok) loadOrders(); else alert(j.error || "पावती अपलोड त्रुटी");
+  };
+  fr.readAsDataURL(f);
+}
+async function editOrderMoney(id, kind, curVal) {
+  const lbl = kind === "due" ? "बाकी उधारी रक्कम (₹)" : "शासकीय फी खर्च (₹)";
+  const val = Math.max(0, Math.round(Number(prompt(lbl + ":", String(curVal || 0))) || 0));
+  await api("POST", "/api/admin/order-extra-meta", kind === "due" ? { id, dueAmt: val } : { id, govtFee: val });
+  loadOrders();
+}
+function copyNextSeq(id, btn) {
+  const o = ORDERS.find(x => x.id === id); if (!o) return;
+  const d = o.details || {};
+  const seq = [
+    ["नाव", o.customerName], ["आधार", d.aadhaarNo], ["मोबाईल", o.mobile],
+    ["वडील/पती", d.fatherName], ["DOB", d.dob], ["गट/क्र.", d.gatNo || d.docNo],
+    ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district],
+    ["PIN", d.pincode], ["पत्ता", [d.address, d.village, d.taluka, d.district, d.pincode].filter(Boolean).join(", ")]
+  ].filter(x => x[1]);
+  if (!seq.length) return;
+  const i = (SEQ_COPY_IDX[id] || 0) % seq.length;
+  cp(String(seq[i][1]));
+  SEQ_COPY_IDX[id] = (i + 1) % seq.length;
+  const nxt = seq[SEQ_COPY_IDX[id]][0];
+  if (btn) btn.textContent = `⚡ कॉपी ✓ (${seq[i][0]}) → पुढे: ${nxt}`;
+}
+function printEnvLabel(id) {
+  const o = ORDERS.find(x => x.id === id); if (!o) return;
+  const w = window.open("", "_blank", "width=420,height=520");
+  if (!w) return alert("Popup block काढून पुन्हा क्लिक करा");
+  w.document.write(`<html><body style="font-family:sans-serif;padding:12px;width:54mm;border:2px dashed #000;">
+    <div style="font-weight:900;font-size:15px;">${esc(mShop.value || "PARTH ONLINE SEVA")}</div>
+    <hr/><div style="font-size:20px;font-weight:900;">#${esc(o.token)}</div>
+    <div style="font-size:13px;font-weight:800;margin:4px 0;">${esc(o.customerName)}</div>
+    <div style="font-size:12px;">📞 ${esc(o.mobile)} • सेवा: ${esc(o.cardLabel)}</div>
+    ${o.details?.village ? `<div style="font-size:12px;">🏘️ ${esc(o.details.village)}, ता. ${esc(o.details.taluka || "")}</div>` : ""}
+    <div style="font-size:13px;font-weight:900;margin-top:6px;">रक्कम: ₹${o.rate}${Number(o.dueAmt) > 0 ? ` • बाकी: ₹${o.dueAmt}` : " (Paid)"}</div>
+    <script>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+  w.document.close();
 }
 
 function setF(f, b) {
@@ -330,8 +447,10 @@ function renderOrders() {
   kPend.textContent = pend; kProc.textContent = proc; kRevCnt.textContent = rvrt; kDone.textContent = done;
 
   const q = (qSearch.value || "").trim().toLowerCase();
+  const vf = (document.getElementById("vilFilterSel")?.value || "").trim();
   const vis = ORDERS.filter(o => {
     if (!(FILTER === "all" || o.status === FILTER || (FILTER === "Accepted" && o.status === "Processing"))) return false;
+    if (vf && String(o.details?.village || "").trim() !== vf) return false;
     if (!q) return true;
     const d = o.details || {};
     const xfTxt = Array.isArray(d.extraFields) ? d.extraFields.map(x => x?.v || "").join(" ") : "";
@@ -352,7 +471,7 @@ function renderOrders() {
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
           <div style="font-weight:900;font-size:15px;">${o.isUrgent ? '<span style="background:#FEE2E2;color:#DC2626;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:4px;">🔴 URGENT</span>' : ""}#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate}) ${o.agentCode ? `<span style="background:#F3E8FF;color:#6B21A8;padding:2px 6px;border-radius:6px;font-size:11px;">👥 ${esc(o.agentCode)}</span>` : ""}</div>
-          <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.govtAppNo ? `• 🏛️ <b>${esc(o.govtAppNo)}</b> ` : ""}${o.razorpayVerified ? '<span style="color:#15803D;font-weight:900;">✅ RZP Paid</span>' : (o.upiAutoVerified ? '<span style="color:#15803D;font-weight:900;">✅ UPI Bank Verified (' + esc(o.utr || '') + ')</span>' : (o.upiMismatchWarning ? '<span style="color:#DC2626;font-weight:900;">🚨 संशयित पेमेंट! फोनवर जमा नाही (UTR: ' + esc(o.utr || '-') + ')</span>' : (o.utr ? `• ⚠️ UTR तपासा: ${esc(o.utr)}` : "")))}</div>
+          <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.govtAppNo ? `• 🏛️ <b>${esc(o.govtAppNo)}</b> ` : ""}${o.hasSubmissionProof ? `<span style="color:#047857;font-weight:900;">• 🧾 पावती ✓</span>` : ""}${Number(o.dueAmt) > 0 ? `<span style="color:#DC2626;font-weight:900;"> • 📒 बाकी ₹${Number(o.dueAmt)}</span>` : ""}${o.visitSlot ? ` • ⏰ ${esc(o.visitSlot)}` : ""} • ${o.razorpayVerified ? '<span style="color:#15803D;font-weight:900;">✅ RZP Paid</span>' : (o.upiAutoVerified ? '<span style="color:#15803D;font-weight:900;">✅ UPI Bank Verified (' + esc(o.utr || '') + ')</span>' : (o.upiMismatchWarning ? '<span style="color:#DC2626;font-weight:900;">🚨 संशयित पेमेंट! फोनवर जमा नाही (UTR: ' + esc(o.utr || '-') + ')</span>' : (o.utr ? `• ⚠️ UTR तपासा: ${esc(o.utr)}` : "")))}</div>
           ${o.statusNote ? `<div style="font-size:12px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
           ${o.internalNote ? `<div style="font-size:11.5px;color:#92400E;font-weight:800;">🔒 स्टाफ टीप: ${esc(o.internalNote)}</div>` : ""}
         </div>
@@ -365,6 +484,12 @@ function renderOrders() {
         <button class="btn btn-w" onclick="setStatus('${esc(o.id)}','Reverted')">🔁 Revert</button>
         <button class="btn" style="background:#FEE2E2;color:#DC2626;border-color:#FCA5A5;" onclick="setStatus('${esc(o.id)}','Rejected')">❌ Reject</button>
         <button class="btn btn-g" onclick="pickFulfill('${esc(o.id)}')">📤 PDF अपलोड → Approve</button>
+        <button class="btn" onclick="copyNextSeq('${esc(o.id)}',this)" style="background:#EEF2FF;border-color:#6366F1;color:#3730A3;">⚡ कॉपी असिस्टंट</button>
+        ${GOVT_PORTAL_URLS[o.cardType] ? `<a class="btn" target="_blank" href="${GOVT_PORTAL_URLS[o.cardType]}" style="background:#F0F9FF;border-color:#0284C7;color:#0369A1;">🏛️ पोर्टल उघडा</a>` : ""}
+        <button class="btn" onclick="pickProof('${esc(o.id)}')" style="background:#ECFDF5;border-color:#10B981;color:#065F46;">🧾 पावती जोडा</button>
+        <button class="btn" onclick="editOrderMoney('${esc(o.id)}','due',${Number(o.dueAmt || 0)})" style="background:#FFF7ED;border-color:#F59E0B;color:#9A3412;">📒 बाकी ₹${Number(o.dueAmt || 0)}</button>
+        <button class="btn" onclick="editOrderMoney('${esc(o.id)}','govt',${Number(o.govtFee || 0)})">🏛️ शा.फी ₹${Number(o.govtFee || 0)}</button>
+        <button class="btn" onclick="printEnvLabel('${esc(o.id)}')">🏷️ QR लेबल</button>
         <a class="btn" target="_blank" href="https://wa.me/91${esc(o.mobile)}?text=${encodeURIComponent(`नमस्कार ${o.customerName}, तुमचे ${o.cardLabel} (#${o.token}) चे स्टेटस: ${o.status}. वेबसाइटवरून तपासा/डाउनलोड करा.`)}" style="background:#DCFCE7;color:#15803D;">📲 WA संदेश</a>
       </div>
     </div>`;

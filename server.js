@@ -1809,7 +1809,10 @@ const DB = {
   agents: [],
   refCredits: {},
   loyaltyPoints: {},
-  upiReceipts: []
+  upiReceipts: [],
+  vault: {},
+  trackPins: {},
+  agentPayouts: []
 };
 const ORDERS = DB.orders;
 const FEEDBACKS = DB.feedbacks;
@@ -1827,6 +1830,9 @@ function loadDb() {
       if (parsed.refCredits && typeof parsed.refCredits === "object") DB.refCredits = parsed.refCredits;
       if (parsed.loyaltyPoints && typeof parsed.loyaltyPoints === "object") DB.loyaltyPoints = parsed.loyaltyPoints;
       if (Array.isArray(parsed.upiReceipts)) DB.upiReceipts = parsed.upiReceipts.slice(0, 80);
+      if (parsed.vault && typeof parsed.vault === "object") DB.vault = parsed.vault;
+      if (parsed.trackPins && typeof parsed.trackPins === "object") DB.trackPins = parsed.trackPins;
+      if (Array.isArray(parsed.agentPayouts)) DB.agentPayouts = parsed.agentPayouts;
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
@@ -1944,6 +1950,9 @@ async function hydrateCloudDb() {
       if (m.refCredits && typeof m.refCredits === "object") DB.refCredits = m.refCredits;
       if (m.loyaltyPoints && typeof m.loyaltyPoints === "object") DB.loyaltyPoints = m.loyaltyPoints;
       if (Array.isArray(m.upiReceipts)) DB.upiReceipts = m.upiReceipts.slice(0, 80);
+      if (m.vault && typeof m.vault === "object") DB.vault = m.vault;
+      if (m.trackPins && typeof m.trackPins === "object") DB.trackPins = m.trackPins;
+      if (Array.isArray(m.agentPayouts)) DB.agentPayouts = m.agentPayouts;
       if (Array.isArray(m.feedbacks)) {
         DB.feedbacks.length = 0;
         DB.feedbacks.push(...m.feedbacks.slice(0, 100));
@@ -1955,11 +1964,30 @@ async function hydrateCloudDb() {
     }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
     } catch {}
   } catch (e) {
     console.error("Cloud DB hydrate warn:", e.message);
   }
+}
+
+function saveDocsToVault(mob, atts) {
+  const m10 = String(mob || "").replace(/\D/g, "").slice(-10);
+  if (m10.length !== 10 || !Array.isArray(atts) || !atts.length) return;
+  if (!DB.vault || typeof DB.vault !== "object") DB.vault = {};
+  const list = Array.isArray(DB.vault[m10]) ? DB.vault[m10].slice() : [];
+  atts.forEach((a) => {
+    if (!a || !a.dataUrl || String(a.dataUrl).length > 350000) return;
+    const rawName = String(a.name || "Document").trim();
+    const label = rawName.replace(/^\[([^\]]+)\].*$/, "$1").slice(0, 40) || rawName.slice(0, 40);
+    const idx = list.findIndex((x) => x.label === label || x.name === rawName);
+    const entry = { id: "v_" + Date.now() + "_" + Math.floor(Math.random() * 999), label, name: rawName, mime: String(a.mime || "image/jpeg"), dataUrl: String(a.dataUrl), ts: Date.now() };
+    if (idx >= 0) list[idx] = entry;
+    else list.unshift(entry);
+  });
+  DB.vault[m10] = list.slice(0, 6);
+  const keys = Object.keys(DB.vault);
+  if (keys.length > 150) delete DB.vault[keys[0]];
 }
 
 function buildCompactOrdersForCloud() {
@@ -1975,14 +2003,14 @@ function buildCompactOrdersForCloud() {
 async function saveDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
   } catch (e) {
     console.error("DB save warn:", e.message);
   }
   if (getCloudDbKind() !== "local") {
     try {
       await Promise.all([
-        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), feedbacks: DB.feedbacks.slice(0, 100) }),
+        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }),
         cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
       ]);
     } catch (e) {
@@ -2520,6 +2548,13 @@ const server = http.createServer(async (req, res) => {
       return res.end(js);
     }
 
+    if (req.method === "GET" && u.pathname === "/portal_v61_suite.js") {
+      const p61 = path.join(__dirname, "public", "portal_v61_suite.js");
+      const js = fs.existsSync(p61) ? fs.readFileSync(p61) : Buffer.from("");
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
+      return res.end(js);
+    }
+
     if (req.method === "GET" && u.pathname === "/manifest.json") {
       const mf = fs.readFileSync(path.join(__dirname, "public", "manifest.json"));
       res.writeHead(200, { "Content-Type": "application/manifest+json; charset=utf-8", "Content-Length": mf.length });
@@ -2717,16 +2752,29 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/track") {
       const q = String(u.searchParams.get("q") || "").trim().toUpperCase().replace(/^#/, "");
+      const pinParam = String(u.searchParams.get("pin") || "").trim();
       const digits = q.replace(/\D/g, "").slice(-10);
       const isShortTok = /^\d{3,4}$/.test(q);
       if (!q || (digits.length < 10 && !q.startsWith("WEB-") && !isShortTok)) {
         return sendJson(res, 400, { ok: false, error: "कृपया १० अंकी मोबाईल नंबर किंवा टोकन (उदा. WEB-101) टाका." });
       }
-      const matches = ORDERS.filter((o) =>
+      const rawMatches = ORDERS.filter((o) =>
         (q.startsWith("WEB-") && String(o.token || "").toUpperCase() === q) ||
         (isShortTok && String(o.token || "").toUpperCase().endsWith("-" + q)) ||
         (digits.length === 10 && String(o.mobile || "").endsWith(digits))
-      ).slice(0, 20).map((o) => ({
+      ).slice(0, 20);
+      const mobForLoy = digits.length === 10 ? digits : String(rawMatches[0]?.mobile || "").replace(/\D/g, "").slice(-10);
+      const savedPin = (mobForLoy.length === 10 && DB.trackPins) ? String(DB.trackPins[mobForLoy] || "") : "";
+      if (savedPin && savedPin !== pinParam) {
+        return sendJson(res, 200, {
+          ok: true,
+          pinRequired: true,
+          wrongPin: !!pinParam,
+          mobileMasked: mobForLoy.replace(/(\d{2})\d{5}(\d{3})/, "$1*****$2"),
+          orders: []
+        });
+      }
+      const matches = rawMatches.map((o) => ({
         id: o.id,
         token: o.token,
         cardType: o.cardType,
@@ -2738,8 +2786,15 @@ const server = http.createServer(async (req, res) => {
         extraFeeReq: Number(o.extraFeeReq || 0),
         extraFeeNote: o.extraFeeNote || "",
         extraFeePaid: Number(o.extraFeePaid || 0),
+        dueAmt: Number(o.dueAmt || 0),
+        govtFee: Number(o.govtFee || 0),
         govtAppNo: o.govtAppNo || "",
         deliveryStatus: o.deliveryStatus || "",
+        visitSlot: o.visitSlot || "",
+        deliveryMode: o.deliveryMode || "",
+        hasSubmissionProof: !!(o.submissionProof && o.submissionProof.dataUrl),
+        submissionProofName: o.submissionProof?.name || "",
+        submissionProofTs: o.submissionProof?.ts || 0,
         payMethod: o.payMethod || (o.razorpayVerified ? "Razorpay" : "UPI_QR"),
         utr: o.utr || "",
         razorpayVerified: !!o.razorpayVerified,
@@ -2752,9 +2807,58 @@ const server = http.createServer(async (req, res) => {
         hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl),
         readyFileName: o.readyFile?.name || ""
       }));
-      const mobForLoy = digits.length === 10 ? digits : String(matches[0]?.mobile || "").replace(/\D/g, "").slice(-10);
       const loyaltyBonus = (mobForLoy.length === 10 && DB.loyaltyPoints) ? (Number(DB.loyaltyPoints[mobForLoy]) || 0) : 0;
-      return sendJson(res, 200, { ok: true, orders: matches, loyaltyBonus });
+      const vaultCount = (mobForLoy.length === 10 && DB.vault && Array.isArray(DB.vault[mobForLoy])) ? DB.vault[mobForLoy].length : 0;
+      return sendJson(res, 200, { ok: true, orders: matches, loyaltyBonus, pinEnabled: !!savedPin, vaultCount });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/track/set-pin") {
+      const body = await readJsonBody(req, 16 * 1024);
+      const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
+      const newPin = String(body.newPin || "").replace(/\D/g, "").slice(0, 4);
+      const oldPin = String(body.oldPin || "").trim();
+      const verifyTok = String(body.token || "").trim().toUpperCase().replace(/^#/, "");
+      if (mob.length !== 10) return sendJson(res, 400, { ok: false, error: "१० अंकी मोबाईल नंबर आवश्यक आहे." });
+      if (!DB.trackPins || typeof DB.trackPins !== "object") DB.trackPins = {};
+      const curPin = String(DB.trackPins[mob] || "");
+      const hasOrd = ORDERS.some((o) => String(o.mobile || "").endsWith(mob) && (!verifyTok || String(o.token || "").toUpperCase() === verifyTok));
+      if (!hasOrd) return sendJson(res, 403, { ok: false, error: "अर्ज पडताळणी जुळली नाही." });
+      if (curPin && curPin !== oldPin) return sendJson(res, 403, { ok: false, error: "सध्याचा PIN चुकीचा आहे." });
+      if (!newPin) delete DB.trackPins[mob];
+      else if (newPin.length !== 4) return sendJson(res, 400, { ok: false, error: "कृपया नेमका ४ अंकी PIN टाका." });
+      else DB.trackPins[mob] = newPin;
+      await saveDb();
+      return sendJson(res, 200, { ok: true, pinEnabled: !!DB.trackPins[mob] });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/check-duplicate") {
+      const mob = String(u.searchParams.get("mobile") || "").replace(/\D/g, "").slice(-10);
+      const ct = String(u.searchParams.get("cardType") || "").trim();
+      const cutoff = Date.now() - 15 * 86400000;
+      const dup = (mob.length === 10 && ct) ? ORDERS.find((o) =>
+        String(o.mobile || "").endsWith(mob) &&
+        o.cardType === ct &&
+        o.status !== "Done" && o.status !== "Rejected" &&
+        Number(o.ts || 0) >= cutoff
+      ) : null;
+      return sendJson(res, 200, { ok: true, duplicate: dup ? { token: dup.token, status: dup.status, ts: dup.ts, cardLabel: dup.cardLabel } : null });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/vault") {
+      const mob = String(u.searchParams.get("mobile") || "").replace(/\D/g, "").slice(-10);
+      const pinParam = String(u.searchParams.get("pin") || "").trim();
+      if (mob.length !== 10) return sendJson(res, 200, { ok: true, docs: [] });
+      const list = (DB.vault && Array.isArray(DB.vault[mob])) ? DB.vault[mob] : [];
+      const curPin = (DB.trackPins && DB.trackPins[mob]) ? String(DB.trackPins[mob]) : "";
+      if (curPin && curPin !== pinParam) {
+        return sendJson(res, 200, {
+          ok: true,
+          pinRequired: true,
+          wrongPin: !!pinParam,
+          docs: list.map((d) => ({ id: d.id, label: d.label, name: d.name, mime: d.mime, ts: d.ts }))
+        });
+      }
+      return sendJson(res, 200, { ok: true, pinRequired: false, docs: list });
     }
 
     if (req.method === "GET" && u.pathname === "/api/loyalty") {
@@ -2797,19 +2901,24 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/order-result") {
       const id = String(u.searchParams.get("id") || "");
+      const kind = String(u.searchParams.get("kind") || "ready");
       const q = String(u.searchParams.get("q") || "").trim().toUpperCase().replace(/^#/, "");
+      const pinParam = String(u.searchParams.get("pin") || "").trim();
       const digits = q.replace(/\D/g, "").slice(-10);
       const ord = ORDERS.find((o) => o.id === id);
-      if (!ord || !ord.readyFile || !ord.readyFile.dataUrl) {
+      const targetFile = kind === "proof" ? ord?.submissionProof : ord?.readyFile;
+      if (!ord || !targetFile || !targetFile.dataUrl) {
         return sendJson(res, 404, { ok: false, error: "तयार फाईल अद्याप उपलब्ध नाही." });
       }
+      const m10 = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+      const savedPin = (m10.length === 10 && DB.trackPins) ? String(DB.trackPins[m10] || "") : "";
       const okAuth = (q && String(ord.token || "").toUpperCase() === q) || (digits.length === 10 && String(ord.mobile || "").endsWith(digits));
-      if (!okAuth) return sendJson(res, 403, { ok: false, error: "डाउनलोड पडताळणी जुळली नाही." });
-      const b64Part = String(ord.readyFile.dataUrl).split(",")[1] || "";
+      if (!okAuth || (savedPin && savedPin !== pinParam)) return sendJson(res, 403, { ok: false, error: "डाउनलोड पडताळणी जुळली नाही." });
+      const b64Part = String(targetFile.dataUrl).split(",")[1] || "";
       const buf = Buffer.from(b64Part, "base64");
-      const safeName = String(ord.readyFile.name || `${ord.token}.pdf`).replace(/[^\w.\-() ]+/g, "_");
+      const safeName = String(targetFile.name || `${ord.token}.pdf`).replace(/[^\w.\-() ]+/g, "_");
       res.writeHead(200, {
-        "Content-Type": ord.readyFile.mime || "application/pdf",
+        "Content-Type": targetFile.mime || "application/pdf",
         "Content-Disposition": `attachment; filename="${safeName}"`,
         "Content-Length": buf.length
       });
@@ -2907,15 +3016,17 @@ const server = http.createServer(async (req, res) => {
         dataUrl: firstDataUrl,
         attachments: atts,
         details: body.details && typeof body.details === "object" ? body.details : {},
+        visitSlot: String(body.visitSlot || "").trim().slice(0, 60),
+        deliveryMode: String(body.deliveryMode || "").trim().slice(0, 60),
         status: "Pending",
         ts: Date.now()
       };
       ORDERS.unshift(order);
+      saveDocsToVault(mob, atts);
       if (calc.refMob) DB.refCredits[calc.refMob] = (Number(DB.refCredits[calc.refMob]) || 0) + 20;
       if (calc.loyaltyUsed > 0 && mob.length === 10 && DB.loyaltyPoints) {
         DB.loyaltyPoints[mob] = Math.max(0, (Number(DB.loyaltyPoints[mob]) || 0) - calc.loyaltyUsed);
       }
-      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       notifyOwnerWhatsApp(order).catch(() => {});
       const base = getPortalBaseUrl(req);
@@ -2987,15 +3098,18 @@ const server = http.createServer(async (req, res) => {
           dataUrl: String(it.dataUrl || atts[0]?.dataUrl || ""),
           attachments: atts,
           details: it.details && typeof it.details === "object" ? it.details : {},
+          visitSlot: String(body.visitSlot || it.visitSlot || "").trim().slice(0, 60),
+          deliveryMode: String(body.deliveryMode || it.deliveryMode || "").trim().slice(0, 60),
           status: "Pending",
           ts: Date.now()
         });
+        saveDocsToVault(mob, atts);
       });
+      const firstMob = String(items[0]?.mobile || "").replace(/\D/g, "").slice(-10);
       if (calc.refMob) DB.refCredits[calc.refMob] = (Number(DB.refCredits[calc.refMob]) || 0) + 20;
-      if (calc.loyaltyUsed > 0 && mob.length === 10 && DB.loyaltyPoints) {
-        DB.loyaltyPoints[mob] = Math.max(0, (Number(DB.loyaltyPoints[mob]) || 0) - calc.loyaltyUsed);
+      if (calc.loyaltyUsed > 0 && firstMob.length === 10 && DB.loyaltyPoints) {
+        DB.loyaltyPoints[firstMob] = Math.max(0, (Number(DB.loyaltyPoints[firstMob]) || 0) - calc.loyaltyUsed);
       }
-      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       notifyOwnerText(`Cart Order ${tokens.join(", ")}`, `🛒 नवीन कार्ट ऑर्डर (${tokens.length} सेवा, ₹${calc.finalRate})!\nटोकन: ${tokens.join(", ")}\nग्राहक: ${items[0]?.customerName} (${items[0]?.mobile})`).catch(() => {});
       return sendJson(res, 200, { ok: true, tokens, token: tokens[0], cartGroupId });
@@ -3087,7 +3201,15 @@ const server = http.createServer(async (req, res) => {
         tgTokenSet: !!(wa.tgBotToken && wa.tgChatId),
         cloudDb: getCloudDbKind()
       };
-      const out = ORDERS.slice(0, 100).map((o) => ({ ...o, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl), readyFileName: o.readyFile?.name || "", readyFile: undefined }));
+      const out = ORDERS.slice(0, 100).map((o) => ({
+        ...o,
+        hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl),
+        readyFileName: o.readyFile?.name || "",
+        readyFile: undefined,
+        hasSubmissionProof: !!(o.submissionProof && o.submissionProof.dataUrl),
+        submissionProofName: o.submissionProof?.name || "",
+        submissionProof: undefined
+      }));
       return sendJson(res, 200, { ok: true, meta: safeMeta, orders: out });
     }
 
@@ -3558,7 +3680,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/admin/order-extra-meta") {
       if (!requireShopPin(req, res)) return;
-      const body = await readJsonBody(req, 32 * 1024);
+      const body = await readJsonBody(req, 6 * 1024 * 1024);
       const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
       if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही" });
       const base = getPortalBaseUrl(req);
@@ -3572,6 +3694,26 @@ const server = http.createServer(async (req, res) => {
         const delLbl = ord.deliveryStatus === "handed_over" ? "ग्राहकाने कार्ड/दाखला नेला ✅" : (ord.deliveryStatus === "dispatched" ? "पोस्ट/एजंटकडे पाठवले 🚚" : "केंद्रात तयार ठेवले आहे 📦");
         if (ord.mobile) sendCustomerWa(ord.mobile, `📦 नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) डिलिव्हरी अपडेट: *${delLbl}*\n🔍 पहा:\n${trackUrl}`).catch(() => {});
       }
+      if (body.govtFee != null && !isNaN(Number(body.govtFee))) {
+        ord.govtFee = Math.max(0, Math.round(Number(body.govtFee)));
+      }
+      if (body.dueAmt != null && !isNaN(Number(body.dueAmt))) {
+        ord.dueAmt = Math.max(0, Math.round(Number(body.dueAmt)));
+        if (ord.dueAmt > 0 && ord.mobile) {
+          sendCustomerWa(ord.mobile, `📒 नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) साठी बाकी रक्कम *₹${ord.dueAmt}* प्रलंबित आहे.\n👇 लिंकवरून भरता येईल:\n${trackUrl}`).catch(() => {});
+        }
+      }
+      if (body.submissionProof && body.submissionProof.dataUrl) {
+        ord.submissionProof = {
+          name: String(body.submissionProof.name || `GovtReceipt_${ord.token}.jpg`),
+          mime: String(body.submissionProof.mime || "image/jpeg"),
+          dataUrl: String(body.submissionProof.dataUrl),
+          ts: Date.now()
+        };
+        if (ord.status === "Pending") ord.status = "Accepted";
+        ord.statusNote = ord.statusNote || "🏛️ शासकीय पोर्टलवर अर्ज दाखल — पावती अपलोड केली आहे ✓";
+        if (ord.mobile) sendCustomerWa(ord.mobile, `🏛️ नमस्कार ${ord.customerName}, तुमचा *${ord.cardLabel}* (#${ord.token}) अर्ज शासकीय पोर्टलवर दाखल झाला असून पावती पोर्टलवर जोडली आहे ✓\n🔍 पावती डाउनलोड करा:\n${trackUrl}`).catch(() => {});
+      }
       if (Number(body.creditWalletAmt) > 0) {
         const mob = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
         if (mob.length !== 10) return sendJson(res, 400, { ok: false, error: "ग्राहकाचा १० अंकी मोबाईल नंबर नाही" });
@@ -3582,7 +3724,52 @@ const server = http.createServer(async (req, res) => {
         sendCustomerWa(mob, `🎁 नमस्कार ${ord.customerName}, तुमचे *₹${addAmt}* तुमच्या लॉयल्टी वॉलेटमध्ये (मोबाईल: ${mob}) जमा केले आहेत. पुढील कामात ऑटो-सूट मिळेल!\n🌐 ${base || ""}`).catch(() => {});
       }
       await saveDb();
-      return sendJson(res, 200, { ok: true, govtAppNo: ord.govtAppNo || "", deliveryStatus: ord.deliveryStatus || "" });
+      return sendJson(res, 200, { ok: true, govtAppNo: ord.govtAppNo || "", deliveryStatus: ord.deliveryStatus || "", govtFee: Number(ord.govtFee || 0), dueAmt: Number(ord.dueAmt || 0), hasSubmissionProof: !!(ord.submissionProof && ord.submissionProof.dataUrl) });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/admin/reports-summary") {
+      if (!requireShopPin(req, res)) return;
+      const tdy = new Date().toDateString();
+      const validOrders = ORDERS.filter((o) => o.status !== "Rejected");
+      const todayValid = validOrders.filter((o) => o.ts && new Date(Number(o.ts)).toDateString() === tdy);
+      const calcTotals = (arr) => {
+        const rev = arr.reduce((s, o) => s + (Number(o.rate) || 0), 0);
+        const govt = arr.reduce((s, o) => s + (Number(o.govtFee) || 0), 0);
+        return { count: arr.length, revenue: Math.round(rev), govtFee: Math.round(govt), netProfit: Math.round(rev - govt) };
+      };
+      const payouts = Array.isArray(DB.agentPayouts) ? DB.agentPayouts : [];
+      const agentSummary = (Array.isArray(DB.agents) ? DB.agents : []).map((ag) => {
+        const code = String(ag.code || "").toUpperCase();
+        const mine = validOrders.filter((o) => String(o.agentCode || "").toUpperCase() === code);
+        const totalAmt = mine.reduce((s, o) => s + (Number(o.rate) || 0), 0);
+        const commEarned = mine.reduce((s, o) => s + (Number(o.agentComm) || Math.round((Number(o.rate) || 0) * ((Number(ag.commissionPct) || 10) / 100))), 0);
+        const paidOut = payouts.filter((p) => p.code === code).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        return { code, name: ag.name, mobile: ag.mobile || "", pct: Number(ag.commissionPct) || 10, orders: mine.length, totalAmt: Math.round(totalAmt), commEarned: Math.round(commEarned), paidOut: Math.round(paidOut), pending: Math.max(0, Math.round(commEarned - paidOut)) };
+      });
+      const vilMap = {};
+      validOrders.forEach((o) => {
+        const v = String(o.details?.village || "").trim();
+        const t = String(o.details?.taluka || "").trim();
+        if (!v) return;
+        const k = t ? `${v} (${t})` : v;
+        if (!vilMap[k]) vilMap[k] = { village: v, taluka: t, total: 0, done: 0 };
+        vilMap[k].total++;
+        if (o.status === "Done") vilMap[k].done++;
+      });
+      return sendJson(res, 200, { ok: true, today: calcTotals(todayValid), overall: calcTotals(validOrders), agents: agentSummary, payouts: payouts.slice(0, 40), villages: Object.values(vilMap).sort((a, b) => b.total - a.total).slice(0, 30) });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/agent-payout") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 32 * 1024);
+      const code = String(body.code || "").trim().toUpperCase();
+      const amount = Math.max(0, Math.round(Number(body.amount) || 0));
+      if (!code || amount <= 0) return sendJson(res, 400, { ok: false, error: "एजंट कोड व रक्कम ₹1+ आवश्यक आहे." });
+      if (!Array.isArray(DB.agentPayouts)) DB.agentPayouts = [];
+      const rec = { id: "pay_" + Date.now(), code, amount, note: String(body.note || "कमिशन सेटलमेंट").trim().slice(0, 80), ts: Date.now() };
+      DB.agentPayouts.unshift(rec);
+      await saveDb();
+      return sendJson(res, 200, { ok: true, payout: rec });
     }
 
     sendJson(res, 404, { ok: false, error: "Not found" });

@@ -542,6 +542,7 @@ function getSlotKey() { return SEL ? (SEL.id + (SUB ? "_" + SUB.sid : "")) : "";
 const SLOT_FILES = {};
 const SLOT_PROOFS = {};
 let SINGLE_PDF = null;
+window.setPortalSinglePdf = (obj) => { SINGLE_PDF = obj; };
 let PAY_PROOF = null;
 let UPI_CLICKED = false;
 let PAY_MODE = "upi";
@@ -3541,5 +3542,6 @@ document.addEventListener("input", (e) => {
 });
 </script>
 <script src="/portal_addons.js"></script>
+<script src="/portal_v61_suite.js"></script>
 </body>
 </html>
