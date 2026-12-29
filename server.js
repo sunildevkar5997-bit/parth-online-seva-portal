@@ -1742,9 +1742,11 @@ const DB = {
   rates: {},
   customCards: [],
   customSubOpts: {},
-  orders: []
+  orders: [],
+  feedbacks: []
 };
 const ORDERS = DB.orders;
+const FEEDBACKS = DB.feedbacks;
 
 function loadDb() {
   try {
@@ -1758,6 +1760,10 @@ function loadDb() {
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
+      }
+      if (Array.isArray(parsed.feedbacks)) {
+        DB.feedbacks.length = 0;
+        DB.feedbacks.push(...parsed.feedbacks.slice(0, 100));
       }
     }
     if (!Object.keys(DB.rates).length && process.env.PORTAL_RATES_JSON) {
@@ -1864,6 +1870,10 @@ async function hydrateCloudDb() {
       if (m.rates && typeof m.rates === "object") Object.assign(DB.rates, m.rates);
       if (Array.isArray(m.customCards)) DB.customCards = m.customCards;
       if (m.customSubOpts && typeof m.customSubOpts === "object") DB.customSubOpts = m.customSubOpts;
+      if (Array.isArray(m.feedbacks)) {
+        DB.feedbacks.length = 0;
+        DB.feedbacks.push(...m.feedbacks.slice(0, 100));
+      }
     }
     if (Array.isArray(o) && o.length) {
       DB.orders.length = 0;
@@ -1871,7 +1881,7 @@ async function hydrateCloudDb() {
     }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, orders: DB.orders.slice(0, 200) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
     } catch {}
   } catch (e) {
     console.error("Cloud DB hydrate warn:", e.message);
@@ -1891,14 +1901,14 @@ function buildCompactOrdersForCloud() {
 async function saveDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, orders: DB.orders.slice(0, 200) }), "utf8");
+    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
   } catch (e) {
     console.error("DB save warn:", e.message);
   }
   if (getCloudDbKind() !== "local") {
     try {
       await Promise.all([
-        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts }),
+        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, feedbacks: DB.feedbacks.slice(0, 100) }),
         cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
       ]);
     } catch (e) {
@@ -2286,6 +2296,12 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/config") {
       const rzp = getRzpCreds();
+      const fbList = Array.isArray(FEEDBACKS) ? FEEDBACKS : [];
+      const ratingCount = fbList.length;
+      const ratingAvg = ratingCount
+        ? Number((fbList.reduce((s, f) => s + (Number(f.stars) || 5), 0) / ratingCount).toFixed(1))
+        : 5.0;
+      const recentReviews = fbList.filter((f) => Number(f.stars) >= 4 && f.comment).slice(0, 6);
       return sendJson(res, 200, {
         ok: true,
         shop: DB.meta.shop || SHOP_NAME,
@@ -2298,14 +2314,41 @@ const server = http.createServer(async (req, res) => {
         razorpayKeyId: rzp.id,
         ratesCount: Object.keys(DB.rates).length,
         ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || 0,
+        ratingAvg,
+        ratingCount,
+        recentReviews,
         customCards: Array.isArray(DB.customCards) ? DB.customCards : [],
         customSubOpts: (DB.customSubOpts && typeof DB.customSubOpts === "object") ? DB.customSubOpts : {},
         cards: getEffectiveCards()
       });
     }
 
+    if (req.method === "POST" && u.pathname === "/api/feedback") {
+      const body = await readJsonBody(req, 32 * 1024);
+      const stars = Math.min(5, Math.max(1, Math.round(Number(body.stars) || 5)));
+      const fb = {
+        id: "fb_" + Date.now(),
+        token: String(body.token || "").trim().slice(0, 20),
+        customerName: String(body.customerName || "ग्राहक").trim().slice(0, 60),
+        cardLabel: String(body.cardLabel || "ऑनलाईन सेवा").trim().slice(0, 60),
+        stars,
+        comment: String(body.comment || "").trim().slice(0, 220),
+        ts: Date.now()
+      };
+      FEEDBACKS.unshift(fb);
+      if (FEEDBACKS.length > 100) FEEDBACKS.length = 100;
+      if (fb.token) {
+        const ord = ORDERS.find((o) => String(o.token || "") === fb.token);
+        if (ord) ord.ratedStars = stars;
+      }
+      await saveDb();
+      const ratingCount = FEEDBACKS.length;
+      const ratingAvg = Number((FEEDBACKS.reduce((s, f) => s + (Number(f.stars) || 5), 0) / ratingCount).toFixed(1));
+      return sendJson(res, 200, { ok: true, ratingAvg, ratingCount, feedback: fb });
+    }
+
     if (req.method === "POST" && u.pathname === "/api/track/resubmit") {
-      const body = await readJsonBody(req, 12 * 1024 * 1024);
+      const body = await readJsonBody(req, 15 * 1024 * 1024);
       const ord = ORDERS.find((o) => o.id === body.id);
       if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही." });
       const qRaw = String(body.q || "").trim().toUpperCase().replace(/^#/, "");
@@ -2313,20 +2356,31 @@ const server = http.createServer(async (req, res) => {
       const okAuth = (qRaw && String(ord.token || "").toUpperCase() === qRaw) || (qDigits.length === 10 && String(ord.mobile || "").endsWith(qDigits));
       if (!okAuth) return sendJson(res, 403, { ok: false, error: "ऑर्डर पडताळणी जुळली नाही." });
       if (ord.status === "Done") return sendJson(res, 400, { ok: false, error: "ही ऑर्डर आधीच पूर्ण झाली आहे." });
-      if (body.dataUrl) {
-        const fObj = { name: String(body.fileName || "Reupload_Doc.jpg"), mime: String(body.mime || "image/jpeg"), dataUrl: String(body.dataUrl) };
-        ord.dataUrl = fObj.dataUrl;
-        ord.fileName = fObj.name;
-        ord.mime = fObj.mime;
-        ord.attachments = Array.isArray(ord.attachments) ? [fObj, ...ord.attachments.slice(0, 4)] : [fObj];
+      const newFiles = Array.isArray(body.files)
+        ? body.files.filter((x) => x && x.dataUrl).slice(0, 4).map((x) => ({
+            name: String(x.fileName || x.name || "Reupload_Doc.jpg"),
+            mime: String(x.mime || "image/jpeg"),
+            dataUrl: String(x.dataUrl)
+          }))
+        : (body.dataUrl ? [{
+            name: String(body.fileName || "Reupload_Doc.jpg"),
+            mime: String(body.mime || "image/jpeg"),
+            dataUrl: String(body.dataUrl)
+          }] : []);
+      if (newFiles.length) {
+        ord.dataUrl = newFiles[0].dataUrl;
+        ord.fileName = newFiles.map((f) => f.name).join(", ");
+        ord.mime = newFiles[0].mime;
+        ord.attachments = [...newFiles, ...(Array.isArray(ord.attachments) ? ord.attachments : [])].slice(0, 8);
       }
       if (body.utr) ord.utr = String(body.utr).trim();
       const noteTxt = String(body.note || "").trim();
       ord.status = "Pending";
+      ord.resubmittedAt = Date.now();
       ord.statusNote = noteTxt ? `पुन्हा अपलोड: ${noteTxt}` : "ग्राहकाने दुरुस्त कागदपत्र पुन्हा अपलोड केले आहे";
       await saveDb();
       notifyOwnerText(`Resubmit #${ord.token}`, `🔁 ग्राहकाने पुन्हा कागदपत्र पाठवले! #${ord.token}\nनाव: ${ord.customerName} (${ord.mobile})\nसेवा: ${ord.cardLabel}\nटीप: ${ord.statusNote}`).catch(() => {});
-      return sendJson(res, 200, { ok: true });
+      return sendJson(res, 200, { ok: true, resubmittedAt: ord.resubmittedAt });
     }
 
     if (req.method === "GET" && u.pathname === "/api/track") {

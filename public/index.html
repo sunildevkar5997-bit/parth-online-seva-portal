@@ -82,7 +82,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
       <div>
         <h2 id="shopTitle">🪪 PARTH ONLINE SEVA</h2>
-        <div style="font-size:11px;opacity:0.9;margin-top:2px;">महाऑनलाइन सेतू • डिजिटल नागरिक व व्यवसाय सेवा पोर्टल</div>
+        <div style="font-size:11px;opacity:0.9;margin-top:2px;">महाऑनलाइन सेतू • डिजिटल नागरिक व व्यवसाय सेवा पोर्टल <span id="heroRatingPill" style="display:inline-block;margin-left:4px;background:rgba(255,255,255,0.18);padding:1px 7px;border-radius:999px;font-weight:900;color:#FDE68A;">⭐ 5.0</span></div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
         <button type="button" id="navOrderBtn" onclick="setPortalPage('order')" style="padding:6px 10px;border-radius:999px;border:1.5px solid #ff6a00;background:#ff6a00;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">📝 नवीन अर्ज</button>
@@ -259,6 +259,7 @@
   <div id="shopFooter" style="margin-top:14px;padding:11px;border-radius:12px;background:#FFF;border:1px solid #CBD5E1;font-size:12px;color:#334155;">
     <div id="shopAddrTxt" style="font-weight:800;">🏪 PARTH ONLINE SEVA • महा-ई-सेवा केंद्र</div>
     <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
+    <div id="shopReviewsStrip" class="hid" style="margin-top:9px;padding-top:8px;border-top:1px dashed #CBD5E1;"></div>
   </div>
   <div id="stickyJumpBar" class="sticky-jump" style="display:none;">
     <div style="min-width:0;flex:1;">
@@ -878,16 +879,64 @@ async function runTrackSearch() {
         ${o.cardType ? `<button type="button" class="cat" style="background:#FFF7ED;border-color:#FDBA74;color:#C2410C;" onclick="jumpService('${String(o.cardType).replace(/'/g, "")}')">🔄 पुन्हा ऑर्डर</button>` : ""}
       </div>
       ${o.status === "Reverted" ? `<div style="margin-top:8px;padding:9px;border-radius:10px;background:#FFF7ED;border:1.5px dashed #F97316;">
-        <div style="font-size:12px;font-weight:900;color:#C2410C;margin-bottom:5px;">🔁 दुरुस्ती / कागदपत्र पुन्हा अपलोड करा:</div>
-        <input id="trkReFile_${idx}" type="file" accept="image/*,application/pdf" style="padding:6px;font-size:12px;margin-bottom:5px;" />
+        <div style="font-size:12px;font-weight:900;color:#C2410C;margin-bottom:5px;">🔁 दुरुस्ती / कागदपत्र पुन्हा अपलोड करा (एकावेळी अनेक फाईल निवडू शकता):</div>
+        <input id="trkReFile_${idx}" type="file" multiple accept="image/*,application/pdf" style="padding:6px;font-size:12px;margin-bottom:5px;" />
         <input id="trkReUtr_${idx}" placeholder="नवीन UTR क्रमांक (असल्यास)" style="padding:7px;font-size:12px;margin-bottom:5px;" />
         <input id="trkReNote_${idx}" placeholder="टीप (ऐच्छिक)" style="padding:7px;font-size:12px;margin-bottom:6px;" />
         <button type="button" id="trkReBtn_${idx}" class="btn" style="margin:0;padding:8px;font-size:12.5px;background:#EA580C;color:#FFF;" onclick="resubmitTrackOrder(${idx})">📤 दुरुस्त कागदपत्र पुन्हा पाठवा</button>
         <div id="trkReMsg_${idx}" style="font-size:11.5px;font-weight:800;margin-top:4px;color:#15803D;"></div>
       </div>` : ""}
       ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(q)}">⬇️ तयार PDF डाउनलोड करा (${o.readyFileName || "Card.pdf"})</a>` : ""}
+      <div id="trkFbWrap_${idx}" style="margin-top:8px;padding:9px;border-radius:10px;background:#F0FDF4;border:1px solid #86EFAC;">
+        <div style="font-size:11.5px;font-weight:900;color:#166534;margin-bottom:5px;">⭐ आमच्या सेवेला रेटिंग द्या (Feedback):</div>
+        <div style="display:flex;gap:5px;margin-bottom:6px;" id="trkStars_${idx}">
+          ${[1,2,3,4,5].map((st) => `<button type="button" class="cat" data-st="${st}" onclick="pickTrackStar(${idx},${st})" style="padding:4px 9px;font-size:12px;${st <= 5 ? "background:#FEF08A;border-color:#F59E0B;" : ""}">${st}★</button>`).join("")}
+        </div>
+        <input id="trkFbNote_${idx}" placeholder="तुमचा अनुभव लिहा (ऐच्छिक)" style="padding:6px 8px;font-size:12px;margin-bottom:6px;" />
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn" style="margin:0;flex:1;padding:7px;font-size:12px;background:#15803D;color:#FFF;" onclick="submitTrackFeedback(${idx})">✅ रेटिंग पाठवा</button>
+          ${CFG.phone ? `<a class="cat" target="_blank" style="background:#DCFCE7;border-color:#16A34A;color:#15803D;text-decoration:none;display:inline-flex;align-items:center;" href="https://wa.me/91${String(CFG.phone).replace(/\D/g,"").slice(-10)}?text=${encodeURIComponent(`नमस्कार! माझा अर्ज #${o.token} (${o.cardLabel}) बद्दल माहिती हवी आहे.`)}">📲 WhatsApp विचारपूस</a>` : ""}
+        </div>
+        <div id="trkFbOut_${idx}" style="font-size:11.5px;font-weight:800;margin-top:5px;color:#15803D;"></div>
+      </div>
     </div>`;
   }).join("");
+}
+
+const TRK_STARS = {};
+function pickTrackStar(idx, stars) {
+  TRK_STARS[idx] = stars;
+  const wrap = document.getElementById("trkStars_" + idx);
+  if (!wrap) return;
+  [...wrap.querySelectorAll("button")].forEach((b) => {
+    const s = Number(b.getAttribute("data-st") || 5);
+    b.style.background = s <= stars ? "#FEF08A" : "#FFF";
+    b.style.borderColor = s <= stars ? "#F59E0B" : "#CBD5E1";
+  });
+}
+
+async function submitTrackFeedback(idx) {
+  const o = LAST_TRACK_ORDERS[idx];
+  if (!o) return;
+  const stars = TRK_STARS[idx] || 5;
+  const comment = (document.getElementById("trkFbNote_" + idx)?.value || "").trim();
+  const outEl = document.getElementById("trkFbOut_" + idx);
+  try {
+    const r = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: o.token, customerName: o.customerName, cardLabel: o.cardLabel, stars, comment })
+    });
+    const j = await r.json();
+    if (j.ok && outEl) {
+      const mapHtml = (stars >= 4 && CFG.mapUrl)
+        ? ` <a target="_blank" href="${CFG.mapUrl}" style="display:inline-block;margin-top:5px;padding:6px 10px;border-radius:8px;background:#1D4ED8;color:#FFF;text-decoration:none;font-weight:900;">🗺️ Google Maps वर ५-स्टार रिव्ह्यू द्या ⭐</a>`
+        : "";
+      outEl.innerHTML = `🙏 तुमच्या ${stars}★ रेटिंगबद्दल धन्यवाद!${mapHtml}`;
+    }
+  } catch {
+    if (outEl) outEl.textContent = "रेटिंग सेव्ह करताना त्रुटी आली.";
+  }
 }
 
 async function resubmitTrackOrder(idx) {
@@ -898,22 +947,29 @@ async function resubmitTrackOrder(idx) {
   const noteInp = document.getElementById("trkReNote_" + idx);
   const msgEl = document.getElementById("trkReMsg_" + idx);
   const btnEl = document.getElementById("trkReBtn_" + idx);
-  const f = fInp?.files?.[0];
+  const picked = [...(fInp?.files || [])].slice(0, 4);
   const utr = (utrInp?.value || "").trim();
   const note = (noteInp?.value || "").trim();
-  if (!f && !utr && !note) {
+  if (!picked.length && !utr && !note) {
     if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = "कृपया नवीन कागदपत्र/फोटो निवडा किंवा UTR लिहा."; }
     return;
   }
   if (btnEl) btnEl.disabled = true;
-  let fileObj = {};
-  if (f) {
-    fileObj = { fileName: f.name, mime: f.type || "image/jpeg", dataUrl: await readB64(f) };
+  const files = [];
+  for (const f of picked) {
+    files.push({ fileName: f.name, mime: f.type || "image/jpeg", dataUrl: await readB64(f) });
   }
   const r = await fetch("/api/track/resubmit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: o.id, q: trackQIn.value.trim() || o.token, utr, note, ...fileObj })
+    body: JSON.stringify({
+      id: o.id,
+      q: trackQIn.value.trim() || o.token,
+      utr,
+      note,
+      files,
+      ...(files[0] || {})
+    })
   });
   const j = await r.json();
   if (j.ok) {
@@ -1220,6 +1276,14 @@ fetch("/mh-villages.json").then((r) => r.json()).then((v) => { if (v && v["स�
 fetch("/api/config").then((r) => r.json()).then((d) => {
   CFG = d;
   PAY_MODE = d.razorpayEnabled ? "razorpay" : "upi";
+  if (typeof heroRatingPill !== "undefined") {
+    heroRatingPill.textContent = d.ratingCount ? `⭐ ${d.ratingAvg || 5.0} (${d.ratingCount} रिव्ह्यू)` : "⭐ 5.0 • ट्रस्टेड केंद्र";
+  }
+  if (typeof shopReviewsStrip !== "undefined" && Array.isArray(d.recentReviews) && d.recentReviews.length) {
+    shopReviewsStrip.classList.remove("hid");
+    shopReviewsStrip.innerHTML = `<div style="font-weight:900;color:#15803D;margin-bottom:5px;">⭐ ग्राहकांचे अभिप्राय (${d.ratingAvg}/5):</div>`
+      + d.recentReviews.slice(0, 3).map((rv) => `<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:5px 8px;margin-bottom:4px;font-size:11px;"><b>${"★".repeat(rv.stars || 5)}</b> ${rv.customerName || "ग्राहक"}: “${rv.comment}”</div>`).join("");
+  }
   if (d.banner && typeof schemeBanner !== "undefined") schemeBanner.textContent = d.banner;
   if (typeof shopAddrTxt !== "undefined") {
     shopAddrTxt.textContent = `🏪 ${d.shop || "PARTH ONLINE SEVA"}${d.address ? " • " + d.address : ""}`;
