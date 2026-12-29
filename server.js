@@ -1807,7 +1807,8 @@ const DB = {
   orders: [],
   feedbacks: [],
   agents: [],
-  refCredits: {}
+  refCredits: {},
+  upiReceipts: []
 };
 const ORDERS = DB.orders;
 const FEEDBACKS = DB.feedbacks;
@@ -1823,6 +1824,7 @@ function loadDb() {
       if (parsed.customSubOpts && typeof parsed.customSubOpts === "object") DB.customSubOpts = parsed.customSubOpts;
       if (Array.isArray(parsed.agents)) DB.agents = parsed.agents;
       if (parsed.refCredits && typeof parsed.refCredits === "object") DB.refCredits = parsed.refCredits;
+      if (Array.isArray(parsed.upiReceipts)) DB.upiReceipts = parsed.upiReceipts.slice(0, 80);
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
@@ -1938,6 +1940,7 @@ async function hydrateCloudDb() {
       if (m.customSubOpts && typeof m.customSubOpts === "object") DB.customSubOpts = m.customSubOpts;
       if (Array.isArray(m.agents)) DB.agents = m.agents;
       if (m.refCredits && typeof m.refCredits === "object") DB.refCredits = m.refCredits;
+      if (Array.isArray(m.upiReceipts)) DB.upiReceipts = m.upiReceipts.slice(0, 80);
       if (Array.isArray(m.feedbacks)) {
         DB.feedbacks.length = 0;
         DB.feedbacks.push(...m.feedbacks.slice(0, 100));
@@ -1949,7 +1952,7 @@ async function hydrateCloudDb() {
     }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, upiReceipts: DB.upiReceipts.slice(0, 80), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
     } catch {}
   } catch (e) {
     console.error("Cloud DB hydrate warn:", e.message);
@@ -1976,7 +1979,7 @@ async function saveDb() {
   if (getCloudDbKind() !== "local") {
     try {
       await Promise.all([
-        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, feedbacks: DB.feedbacks.slice(0, 100) }),
+        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, upiReceipts: DB.upiReceipts.slice(0, 80), feedbacks: DB.feedbacks.slice(0, 100) }),
         cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
       ]);
     } catch (e) {
@@ -2288,8 +2291,14 @@ function getPortalBaseUrl(req) {
 }
 
 async function notifyOwnerWhatsApp(order) {
-  const payStr = order.razorpayVerified ? "Razorpay Paid" : ("UPI UTR: " + (order.utr || "-"));
-  const title = `New Order #${order.token} (Rs.${order.rate})`;
+  const payStr = order.razorpayVerified
+    ? "Razorpay Paid ✓"
+    : (order.upiAutoVerified
+      ? `✅ UPI Bank Verified (UTR: ${order.utr || "-"})`
+      : (order.upiMismatchWarning
+        ? `🚨 संशयित पेमेंट (फोनवर ₹${order.rate} जमा नाहीत! UTR: ${order.utr || "-"})`
+        : `⚠️ UPI तपासा (UTR: ${order.utr || "-"})`));
+  const title = order.upiMismatchWarning ? `ALERT SUSPECT #${order.token} (Rs.${order.rate})` : `New Order #${order.token} (Rs.${order.rate})`;
   const msg = `🔔 नवीन ऑनलाइन अर्ज! #${order.token}\nसेवा: ${order.cardLabel} (₹${order.rate})\nनाव: ${order.customerName}\nमोबाईल: ${order.mobile}\nपेमेंट: ${payStr}`;
   return notifyOwnerText(title, msg);
 }
@@ -2334,6 +2343,115 @@ function findDuplicateUtr(utrClean) {
   const u = String(utrClean || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
   if (u.length < 6) return null;
   return ORDERS.find((o) => o && o.status !== "Rejected" && String(o.utr || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase() === u) || null;
+}
+
+function isValidUpiUtr(raw) {
+  const u = String(raw || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  if (!/^(?:\d{12}|T\d{18,24})$/.test(u)) return false;
+  if (new Set(u).size < 4) return false;
+  if (/01234567|12345678|23456789|98765432|87654321/.test(u)) return false;
+  return true;
+}
+
+function computeProofHash(dataUrl) {
+  const s = String(dataUrl || "");
+  if (!/^data:(image\/[a-z0-9.+-]+|application\/pdf);base64,/i.test(s)) return { ok: false, hash: "", bytes: 0 };
+  const b64 = s.split(",")[1] || "";
+  const buf = Buffer.from(b64, "base64");
+  if (buf.length < 2500) return { ok: false, hash: "", bytes: buf.length };
+  return { ok: true, hash: crypto.createHash("sha256").update(buf).digest("hex"), bytes: buf.length };
+}
+
+function findDuplicateProofHash(hash) {
+  if (!hash) return null;
+  return ORDERS.find((o) => o && o.status !== "Rejected" && o.payProofHash && o.payProofHash === hash) || null;
+}
+
+function isUpiListenerActive() {
+  return (Date.now() - (Number(DB.meta.upiListenerActiveAt) || 0)) < 24 * 60 * 60 * 1000;
+}
+
+function matchAndClaimUpiReceipt(utrClean, amount) {
+  const list = Array.isArray(DB.upiReceipts) ? DB.upiReceipts : [];
+  const now = Date.now();
+  const u = String(utrClean || "").toUpperCase();
+  const amt = Number(amount) || 0;
+  let rx = list.find((r) => r && !r.usedByOrder && (now - Number(r.ts || 0)) < 45 * 60 * 1000 && r.utr && String(r.utr).toUpperCase() === u && Math.abs(Number(r.amount || 0) - amt) <= 1);
+  if (!rx && amt > 0) {
+    rx = list.find((r) => r && !r.usedByOrder && (now - Number(r.ts || 0)) < 20 * 60 * 1000 && Math.abs(Number(r.amount || 0) - amt) < 0.01);
+  }
+  return rx || null;
+}
+
+async function verifyIncomingOrderPayment(body, effRate, rzp) {
+  const utrClean = String(body.utr || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  const payProofUrl = String(body.payProofUrl || "");
+  if (body.razorpayOrderId || body.razorpayPaymentId || body.razorpaySignature) {
+    if (!rzp.enabled) return { ok: false, status: 400, error: "Razorpay सेटिंग सर्व्हरवर सुरू नाही." };
+    if (!body.razorpayOrderId || !body.razorpayPaymentId || !body.razorpaySignature) {
+      return { ok: false, status: 403, error: "⚠️ Razorpay पेमेंट पूर्ण झालेले नाही!" };
+    }
+    const rzpPayId = String(body.razorpayPaymentId || "").trim();
+    if (ORDERS.some((o) => o && o.status !== "Rejected" && o.razorpayPaymentId === rzpPayId)) {
+      return { ok: false, status: 400, error: "⚠️ हा Razorpay Payment ID आधीच वापरला गेला आहे!" };
+    }
+    const expected = crypto.createHmac("sha256", rzp.secret)
+      .update(`${body.razorpayOrderId}|${rzpPayId}`)
+      .digest("hex");
+    if (expected !== body.razorpaySignature) {
+      return { ok: false, status: 403, error: "Invalid Razorpay payment signature" };
+    }
+    try {
+      const p = await rzpRequest("GET", `/v1/payments/${encodeURIComponent(rzpPayId)}`);
+      if (p && p.id) {
+        if (p.status !== "captured" && p.status !== "authorized") {
+          return { ok: false, status: 403, error: `⚠️ Razorpay पेमेंट पूर्ण झालेले नाही (${p.status})!` };
+        }
+        if (Number(p.amount || 0) < Math.round(effRate * 100)) {
+          return { ok: false, status: 403, error: `⚠️ पेमेंट रक्कम कमी आहे! कृपया ₹${effRate} पूर्ण भरा.` };
+        }
+      }
+    } catch {}
+    return {
+      ok: true, razorpayVerified: true, upiAutoVerified: false, upiMismatchWarning: false,
+      payMethod: "Razorpay", payProofUrl: "", payProofHash: "", utrClean: "", rzpPayId, matchedRx: null
+    };
+  }
+  if (rzp.enabled && DB.meta.manualUpiDisabled) {
+    return { ok: false, status: 403, error: "🔒 सध्या पोर्टलवर फक्त Razorpay ऑटो-व्हेरिफाय पेमेंट स्वीकारले जाते!" };
+  }
+  if (!isValidUpiUtr(utrClean)) {
+    return { ok: false, status: 400, error: "⚠️ बनावट किंवा अपूर्ण UTR! कृपया GPay / PhonePe / Paytm मधील अचूक १२ अंकी UTR / UPI Ref क्रमांक टाका." };
+  }
+  const pf = computeProofHash(payProofUrl);
+  if (!pf.ok) {
+    return { ok: false, status: 400, error: "⚠️ वैध पेमेंट यशस्वी स्क्रीनशॉट (फोटो/PDF, किमान 3KB) अपलोड करा." };
+  }
+  const dupOrd = findDuplicateUtr(utrClean);
+  if (dupOrd) {
+    return { ok: false, status: 400, error: `⚠️ हा UTR क्रमांक आधीच वापरला गेला आहे (#${dupOrd.token})! कृपया नवीन पेमेंटचा अचूक UTR टाका.` };
+  }
+  const dupImg = findDuplicateProofHash(pf.hash);
+  if (dupImg) {
+    return { ok: false, status: 400, error: `⚠️ हाच पेमेंट स्क्रीनशॉट आधीच्या ऑर्डर (#${dupImg.token}) मध्ये वापरला गेला आहे! बनावट/जुना फोटो चालणार नाही.` };
+  }
+  const rx = matchAndClaimUpiReceipt(utrClean, effRate);
+  const listenerLive = isUpiListenerActive();
+  if (!rx && DB.meta.strictUpiMatch && listenerLive) {
+    return { ok: false, status: 402, error: `⚠️ ₹${effRate} पेमेंट अद्याप केंद्राच्या फोनवर जमा झालेले दिसत नाही! कृपया आधी UPI ने पेमेंट करा व ३० सेकंदांनी पुन्हा प्रयत्न करा.` };
+  }
+  return {
+    ok: true,
+    razorpayVerified: false,
+    upiAutoVerified: !!rx,
+    upiMismatchWarning: listenerLive && !rx,
+    payMethod: rx ? "UPI_SMS_Verified" : "UPI_QR",
+    payProofUrl,
+    payProofHash: pf.hash,
+    utrClean,
+    rzpPayId: "",
+    matchedRx: rx
+  };
 }
 
 function computeShopLiveStatus() {
@@ -2483,6 +2601,9 @@ const server = http.createServer(async (req, res) => {
         ...computeShopLiveStatus(),
         razorpayEnabled: rzp.enabled,
         razorpayKeyId: rzp.id,
+        manualUpiDisabled: !!(rzp.enabled && DB.meta.manualUpiDisabled),
+        strictUpiMatch: !!DB.meta.strictUpiMatch,
+        upiListenerActive: isUpiListenerActive(),
         ratesCount: Object.keys(DB.rates).length,
         ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || 0,
         ratingAvg,
@@ -2544,7 +2665,17 @@ const server = http.createServer(async (req, res) => {
         ord.mime = newFiles[0].mime;
         ord.attachments = [...newFiles, ...(Array.isArray(ord.attachments) ? ord.attachments : [])].slice(0, 8);
       }
-      if (body.utr) ord.utr = String(body.utr).trim();
+      if (body.utr) {
+        const cleanReUtr = String(body.utr).replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+        if (!isValidUpiUtr(cleanReUtr)) {
+          return sendJson(res, 400, { ok: false, error: "⚠️ कृपया अचूक १२ अंकी UTR / UPI Ref क्रमांक टाका." });
+        }
+        const dupRe = findDuplicateUtr(cleanReUtr);
+        if (dupRe && dupRe.id !== ord.id) {
+          return sendJson(res, 400, { ok: false, error: `⚠️ हा UTR आधीच ऑर्डर #${dupRe.token} मध्ये वापरला आहे!` });
+        }
+        ord.utr = cleanReUtr;
+      }
       const noteTxt = String(body.note || "").trim();
       ord.status = "Pending";
       ord.resubmittedAt = Date.now();
@@ -2665,41 +2796,19 @@ const server = http.createServer(async (req, res) => {
       const mode = body.requestMode === "no_pdf" ? "no_pdf" : "pdf";
       const atts = Array.isArray(body.attachments) ? body.attachments.slice(0, 8) : [];
       const firstDataUrl = body.dataUrl || (atts[0]?.dataUrl || "");
-      const utrClean = String(body.utr || "").replace(/[^0-9A-Za-z]/g, "");
-      const payProofUrl = String(body.payProofUrl || "");
       const rzp = getRzpCreds();
-      let razorpayVerified = false;
-      let payMethod = "UPI_QR";
       if (!body.customerName || mob.length !== 10 || (mode === "pdf" && !firstDataUrl)) {
         return sendJson(res, 400, { ok: false, error: "नाव, १० अंकी WhatsApp क्र. व PDF/तपशील आवश्यक आहे." });
       }
-      if (body.razorpayOrderId || body.razorpayPaymentId || body.razorpaySignature) {
-        if (!rzp.enabled) {
-          return sendJson(res, 400, { ok: false, error: "Razorpay सेटिंग सर्व्हरवर सुरू नाही." });
-        }
-        if (!body.razorpayOrderId || !body.razorpayPaymentId || !body.razorpaySignature) {
-          return sendJson(res, 403, { ok: false, error: "⚠️ Razorpay पेमेंट पूर्ण झालेले नाही! पेमेंट यशस्वी झाल्याशिवाय ऑर्डर नोंदवली जाणार नाही." });
-        }
-        const expected = crypto.createHmac("sha256", rzp.secret)
-          .update(`${body.razorpayOrderId}|${body.razorpayPaymentId}`)
-          .digest("hex");
-        if (expected !== body.razorpaySignature) {
-          return sendJson(res, 403, { ok: false, error: "Invalid Razorpay payment signature" });
-        }
-        razorpayVerified = true;
-        payMethod = "Razorpay";
-      } else if (utrClean.length < 6 || !payProofUrl) {
-        return sendJson(res, 400, { ok: false, error: "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI QR ने पेमेंट करून किमान ६-१२ अंकी UTR क्र. व पेमेंट यशस्वी स्क्रीनशॉट अपलोड करा." });
-      } else {
-        const dupOrd = findDuplicateUtr(utrClean);
-        if (dupOrd) {
-          return sendJson(res, 400, { ok: false, error: `⚠️ हा UTR क्रमांक आधीच वापरला गेला आहे (#${dupOrd.token})! कृपया नवीन पेमेंटचा अचूक UTR टाका.` });
-        }
+      const payCheck = await verifyIncomingOrderPayment(body, effRate, rzp);
+      if (!payCheck.ok) {
+        return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error });
       }
       const agCode = String(body.agentCode || "").trim().toUpperCase();
       const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
       const agentComm = agObj ? Math.round(effRate * ((Number(agObj.commissionPct) || 10) / 100)) : 0;
       const token = "WEB-" + String(100 + (ORDERS.length % 900));
+      if (payCheck.matchedRx) payCheck.matchedRx.usedByOrder = token;
       const order = {
         id: "web_" + Date.now(),
         token,
@@ -2717,11 +2826,15 @@ const server = http.createServer(async (req, res) => {
         customerName: String(body.customerName).trim(),
         mobile: mob,
         password: String(body.password || "").trim(),
-        payMethod,
-        utr: String(body.utr || "").trim(),
-        payProofUrl,
-        razorpayVerified,
-        razorpayPaymentId: String(body.razorpayPaymentId || ""),
+        payMethod: payCheck.payMethod,
+        utr: payCheck.utrClean || String(body.utr || "").trim(),
+        payProofUrl: payCheck.payProofUrl,
+        payProofHash: payCheck.payProofHash,
+        razorpayVerified: payCheck.razorpayVerified,
+        upiAutoVerified: payCheck.upiAutoVerified,
+        upiMismatchWarning: payCheck.upiMismatchWarning,
+        upiMatchedBank: payCheck.matchedRx ? (payCheck.matchedRx.sender || payCheck.matchedRx.pkg || "Bank UPI") : "",
+        razorpayPaymentId: payCheck.rzpPayId,
         fileName: String(body.fileName || atts[0]?.name || (mode === "no_pdf" ? "No-PDF Online Request" : `${card.id}.pdf`)),
         mime: String(body.mime || atts[0]?.mime || ""),
         dataUrl: firstDataUrl,
@@ -2745,33 +2858,19 @@ const server = http.createServer(async (req, res) => {
       const items = Array.isArray(body.items) ? body.items.slice(0, 12) : [];
       if (!items.length) return sendJson(res, 400, { ok: false, error: "कार्ट रिकामा आहे." });
       const cardsNow = getEffectiveCards();
-      const utrClean = String(body.utr || "").replace(/[^0-9A-Za-z]/g, "");
-      const payProofUrl = String(body.payProofUrl || "");
-      const rzp = getRzpCreds();
-      let razorpayVerified = false;
-      let payMethod = "UPI_QR";
-      if (body.razorpayOrderId || body.razorpayPaymentId || body.razorpaySignature) {
-        if (!rzp.enabled) return sendJson(res, 400, { ok: false, error: "Razorpay बंद आहे." });
-        const expected = crypto.createHmac("sha256", rzp.secret).update(`${body.razorpayOrderId}|${body.razorpayPaymentId}`).digest("hex");
-        if (expected !== body.razorpaySignature) return sendJson(res, 403, { ok: false, error: "Invalid Razorpay signature" });
-        razorpayVerified = true;
-        payMethod = "Razorpay";
-      } else if (utrClean.length < 6 || !payProofUrl) {
-        return sendJson(res, 400, { ok: false, error: "⚠️ कृपया UPI UTR क्रमांक व पेमेंट स्क्रीनशॉट जोडा." });
-      } else {
-        const dupOrd = findDuplicateUtr(utrClean);
-        if (dupOrd) {
-          return sendJson(res, 400, { ok: false, error: `⚠️ हा UTR क्रमांक आधीच वापरला गेला आहे (#${dupOrd.token})! कृपया नवीन पेमेंटचा UTR टाका.` });
-        }
-      }
-      const agCode = String(body.agentCode || "").trim().toUpperCase();
-      const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
       const baseTot = items.reduce((s, it) => {
         const c = cardsNow.find((x) => x.id === it.cardType) || cardsNow[0];
         const sb = Array.isArray(c.subOpts) && it.subOptId ? c.subOpts.find((x) => x.sid === it.subOptId) : null;
         return s + (Number((sb && sb.rate != null) ? sb.rate : c.rate) || 0);
       }, 0);
       const calc = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, items[0]?.mobile || "", baseTot);
+      const rzp = getRzpCreds();
+      const payCheck = await verifyIncomingOrderPayment(body, calc.finalRate, rzp);
+      if (!payCheck.ok) {
+        return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error });
+      }
+      const agCode = String(body.agentCode || "").trim().toUpperCase();
+      const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
       const cartGroupId = "CART-" + Date.now();
       const tokens = [];
       items.forEach((it, idx) => {
@@ -2781,6 +2880,7 @@ const server = http.createServer(async (req, res) => {
         const mob = String(it.mobile || "").replace(/\D/g, "").slice(-10);
         const token = "WEB-" + String(100 + ((ORDERS.length + idx) % 900));
         tokens.push(token);
+        if (idx === 0 && payCheck.matchedRx) payCheck.matchedRx.usedByOrder = token;
         const atts = Array.isArray(it.attachments) ? it.attachments.slice(0, 8) : [];
         const effRate = idx === 0 ? Math.max(1, itemRate - calc.discount) : itemRate;
         const agentComm = agObj ? Math.round(effRate * ((Number(agObj.commissionPct) || 10) / 100)) : 0;
@@ -2802,11 +2902,15 @@ const server = http.createServer(async (req, res) => {
           customerName: String(it.customerName || "ग्राहक").trim(),
           mobile: mob,
           password: String(it.password || "").trim(),
-          payMethod,
-          utr: String(body.utr || "").trim(),
-          payProofUrl,
-          razorpayVerified,
-          razorpayPaymentId: String(body.razorpayPaymentId || ""),
+          payMethod: payCheck.payMethod,
+          utr: payCheck.utrClean || String(body.utr || "").trim(),
+          payProofUrl: payCheck.payProofUrl,
+          payProofHash: payCheck.payProofHash,
+          razorpayVerified: payCheck.razorpayVerified,
+          upiAutoVerified: payCheck.upiAutoVerified,
+          upiMismatchWarning: payCheck.upiMismatchWarning,
+          upiMatchedBank: payCheck.matchedRx ? (payCheck.matchedRx.sender || payCheck.matchedRx.pkg || "Bank UPI") : "",
+          razorpayPaymentId: payCheck.rzpPayId,
           fileName: String(it.fileName || atts[0]?.name || "Cart Order"),
           mime: String(it.mime || atts[0]?.mime || ""),
           dataUrl: String(it.dataUrl || atts[0]?.dataUrl || ""),
@@ -2885,6 +2989,10 @@ const server = http.createServer(async (req, res) => {
         razorpayKeySecret: undefined,
         razorpaySecretSet: !!rzp.secret,
         razorpayEnabled: rzp.enabled,
+        manualUpiDisabled: !!DB.meta.manualUpiDisabled,
+        strictUpiMatch: !!DB.meta.strictUpiMatch,
+        upiListenerActive: isUpiListenerActive(),
+        upiReceipts: Array.isArray(DB.upiReceipts) ? DB.upiReceipts.slice(0, 20) : [],
         ownerWaPhone: wa.ownerPhone,
         waPhoneId: wa.waPhoneId,
         waToken: undefined,
@@ -2913,6 +3021,8 @@ const server = http.createServer(async (req, res) => {
       ["shop", "upi", "phone", "address", "mapUrl", "banner", "holidayNotice", "coupons", "shopStatusMode", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
+      if (typeof body.manualUpiDisabled === "boolean") DB.meta.manualUpiDisabled = body.manualUpiDisabled;
+      if (typeof body.strictUpiMatch === "boolean") DB.meta.strictUpiMatch = body.strictUpiMatch;
       if (typeof body.tgBotToken === "string" && body.tgBotToken.trim()) {
         DB.meta.tgBotToken = body.tgBotToken.trim();
       }
@@ -2988,6 +3098,74 @@ const server = http.createServer(async (req, res) => {
       if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();
       await saveDb();
       return sendJson(res, 200, { ok: true, cardsCount: getEffectiveCards().length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/sync-upi-receipts") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 256 * 1024);
+      if (body.listenerActive !== false) DB.meta.upiListenerActiveAt = Date.now();
+      const incoming = Array.isArray(body.receipts) ? body.receipts : [];
+      if (!Array.isArray(DB.upiReceipts)) DB.upiReceipts = [];
+      let added = 0;
+      let autoMatched = 0;
+      incoming.forEach((r) => {
+        if (!r || !(Number(r.amount) > 0)) return;
+        const rid = String(r.id || `${r.amount}_${r.ts || Date.now()}`);
+        if (DB.upiReceipts.some((x) => x.id === rid)) return;
+        const cleanUtr = String(r.utr || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+        const item = {
+          id: rid,
+          amount: Number(r.amount),
+          utr: cleanUtr,
+          sender: String(r.sender || "").slice(0, 60),
+          pkg: String(r.pkg || "").slice(0, 60),
+          ts: Number(r.ts) || Date.now(),
+          usedByOrder: ""
+        };
+        DB.upiReceipts.unshift(item);
+        added++;
+        const match = ORDERS.find((o) => o && !o.razorpayVerified && !o.upiAutoVerified && o.status !== "Rejected"
+          && (Date.now() - Number(o.ts || 0)) < 35 * 60 * 1000
+          && ((item.utr && String(o.utr || "").toUpperCase() === item.utr) || Math.abs(Number(o.rate || 0) - item.amount) < 0.01));
+        if (match) {
+          match.upiAutoVerified = true;
+          match.upiMismatchWarning = false;
+          match.payMethod = "UPI_SMS_Verified";
+          match.upiMatchedBank = item.sender || item.pkg || "Bank UPI";
+          item.usedByOrder = match.token || match.id;
+          autoMatched++;
+        }
+      });
+      if (DB.upiReceipts.length > 80) DB.upiReceipts.length = 80;
+      await saveDb();
+      return sendJson(res, 200, { ok: true, added, autoMatched, total: DB.upiReceipts.length });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/admin/upi-receipts") {
+      if (!requireShopPin(req, res)) return;
+      return sendJson(res, 200, { ok: true, listenerActive: isUpiListenerActive(), receipts: Array.isArray(DB.upiReceipts) ? DB.upiReceipts : [] });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/razorpay-webhook") {
+      const rzp = getRzpCreds();
+      const rawBuf = await new Promise((resolve) => {
+        const c = []; req.on("data", (x) => c.push(x)); req.on("end", () => resolve(Buffer.concat(c))); req.on("error", () => resolve(Buffer.alloc(0)));
+      });
+      const sig = String(req.headers["x-razorpay-signature"] || "");
+      const sec = String(process.env.RAZORPAY_WEBHOOK_SECRET || rzp.secret || "");
+      if (sec && sig) {
+        const exp = crypto.createHmac("sha256", sec).update(rawBuf).digest("hex");
+        if (exp !== sig) return sendJson(res, 403, { ok: false, error: "Invalid webhook signature" });
+      }
+      try {
+        const ev = JSON.parse(rawBuf.toString("utf8") || "{}");
+        if (ev.event === "payment.captured") {
+          const p = ev.payload?.payment?.entity || {};
+          const rs = Math.round(Number(p.amount || 0) / 100);
+          notifyOwnerText(`Razorpay Rs.${rs}`, `💰 Razorpay पेमेंट जमा!\nरक्कम: ₹${rs}\nपद्धत: ${p.method || "UPI"}\nID: ${p.id || ""}\nमोबाईल: ${p.contact || ""}`).catch(() => {});
+        }
+      } catch {}
+      return sendJson(res, 200, { ok: true });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/test-whatsapp") {

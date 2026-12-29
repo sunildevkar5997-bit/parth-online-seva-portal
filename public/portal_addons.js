@@ -306,9 +306,28 @@
 
   window.onPickCartPayProof = async (inp) => {
     const f = inp.files && inp.files[0];
-    if (!f) return;
-    CART_PAY_PROOF = { name: f.name, kb: Math.max(1, Math.round(f.size / 1024)), dataUrl: await readB64(f) };
     inp.value = "";
+    if (!f) return;
+    const errEl = document.getElementById("cartErrOut");
+    if (f.size < 4096) {
+      if (errEl) errEl.textContent = "⚠️ पेमेंट स्क्रीनशॉट खूप छोटा/रिकामा आहे!";
+      return;
+    }
+    const dataUrl = await readB64(f);
+    if (String(f.type || "").startsWith("image/")) {
+      const dimOk = await new Promise((res) => {
+        const im = new Image();
+        im.onload = () => res(im.width >= 200 && im.height >= 200);
+        im.onerror = () => res(false);
+        im.src = dataUrl;
+      });
+      if (!dimOk) {
+        if (errEl) errEl.textContent = "⚠️ कृपया स्पष्ट पेमेंट स्क्रीनशॉट निवडा.";
+        return;
+      }
+    }
+    if (errEl) errEl.textContent = "";
+    CART_PAY_PROOF = { name: f.name, kb: Math.max(1, Math.round(f.size / 1024)), dataUrl };
     renderCartModalBody();
   };
 
@@ -341,7 +360,9 @@
     const baseTot = PORTAL_CART.reduce((s, x) => s + (Number(x.rate) || 0), 0);
     const finalAmt = getCartFinalAmt();
     const rzpAvail = !!(typeof CFG !== "undefined" && CFG.razorpayEnabled);
+    const onlyRzp = !!(rzpAvail && CFG.manualUpiDisabled);
     if (!rzpAvail) CART_PAY_MODE = "upi";
+    if (onlyRzp) CART_PAY_MODE = "razorpay";
     const upiUri = (typeof CFG !== "undefined" && CFG.upi)
       ? `upi://pay?pa=${encodeURIComponent(String(CFG.upi).trim())}&pn=${encodeURIComponent(CFG.shop || "PARTH ONLINE SEVA")}&am=${finalAmt}&cu=INR`
       : "";
@@ -361,7 +382,7 @@
       <div style="background:#ECFDF5;border:1.5px solid #16A34A;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:900;color:#065F46;margin-bottom:8px;">
         एकूण ${PORTAL_CART.length} सेवा • देय रक्कम: ₹${finalAmt}${CART_COUPON.discount ? ` (सूट ₹${CART_COUPON.discount})` : ""}
       </div>
-      ${rzpAvail ? `<div class="tabs" style="margin:0 0 8px;">
+      ${(rzpAvail && !onlyRzp) ? `<div class="tabs" style="margin:0 0 8px;">
         <button type="button" class="tab ${CART_PAY_MODE === "razorpay" ? "act" : ""}" onclick="window.__setCartPayMode('razorpay')">💳 Razorpay</button>
         <button type="button" class="tab ${CART_PAY_MODE === "upi" ? "act" : ""}" onclick="window.__setCartPayMode('upi')">📷 UPI QR</button>
       </div>` : ""}
@@ -369,7 +390,7 @@
         <div style="text-align:center;background:#FFF;border:1px solid #CBD5E1;border-radius:10px;padding:8px;margin-bottom:8px;">
           <canvas id="cartQrCanvas" width="150" height="150" style="display:block;margin:0 auto 5px;"></canvas>
           <a class="btn" style="background:#1D4ED8;color:#FFF;padding:8px;font-size:12.5px;margin:4px 0 6px;" href="${upiUri || "#"}">💳 GPay / PhonePe ने ₹${finalAmt} भरा</a>
-          <input id="cartUtrIn" placeholder="यशस्वी पेमेंटचा UTR क्र. (६-१२ अंक) *" style="padding:8px;font-size:13px;margin-bottom:6px;" />
+          <input id="cartUtrIn" inputmode="numeric" maxlength="25" placeholder="अचूक १२ अंकी UTR क्र. (उदा. 436312345678) *" style="padding:8px;font-size:13px;margin-bottom:6px;" />
           <label class="slot-btn" style="margin:0 auto;justify-content:center;">📁 ${CART_PAY_PROOF ? `✅ ${esc(CART_PAY_PROOF.name)}` : "पेमेंट स्क्रीनशॉट जोडा *"}<input type="file" accept="image/*,application/pdf" class="hid" onchange="onPickCartPayProof(this)" /></label>
         </div>` : ""}
       <button type="button" id="btnCartSubmitAll" class="btn btn-pay" onclick="submitCartOrders()">✅ सर्व ${PORTAL_CART.length} सेवा एकत्र पाठवा (₹${finalAmt})</button>
@@ -453,9 +474,10 @@
     if (!PORTAL_CART.length) return;
     const sb = document.getElementById("btnCartSubmitAll");
     if (CART_PAY_MODE !== "razorpay") {
-      const utrClean = (document.getElementById("cartUtrIn")?.value || "").replace(/[^0-9A-Za-z]/g, "");
-      if (utrClean.length < 6 || !CART_PAY_PROOF) {
-        if (errEl) errEl.textContent = "⚠️ कृपया UPI UTR क्रमांक व पेमेंट यशस्वी स्क्रीनशॉट जोडा.";
+      const uRaw = document.getElementById("cartUtrIn")?.value || "";
+      const validUtr = typeof isValidPortalUtr === "function" ? isValidPortalUtr(uRaw) : /^\d{12}$|^T\d{18,24}$/.test(uRaw.replace(/[^0-9A-Za-z]/g, "").toUpperCase());
+      if (!validUtr || !CART_PAY_PROOF) {
+        if (errEl) errEl.textContent = "⚠️ अचूक १२ अंकी UTR क्रमांक आणि पेमेंट यशस्वी स्क्रीनशॉट जोडा.";
         return;
       }
       if (sb) sb.disabled = true;

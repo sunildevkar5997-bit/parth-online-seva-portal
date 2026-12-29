@@ -325,8 +325,8 @@
           <div id="upiQrCopyMsg" style="font-size:11px;font-weight:800;color:#15803D;margin-top:4px;"></div>
         </div>
         <a id="upiBtn" class="btn btn-pay" href="#" style="margin-top:4px;background:#1D4ED8;" onclick="onUpiPayClick()">💳 १) GPay / PhonePe अ‍ॅपने ₹50 पेमेंट करा</a>
-        <label>UPI UTR / Transaction ID (किमान ६-१२ अंक) *</label>
-        <input id="cUtr" placeholder="यशस्वी पेमेंटचा UTR क्रमांक टाका" />
+        <label>UPI UTR / Transaction ID (अचूक १२ अंक) *</label>
+        <input id="cUtr" inputmode="numeric" maxlength="25" placeholder="यशस्वी पेमेंटचा १२ अंकी UTR क्र. (उदा. 436312345678)" />
         <div id="payProofSlotWrap" style="margin-top:6px;"></div>
         <label style="display:flex;align-items:flex-start;gap:6px;font-size:11px;margin-top:8px;color:#1E293B;">
           <input id="chkPayOk" type="checkbox" style="width:auto;margin-top:2px;" />
@@ -648,7 +648,8 @@ function sharePortalReferral() {
   else window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
 }
 function setPayMode(m) {
-  PAY_MODE = (m === "razorpay" && CFG.razorpayEnabled) ? "razorpay" : "upi";
+  const onlyRzp = !!(CFG.razorpayEnabled && CFG.manualUpiDisabled);
+  PAY_MODE = onlyRzp ? "razorpay" : ((m === "razorpay" && CFG.razorpayEnabled) ? "razorpay" : "upi");
   renderPaySection();
 }
 function renderPaySection() {
@@ -656,8 +657,10 @@ function renderPaySection() {
   if (!act) return;
   const payAmt = getPayableRate(act);
   const rzpAvail = !!CFG.razorpayEnabled;
-  payModeTabs.className = rzpAvail ? "tabs" : "tabs hid";
+  const onlyRzp = !!(rzpAvail && CFG.manualUpiDisabled);
+  payModeTabs.className = (rzpAvail && !onlyRzp) ? "tabs" : "tabs hid";
   if (!rzpAvail) PAY_MODE = "upi";
+  if (onlyRzp) PAY_MODE = "razorpay";
   pmRzpBtn.className = "tab" + (PAY_MODE === "razorpay" ? " act" : "");
   pmUpiBtn.className = "tab" + (PAY_MODE === "upi" ? " act" : "");
   rzpInfoBox.className = PAY_MODE === "razorpay" ? "" : "hid";
@@ -1448,10 +1451,35 @@ function onUpiPayClick() {
 
 async function onPickPayProof(inp) {
   const f = inp.files && inp.files[0];
-  if (!f) return;
-  PAY_PROOF = { name: f.name, kb: Math.max(1, Math.round(f.size / 1024)), dataUrl: await readB64(f) };
   inp.value = "";
+  if (!f) return;
+  if (f.size < 4096) {
+    errBox.textContent = "⚠️ हा फोटो खूप छोटा/रिकामा आहे! कृपया खरा पेमेंट स्क्रीनशॉट निवडा.";
+    return;
+  }
+  const dataUrl = await readB64(f);
+  if (String(f.type || "").startsWith("image/")) {
+    const dimOk = await new Promise((res) => {
+      const im = new Image();
+      im.onload = () => res(im.width >= 200 && im.height >= 200);
+      im.onerror = () => res(false);
+      im.src = dataUrl;
+    });
+    if (!dimOk) {
+      errBox.textContent = "⚠️ वैध पेमेंट स्क्रीनशॉट इमेज अपलोड करा (किमान 200px स्पष्ट फोटो आवश्यक).";
+      return;
+    }
+  }
+  errBox.textContent = "";
+  PAY_PROOF = { name: f.name, kb: Math.max(1, Math.round(f.size / 1024)), dataUrl };
   renderPayProof();
+}
+function isValidPortalUtr(raw) {
+  const u = String(raw || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  if (!/^(?:\d{12}|T\d{18,24})$/.test(u)) return false;
+  if (new Set(u).size < 4) return false;
+  if (/01234567|12345678|23456789|98765432|87654321/.test(u)) return false;
+  return true;
 }
 
 function rmPayProof() { PAY_PROOF = null; renderPayProof(); }
@@ -2631,9 +2659,8 @@ async function payAndSubmit() {
     }
   }
   if (PAY_MODE !== "razorpay") {
-    const utrClean = cUtr.value.replace(/[^0-9A-Za-z]/g, "");
-    if (utrClean.length < 6) {
-      errBox.textContent = "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI QR ने पेमेंट करून किमान ६-१२ अंकी UTR क्रमांक टाका.";
+    if (!isValidPortalUtr(cUtr.value)) {
+      errBox.textContent = "⚠️ बनावट किंवा अपूर्ण UTR! कृपया PhonePe / GPay / Paytm मधील अचूक १२ अंकी UTR / UPI Ref क्रमांक टाका.";
       return;
     }
     if (!PAY_PROOF) {

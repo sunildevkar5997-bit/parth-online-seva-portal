@@ -113,6 +113,13 @@
             <div style="font-size:11px;color:#334155;margin-bottom:6px;">Razorpay Dashboard → Settings → API Keys मधून Key ID आणि Secret येथे सेव्ह करा (किंवा Render Env मध्ये ठेवा). हे टाकताच वेबसाइटवर Razorpay + UPI QR दोन्ही पर्याय सुरू होतात.</div>
             <label style="font-size:12px;font-weight:800;display:block;">Razorpay Key ID</label><input id="mRzpId" class="inp" placeholder="rzp_live_... किंवा rzp_test_..." />
             <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Razorpay Key Secret <span id="rzpSecHint" style="color:#15803D;"></span></label><input id="mRzpSec" type="password" class="inp" placeholder="बदलण्यासाठी किंवा नवीन जोडण्यासाठी Key Secret टाका" />
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;margin-top:8px;color:#1E3A8A;">
+              <input id="mManualUpiDis" type="checkbox" style="width:auto;" /> 🔒 फक्त Razorpay पेमेंट स्वीकारा (बनावट UPI QR स्क्रीनशॉट पूर्ण बंद करा)
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;margin-top:5px;color:#1E3A8A;">
+              <input id="mStrictUpi" type="checkbox" style="width:auto;" /> 🛡️ कडक Auto-UPI तपासणी (अ‍ॅपवरून फोनवर पेमेंट SMS/नोटिफिकेशन आल्याशिवाय UPI ऑर्डर ब्लॉक)
+            </label>
+            <div id="upiRxLiveBox" style="font-size:11px;font-weight:800;color:#0F766E;margin-top:6px;"></div>
           </div>
           <div style="margin-top:12px;padding:10px;border:1.5px solid #22C55E;border-radius:10px;background:#F0FDF4;">
             <div style="font-size:13px;font-weight:900;color:#15803D;margin-bottom:4px;">🔔 रिअल-टाइम ०-सेकंद अलर्ट (ntfy Push / Telegram / WhatsApp)</div>
@@ -197,6 +204,14 @@ function applyMeta(m) {
   mRzpId.value = m.razorpayKeyId || "";
   mRzpSec.value = "";
   rzpSecHint.textContent = m.razorpaySecretSet ? "(✅ सेव्ह आहे)" : "(अद्याप नाही)";
+  if (typeof mManualUpiDis !== "undefined") mManualUpiDis.checked = !!m.manualUpiDisabled;
+  if (typeof mStrictUpi !== "undefined") mStrictUpi.checked = !!m.strictUpiMatch;
+  if (typeof upiRxLiveBox !== "undefined") {
+    const rxs = Array.isArray(m.upiReceipts) ? m.upiReceipts : [];
+    upiRxLiveBox.textContent = m.upiListenerActive
+      ? `✅ फोन UPI पेमेंट रिसीव्हर चालू (शेवटच्या ${rxs.length} पेमेंट्स नोंदी)`
+      : "ℹ️ अ‍ॅपमधून 'ऑटो UPI पेमेंट व्हेरिफाय' परवानगी दिल्यास PhonePe/GPay पेमेंट आपोआप तपासेल.";
+  }
   mOwnerWa.value = m.ownerWaPhone || m.phone || "";
   mGreenId.value = m.greenApiId || "";
   mGreenUrl.value = m.greenApiUrl || "";
@@ -266,7 +281,9 @@ function onFulfillFile(inp) {
 async function saveMeta() {
   const payload = {
     shop: mShop.value, banner: mBanner.value, holidayNotice: mHoliday?.value || "", upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
-    coupons: mCoupons.value, shopStatusMode: mShopStatus?.value || "auto", razorpayKeyId: mRzpId.value, ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value,
+    coupons: mCoupons.value, shopStatusMode: mShopStatus?.value || "auto", razorpayKeyId: mRzpId.value,
+    manualUpiDisabled: !!mManualUpiDis?.checked, strictUpiMatch: !!mStrictUpi?.checked,
+    ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value,
     greenApiId: mGreenId.value, greenApiUrl: mGreenUrl.value, ntfyTopic: mNtfyTopic.value, tgChatId: mTgChatId.value
   };
   if (mRzpSec.value.trim()) payload.razorpayKeySecret = mRzpSec.value.trim();
@@ -328,7 +345,7 @@ function renderOrders() {
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
           <div style="font-weight:900;font-size:15px;">#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate}) ${o.agentCode ? `<span style="background:#F3E8FF;color:#6B21A8;padding:2px 6px;border-radius:6px;font-size:11px;">👥 ${esc(o.agentCode)}</span>` : ""}</div>
-          <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.razorpayVerified ? "✅ RZP Paid" : (o.utr ? `• UTR: ${esc(o.utr)}` : "")}</div>
+          <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.razorpayVerified ? '<span style="color:#15803D;font-weight:900;">✅ RZP Paid</span>' : (o.upiAutoVerified ? '<span style="color:#15803D;font-weight:900;">✅ UPI Bank Verified (' + esc(o.utr || '') + ')</span>' : (o.upiMismatchWarning ? '<span style="color:#DC2626;font-weight:900;">🚨 संशयित पेमेंट! फोनवर जमा नाही (UTR: ' + esc(o.utr || '-') + ')</span>' : (o.utr ? `• ⚠️ UTR तपासा: ${esc(o.utr)}` : "")))}</div>
           ${o.statusNote ? `<div style="font-size:12px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
         </div>
         ${o.payProofUrl ? `<button class="btn" onclick='dlUrl(${JSON.stringify(o.payProofUrl)},"Pay_${esc(o.token)}.png")'>💳 Pay Proof ⬇</button>` : ""}
