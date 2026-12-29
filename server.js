@@ -20,6 +20,8 @@ const RZP_ID = process.env.RAZORPAY_KEY_ID || "";
 const RZP_SECRET = process.env.RAZORPAY_KEY_SECRET || "";
 const WA_TOKEN = process.env.WA_TOKEN || "";
 const WA_PHONE_ID = process.env.WA_PHONE_NUMBER_ID || "";
+const CALLMEBOT_APIKEY = process.env.CALLMEBOT_APIKEY || "";
+const OWNER_WA_PHONE = process.env.OWNER_WA_PHONE || "";
 
 const CARDS = [
   {
@@ -1855,25 +1857,61 @@ function rzpRequest(method, apiPath, payloadObj) {
   });
 }
 
+function getWaCreds() {
+  const waToken = String(DB.meta.waToken || WA_TOKEN || "").trim();
+  const waPhoneId = String(DB.meta.waPhoneId || WA_PHONE_ID || "").trim();
+  const callMeBotKey = String(DB.meta.waCallMeBotKey || CALLMEBOT_APIKEY || "").trim();
+  const ownerPhone = String(DB.meta.ownerWaPhone || OWNER_WA_PHONE || DB.meta.phone || SHOP_PHONE || "").replace(/\D/g, "").slice(-10);
+  return { waToken, waPhoneId, callMeBotKey, ownerPhone };
+}
+
+function sendCallMeBotWa(mobile10, text) {
+  const wa = getWaCreds();
+  const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
+  if (!wa.callMeBotKey || mob.length !== 10 || !text) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const u = `https://api.callmebot.com/whatsapp.php?phone=91${mob}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(wa.callMeBotKey)}`;
+    const req = https.get(u, { timeout: 10000 }, (res) => {
+      res.resume();
+      resolve(res.statusCode >= 200 && res.statusCode < 300);
+    });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
+  });
+}
+
 async function sendCloudWaNotice(mobile10, text) {
-  if (!WA_TOKEN || !WA_PHONE_ID || !mobile10) return;
+  const wa = getWaCreds();
+  const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
+  if (!wa.waToken || !wa.waPhoneId || mob.length !== 10 || !text) return false;
   const data = JSON.stringify({
     messaging_product: "whatsapp",
-    to: `91${mobile10}`,
+    to: `91${mob}`,
     type: "text",
     text: { body: text }
   });
   return new Promise((resolve) => {
     const req = https.request({
       hostname: "graph.facebook.com",
-      path: `/v19.0/${WA_PHONE_ID}/messages`,
+      path: `/v19.0/${wa.waPhoneId}/messages`,
       method: "POST",
-      headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) }
-    }, () => resolve());
-    req.on("error", () => resolve());
+      headers: { Authorization: `Bearer ${wa.waToken}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) }
+    }, (r) => { r.resume(); resolve(r.statusCode >= 200 && r.statusCode < 300); });
+    req.on("error", () => resolve(false));
     req.write(data);
     req.end();
   });
+}
+
+async function notifyOwnerWhatsApp(order) {
+  const wa = getWaCreds();
+  if (wa.ownerPhone.length !== 10) return { ok: false, sentVia: [] };
+  const payStr = order.razorpayVerified ? "Razorpay Paid" : ("UPI UTR: " + (order.utr || "-"));
+  const msg = `🔔 नवीन ऑनलाइन अर्ज! #${order.token}\nसेवा: ${order.cardLabel} (₹${order.rate})\nनाव: ${order.customerName}\nमोबाईल: ${order.mobile}\nपेमेंट: ${payStr}`;
+  const sentVia = [];
+  if (wa.callMeBotKey && await sendCallMeBotWa(wa.ownerPhone, msg)) sentVia.push("CallMeBot");
+  if (wa.waToken && wa.waPhoneId && await sendCloudWaNotice(wa.ownerPhone, msg)) sentVia.push("MetaCloudWA");
+  return { ok: sentVia.length > 0, sentVia };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -2060,6 +2098,7 @@ const server = http.createServer(async (req, res) => {
       };
       ORDERS.unshift(order);
       saveDb();
+      notifyOwnerWhatsApp(order).catch(() => {});
       sendCloudWaNotice(mob, `नमस्कार ${order.customerName}, ${DB.meta.shop || SHOP_NAME} कडे तुमची ${order.cardLabel} ऑर्डर (#${token}) नोंदवली गेली आहे. स्टेटस व डाउनलोड लिंक: /track`);
       return sendJson(res, 200, { ok: true, token, id: order.id });
     }
@@ -2072,12 +2111,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && u.pathname === "/api/admin/orders") {
       if (!requireShopPin(req, res)) return;
       const rzp = getRzpCreds();
+      const wa = getWaCreds();
       const safeMeta = {
         ...DB.meta,
         razorpayKeyId: rzp.id,
         razorpayKeySecret: undefined,
         razorpaySecretSet: !!rzp.secret,
-        razorpayEnabled: rzp.enabled
+        razorpayEnabled: rzp.enabled,
+        ownerWaPhone: wa.ownerPhone,
+        waPhoneId: wa.waPhoneId,
+        waToken: undefined,
+        waCallMeBotKey: undefined,
+        waTokenSet: !!(wa.waToken && wa.waPhoneId),
+        waKeySet: !!wa.callMeBotKey
       };
       const out = ORDERS.slice(0, 100).map((o) => ({ ...o, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl), readyFileName: o.readyFile?.name || "", readyFile: undefined }));
       return sendJson(res, 200, { ok: true, meta: safeMeta, orders: out });
@@ -2086,11 +2132,17 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 512 * 1024);
-      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId"].forEach((k) => {
+      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId", "ownerWaPhone", "waPhoneId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
       if (typeof body.razorpayKeySecret === "string" && body.razorpayKeySecret.trim()) {
         DB.meta.razorpayKeySecret = body.razorpayKeySecret.trim();
+      }
+      if (typeof body.waCallMeBotKey === "string" && body.waCallMeBotKey.trim()) {
+        DB.meta.waCallMeBotKey = body.waCallMeBotKey.trim();
+      }
+      if (typeof body.waToken === "string" && body.waToken.trim()) {
+        DB.meta.waToken = body.waToken.trim();
       }
       if (body.clearRazorpaySecret === true) {
         delete DB.meta.razorpayKeySecret;
@@ -2113,6 +2165,17 @@ const server = http.createServer(async (req, res) => {
       }
       saveDb();
       return sendJson(res, 200, { ok: true, cardsCount: CARDS.length, ratesCount: Object.keys(DB.rates).length });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/test-whatsapp") {
+      if (!requireShopPin(req, res)) return;
+      const wa = getWaCreds();
+      if (wa.ownerPhone.length !== 10) return sendJson(res, 400, { ok: false, error: "कृपया १० अंकी WhatsApp नंबर सेव्ह करा." });
+      if (!wa.callMeBotKey && !(wa.waToken && wa.waPhoneId)) {
+        return sendJson(res, 400, { ok: false, error: "प्रथम CallMeBot API Key किंवा Meta WhatsApp Cloud Token सेव्ह करा." });
+      }
+      const r = await notifyOwnerWhatsApp({ token: "WEB-TEST", cardLabel: "टेस्ट सेवा अलर्ट", rate: 50, customerName: "Test Customer", mobile: wa.ownerPhone, razorpayVerified: false, utr: "TEST1234" });
+      return sendJson(res, r.ok ? 200 : 502, { ok: r.ok, sentVia: r.sentVia, error: r.ok ? "" : "WhatsApp पाठवताना सर्व्हर त्रुटी — Key व मोबाईल नंबर तपासा." });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/update-status") {

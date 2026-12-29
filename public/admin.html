@@ -93,6 +93,15 @@
             <label style="font-size:12px;font-weight:800;display:block;">Razorpay Key ID</label><input id="mRzpId" class="inp" placeholder="rzp_live_... किंवा rzp_test_..." />
             <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Razorpay Key Secret <span id="rzpSecHint" style="color:#15803D;"></span></label><input id="mRzpSec" type="password" class="inp" placeholder="बदलण्यासाठी किंवा नवीन जोडण्यासाठी Key Secret टाका" />
           </div>
+          <div style="margin-top:12px;padding:10px;border:1.5px solid #22C55E;border-radius:10px;background:#F0FDF4;">
+            <div style="font-size:13px;font-weight:900;color:#15803D;margin-bottom:4px;">📲 रिअल-टाइम WhatsApp अलर्ट सेटिंग (अ‍ॅप न उघडता ० सेकंदात मॅसेज)</div>
+            <div style="font-size:11px;color:#334155;margin-bottom:6px;">मोफत CallMeBot वापरण्यासाठी: तुमचा WhatsApp मधून <b>+34 644 71 98 39</b> या नंबरवर <code>I allow callmebot to send me messages</code> पाठवा, मिळालेला API Key खाली टाका:</div>
+            <label style="font-size:12px;font-weight:800;display:block;">मालकाचा WhatsApp नंबर (१० अंक)</label><input id="mOwnerWa" class="inp" placeholder="उदा. 9503974005" />
+            <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">CallMeBot API Key <span id="waKeyHint" style="color:#15803D;"></span></label><input id="mWaKey" type="password" class="inp" placeholder="नवीन / बदलण्यासाठी CallMeBot Key टाका" />
+            <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Meta Cloud Phone Number ID (ऐच्छिक)</label><input id="mWaPhoneId" class="inp" placeholder="Meta WhatsApp Business असल्यास" />
+            <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Meta Cloud Token (ऐच्छिक) <span id="waTokHint" style="color:#15803D;"></span></label><input id="mWaTok" type="password" class="inp" placeholder="Meta Permanent Token" />
+            <button type="button" class="btn btn-p" style="margin-top:8px;" onclick="testWaAlert()">📲 टेस्ट WhatsApp अलर्ट पाठवा</button>
+          </div>
           <button class="btn btn-g" style="width:100%;justify-content:center;margin-top:12px;padding:11px;" onclick="saveMeta()">💾 वेबसाइट सेटिंग सेव्ह करा</button>
           <div id="cfgMsg" style="font-size:12px;font-weight:800;color:#15803D;margin-top:6px;"></div>
         </div>
@@ -137,6 +146,12 @@ function applyMeta(m) {
   mRzpId.value = m.razorpayKeyId || "";
   mRzpSec.value = "";
   rzpSecHint.textContent = m.razorpaySecretSet ? "(✅ सेव्ह आहे)" : "(अद्याप नाही)";
+  mOwnerWa.value = m.ownerWaPhone || m.phone || "";
+  mWaKey.value = "";
+  waKeyHint.textContent = m.waKeySet ? "(✅ सेव्ह आहे)" : "(अद्याप नाही)";
+  mWaPhoneId.value = m.waPhoneId || "";
+  mWaTok.value = "";
+  waTokHint.textContent = m.waTokenSet ? "(✅ सेव्ह आहे)" : "";
 }
 
 async function loadOrders() {
@@ -190,12 +205,19 @@ function onFulfillFile(inp) {
 async function saveMeta() {
   const payload = {
     shop: mShop.value, banner: mBanner.value, upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
-    razorpayKeyId: mRzpId.value
+    razorpayKeyId: mRzpId.value, ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value
   };
   if (mRzpSec.value.trim()) payload.razorpayKeySecret = mRzpSec.value.trim();
+  if (mWaKey.value.trim()) payload.waCallMeBotKey = mWaKey.value.trim();
+  if (mWaTok.value.trim()) payload.waToken = mWaTok.value.trim();
   const j = await api("POST", "/api/sync-config", payload);
   cfgMsg.textContent = j.ok ? "✅ वेबसाइट सेटिंग्ज सेव्ह झाल्या!" : (j.error || "त्रुटी");
   if (j.ok) loadOrders();
+}
+async function testWaAlert() {
+  await saveMeta();
+  const j = await api("POST", "/api/admin/test-whatsapp", {});
+  cfgMsg.textContent = j.ok ? `✅ टेस्ट WhatsApp अलर्ट पाठवला (${(j.sentVia || []).join(", ")})!` : `⚠️ ${j.error || "त्रुटी"}`;
 }
 
 function renderOrders() {
