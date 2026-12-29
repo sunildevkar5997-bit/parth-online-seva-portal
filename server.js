@@ -1861,11 +1861,49 @@ function getWaCreds() {
   const waToken = String(DB.meta.waToken || WA_TOKEN || "").trim();
   const waPhoneId = String(DB.meta.waPhoneId || WA_PHONE_ID || "").trim();
   const callMeBotKey = String(DB.meta.waCallMeBotKey || CALLMEBOT_APIKEY || "").trim();
+  const textMeBotKey = String(DB.meta.textMeBotKey || process.env.TEXTMEBOT_APIKEY || "").trim();
+  const greenApiId = String(DB.meta.greenApiId || process.env.GREEN_API_ID || "").trim();
+  const greenApiToken = String(DB.meta.greenApiToken || process.env.GREEN_API_TOKEN || "").trim();
   const ownerPhone = String(DB.meta.ownerWaPhone || OWNER_WA_PHONE || DB.meta.phone || SHOP_PHONE || "").replace(/\D/g, "").slice(-10);
   const ntfyTopic = String(DB.meta.ntfyTopic || process.env.NTFY_TOPIC || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
   const tgBotToken = String(DB.meta.tgBotToken || process.env.TG_BOT_TOKEN || "").trim();
   const tgChatId = String(DB.meta.tgChatId || process.env.TG_CHAT_ID || "").trim();
-  return { waToken, waPhoneId, callMeBotKey, ownerPhone, ntfyTopic, tgBotToken, tgChatId };
+  return { waToken, waPhoneId, callMeBotKey, textMeBotKey, greenApiId, greenApiToken, ownerPhone, ntfyTopic, tgBotToken, tgChatId };
+}
+
+function sendTextMeBotWa(mobile10, text) {
+  const wa = getWaCreds();
+  const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
+  if (!wa.textMeBotKey || mob.length !== 10 || !text) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const u = `https://api.textmebot.com/send.php?recipient=+91${mob}&apikey=${encodeURIComponent(wa.textMeBotKey)}&text=${encodeURIComponent(text)}`;
+    const req = https.get(u, { timeout: 10000 }, (res) => {
+      res.resume();
+      resolve(res.statusCode >= 200 && res.statusCode < 300);
+    });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
+  });
+}
+
+function sendGreenApiWa(mobile10, text) {
+  const wa = getWaCreds();
+  const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
+  if (!wa.greenApiId || !wa.greenApiToken || mob.length !== 10 || !text) return Promise.resolve(false);
+  const data = Buffer.from(JSON.stringify({ chatId: `91${mob}@c.us`, message: text }), "utf8");
+  return new Promise((resolve) => {
+    const req = https.request({
+      hostname: "api.green-api.com",
+      path: `/waInstance${encodeURIComponent(wa.greenApiId)}/sendMessage/${encodeURIComponent(wa.greenApiToken)}`,
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Content-Length": data.length },
+      timeout: 10000
+    }, (r) => { r.resume(); resolve(r.statusCode >= 200 && r.statusCode < 300); });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
+    req.write(data);
+    req.end();
+  });
 }
 
 function sendNtfyPush(topic, title, text) {
@@ -1957,8 +1995,10 @@ async function notifyOwnerWhatsApp(order) {
   if (wa.ntfyTopic && await sendNtfyPush(wa.ntfyTopic, title, msg)) sentVia.push("ntfyPush");
   if (wa.tgBotToken && wa.tgChatId && await sendTelegramNotice(wa.tgBotToken, wa.tgChatId, msg)) sentVia.push("Telegram");
   if (wa.ownerPhone.length === 10) {
-    if (wa.callMeBotKey && await sendCallMeBotWa(wa.ownerPhone, msg)) sentVia.push("CallMeBot");
-    if (wa.waToken && wa.waPhoneId && await sendCloudWaNotice(wa.ownerPhone, msg)) sentVia.push("MetaCloudWA");
+    if (wa.greenApiId && wa.greenApiToken && await sendGreenApiWa(wa.ownerPhone, msg)) sentVia.push("GreenAPI-WA");
+    if (wa.textMeBotKey && await sendTextMeBotWa(wa.ownerPhone, msg)) sentVia.push("TextMeBot-WA");
+    if (wa.callMeBotKey && await sendCallMeBotWa(wa.ownerPhone, msg)) sentVia.push("CallMeBot-WA");
+    if (wa.waToken && wa.waPhoneId && await sendCloudWaNotice(wa.ownerPhone, msg)) sentVia.push("MetaCloud-WA");
   }
   return { ok: sentVia.length > 0, sentVia };
 }
@@ -2173,6 +2213,11 @@ const server = http.createServer(async (req, res) => {
         waCallMeBotKey: undefined,
         waTokenSet: !!(wa.waToken && wa.waPhoneId),
         waKeySet: !!wa.callMeBotKey,
+        textMeBotKey: undefined,
+        tmbKeySet: !!wa.textMeBotKey,
+        greenApiId: wa.greenApiId,
+        greenApiToken: undefined,
+        greenTokenSet: !!(wa.greenApiId && wa.greenApiToken),
         ntfyTopic: wa.ntfyTopic,
         tgChatId: wa.tgChatId,
         tgBotToken: undefined,
@@ -2185,7 +2230,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 512 * 1024);
-      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "ntfyTopic", "tgChatId"].forEach((k) => {
+      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
       if (typeof body.tgBotToken === "string" && body.tgBotToken.trim()) {
@@ -2196,6 +2241,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (typeof body.waCallMeBotKey === "string" && body.waCallMeBotKey.trim()) {
         DB.meta.waCallMeBotKey = body.waCallMeBotKey.trim();
+      }
+      if (typeof body.textMeBotKey === "string" && body.textMeBotKey.trim()) {
+        DB.meta.textMeBotKey = body.textMeBotKey.trim();
+      }
+      if (typeof body.greenApiToken === "string" && body.greenApiToken.trim()) {
+        DB.meta.greenApiToken = body.greenApiToken.trim();
       }
       if (typeof body.waToken === "string" && body.waToken.trim()) {
         DB.meta.waToken = body.waToken.trim();
@@ -2226,7 +2277,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/admin/test-whatsapp") {
       if (!requireShopPin(req, res)) return;
       const wa = getWaCreds();
-      const hasAny = !!wa.ntfyTopic || !!(wa.tgBotToken && wa.tgChatId) || (wa.ownerPhone.length === 10 && (wa.callMeBotKey || (wa.waToken && wa.waPhoneId)));
+      const hasAny = !!wa.ntfyTopic || !!(wa.tgBotToken && wa.tgChatId) || (wa.ownerPhone.length === 10 && (wa.callMeBotKey || wa.textMeBotKey || (wa.greenApiId && wa.greenApiToken) || (wa.waToken && wa.waPhoneId)));
       if (!hasAny) {
         return sendJson(res, 400, { ok: false, error: "प्रथम ntfy Topic नाव (सर्वात जलद) किंवा Telegram / WhatsApp Key सेव्ह करा." });
       }
