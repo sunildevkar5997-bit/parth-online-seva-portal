@@ -120,8 +120,11 @@
     html.dark-theme .pbnav-btn { color: #CBD5E1; }
     html.dark-theme .pbnav-btn.act { background: #1E293B; color: #FDE68A; }
     .sec-bar { background: #0b2543; color: #FFF; padding: 7px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.35px; margin: 12px 0 7px; text-transform: uppercase; }
-    .dyn-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
-    .dyn-field label { margin-top: 2px; }
+    .dyn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 8px; }
+    .dyn-field.dyn-full { grid-column: 1 / -1; }
+    .dyn-field label { margin-top: 2px; font-size: 11.5px; line-height: 1.25; }
+    .geo-col-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 8px; }
+    #noPdfFields #gatWrap { grid-column: 1 / -1; }
     .dyn-radio-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
     .dyn-radio-pill { border: 1.5px solid #CBD5E1; background: #F8FAFC; color: #1E293B; border-radius: 9px; padding: 7px 11px; font-size: 12.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
     .dyn-radio-pill.act { border-color: #0b2543; background: #EFF6FF; color: #1D4ED8; box-shadow: 0 2px 6px rgba(29,78,216,0.14); }
@@ -234,7 +237,14 @@
       <div id="docIdWrap" class="hid"><label id="docIdLbl">PAN / EPIC / वाहन / गट क्र.</label><input id="cDocNo" placeholder="नंबर टाका" /></div>
       <div id="dobWrap"><label>जन्मतारीख / जन्मवर्ष (DOB)</label><input id="cDob" placeholder="DD-MM-YYYY किंवा YYYY" /></div>
       <div id="relWrap" class="hid"><label>वडील / पतीचे नाव</label><input id="cRel" placeholder="पूर्ण नाव" /></div>
-      <div id="gatWrap" class="hid"><label id="gatLbl">गाव व ७/१२ गट क्रमांक</label><input id="cGat" placeholder="उदा. काळमवाडी, गट नं. ११४/२" /></div>
+      <div id="gatWrap" class="hid">
+        <div class="geo-col-grid">
+          <div><label>जिल्हा *</label><input id="cGatDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value)" /></div>
+          <div><label>तालुका *</label><input id="cGatTal" list="mhGeoTalList" placeholder="उदा. वाळवा" /></div>
+          <div><label>गाव *</label><input id="cGatVil" placeholder="उदा. काळमवाडी" /></div>
+          <div><label id="gatLbl">सर्व्हे / गट क्रमांक *</label><input id="cGat" placeholder="उदा. ११४/२ किंवा ९५५" /></div>
+        </div>
+      </div>
       <div id="landBox" class="land-box hid">
         <div style="font-weight:900;color:#15803D;font-size:13px;margin-bottom:4px;">📜 महाभूलेख पायरी-पायरीने निवडा (७/१२ व ८-अ):</div>
         <div class="land-step">१) राज्य व विभाग (State &amp; Division) *</div>
@@ -260,7 +270,17 @@
         <input id="lQuery" placeholder="उदा. 114/2 किंवा 955, 979" oninput="updateLandPreview()" />
         <div id="landPreview" class="land-prev">📍 जिल्हा → तालुका → गाव • गट क्र.</div>
       </div>
-      <div id="addrWrap"><label>संपूर्ण पत्ता (गाव, तालुका, जिल्हा, पिनकोड)</label><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" /></div>
+      <div id="addrWrap">
+        <div class="geo-col-grid">
+          <div><label>जिल्हा</label><input id="cAddrDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value)" /></div>
+          <div><label>तालुका</label><input id="cAddrTal" list="mhGeoTalList" placeholder="उदा. वाळवा" /></div>
+          <div><label>गाव / शहर</label><input id="cAddrVil" placeholder="उदा. काळमवाडी" /></div>
+          <div><label>Pin Code</label><input id="cAddrPin" type="tel" maxlength="6" placeholder="415409" /></div>
+        </div>
+        <label style="margin-top:6px;">घर क्र. / गल्ली / संपूर्ण पत्ता</label><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" />
+      </div>
+      <datalist id="mhGeoDistList"></datalist>
+      <datalist id="mhGeoTalList"></datalist>
     </div>
     <div class="wiz-nav">
       <button type="button" class="wiz-btn-prev" onclick="addCurrentToCart()">🛒 कार्टमध्ये जोडा</button>
@@ -786,10 +806,32 @@ function onPickVilSel(sel) {
   else if (sel.value) lVil.value = sel.value;
   updateLandPreview();
 }
+function updateGeoTalDatalist(distVal) {
+  const dlTal = document.getElementById("mhGeoTalList");
+  if (!dlTal) return;
+  const q = String(distVal || "").trim().toLowerCase();
+  let tals = [];
+  for (const div of Object.keys(MH_GEO || {})) {
+    for (const dist of Object.keys(MH_GEO[div] || {})) {
+      if (!q || dist.toLowerCase() === q || dist.toLowerCase().includes(q)) {
+        tals = tals.concat(MH_GEO[div][dist] || []);
+      }
+    }
+  }
+  const uniq = [...new Set(tals)];
+  dlTal.innerHTML = uniq.map((t) => `<option value="${escAttr(t)}"></option>`).join("");
+}
 function initLandGeo() {
   const divs = Object.keys(MH_GEO);
   lDiv.innerHTML = divs.map((d) => `<option value="${d}">${d}</option>`).join("");
   if (MH_GEO["पुणे विभाग"]) lDiv.value = "पुणे विभाग";
+  const allDists = [];
+  for (const div of divs) {
+    Object.keys(MH_GEO[div] || {}).forEach((d) => { if (!allDists.includes(d)) allDists.push(d); });
+  }
+  const dlDist = document.getElementById("mhGeoDistList");
+  if (dlDist) dlDist.innerHTML = allDists.map((d) => `<option value="${escAttr(d)}"></option>`).join("");
+  updateGeoTalDatalist("सांगली");
   onLandDivChg();
 }
 function onLandStateChg() {
@@ -1574,6 +1616,18 @@ const fSel = (k, l, opts, req = false, full = false) => ({ k, l, t: "select", op
 const fRad = (k, l, opts, req = false, full = true) => ({ k, l, t: "radio", opts, req, full });
 const fArea = (k, l, ph = "", req = false) => ({ k, l, t: "textarea", ph, req, full: true });
 const fChk = (k, l) => ({ k, l, t: "checkbox", full: true });
+const fGeoCols = (opts = {}) => {
+  const r = opts.req !== false;
+  const list = [
+    fTxt("district", opts.distLbl || (r ? "जिल्हा *" : "जिल्हा"), "उदा. सांगली", r),
+    fTxt("taluka", opts.talLbl || (r ? "तालुका *" : "तालुका"), "उदा. वाळवा", r),
+    fTxt("village", opts.vilLbl || (r ? "गाव / शहर *" : "गाव / शहर"), "उदा. काळमवाडी", r)
+  ];
+  if (opts.gat) list.push(fTxt("gatNo", opts.gatLbl || (r ? "सर्व्हे / गट क्रमांक *" : "सर्व्हे / गट क्रमांक"), opts.gatPh || "उदा. 114/2 किंवा 955", r));
+  if (opts.pin) list.push(fTel("pincode", opts.pinLbl || (opts.pinReq === false ? "Pin Code" : "Pin Code *"), "415409", 6, opts.pinReq !== false));
+  if (opts.addr !== false) list.push(fArea("address", opts.addrLbl || (opts.addrReq ? "घर क्र. / गल्ली / संपूर्ण पत्ता *" : "घर क्र. / गल्ली / सविस्तर पत्ता"), opts.addrPh || "घर क्र., वार्ड, गल्ली किंवा सविस्तर पत्ता", !!opts.addrReq));
+  return list;
+};
 
 const PAN_REG_SECTIONS = (modeKind) => {
   const topFields = [];
@@ -1617,13 +1671,13 @@ const PAN_REG_SECTIONS = (modeKind) => {
       ]
     },
     {
-      title: "ADDRESS DETAILS (आधारप्रमाणे पत्ता)",
+      title: "ADDRESS DETAILS (आधारप्रमाणे पत्ता — स्वतंत्र रकाने)",
       fields: [
-        fTxt("houseNo", "House / Flat / Door / Block No. *", "उदा. मु.पो. / घर क्र. 102", true),
-        fTxt("building", "Name of Premises / Building / Village *", "गावाचे / इमारतीचे नाव", true),
-        fTxt("street", "Road / Street / Lane / Post Office / Tehsil *", "रस्ता / पोस्ट ऑफिस", true),
-        fTxt("area", "Area / Locality / Taluka / Sub-Division *", "तालुका / परिसर", true),
-        fTxt("cityDist", "Town / City / District *", "शहर / जिल्हा", true, true)
+        fTxt("cityDist", "जिल्हा (District) *", "उदा. सांगली", true),
+        fTxt("area", "तालुका (Taluka) *", "उदा. वाळवा", true),
+        fTxt("building", "गाव / इमारतीचे नाव (Village) *", "उदा. काळमवाडी", true),
+        fTxt("street", "रस्ता / पोस्ट ऑफिस *", "रस्ता / पोस्ट ऑफिस", true),
+        fTxt("houseNo", "House / Flat / घर क्र. *", "उदा. घर क्र. 102", true, true)
       ]
     }
   ];
@@ -1641,8 +1695,7 @@ const FORM_SCHEMAS = {
         fTel("aadhaarNo", "Aadhaar Number (१२ अंकी) *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
         fDate("dob", "Date Of Birth *", true),
-        fTel("pincode", "Delivery Pin Code *", "415409", 6, true),
-        fArea("address", "कार्ड वितरणाचा पत्ता (आधारप्रमाणे) *", "संपूर्ण पत्ता", true)
+        ...fGeoCols({ pin: true, addrReq: true, addrLbl: "घर क्र. / गल्ली / कार्ड वितरण पत्ता *" })
       ]
     }]
   },
@@ -1702,10 +1755,7 @@ const FORM_SCHEMAS = {
       },
       {
         title: "ADDRESS DETAILS",
-        fields: [
-          fTel("pincode", "Pin Code *", "000000", 6, true, true),
-          fArea("address", "Address (Full Residential Address) *", "FULL RESIDENTIAL ADDRESS", true)
-        ]
+        fields: fGeoCols({ pin: true, addrReq: true, addrLbl: "House / Flat / Full Residential Address *" })
       },
       {
         title: "BANK DETAILS (रिफंड व ITR साठी)",
@@ -1759,7 +1809,8 @@ const FORM_SCHEMAS = {
           fTxt("resAddrMr", "पत्ता (मराठी भाषेत)", "राहता पत्ता मराठीत", false),
           fTxt("resDist", "District (जिल्हा) *", "उदा. सांगली", true),
           fTxt("resTal", "Taluka (तालुका) *", "उदा. वाळवा / मिरज", true),
-          fTel("resPin", "Pin Code *", "415409", 6, true, true)
+          fTxt("resVillage", "Village / City (गाव / शहर) *", "उदा. काळमवाडी", true),
+          fTel("resPin", "Pin Code *", "415409", 6, true)
         ]
       },
       {
@@ -1770,7 +1821,8 @@ const FORM_SCHEMAS = {
           fTxt("shopAddrMr", "दुकानाचा पत्ता (मराठी भाषेत)", "दुकानाचा पत्ता मराठीत", false),
           fTxt("shopDist", "Shop District (जिल्हा) *", "उदा. सांगली", true),
           fTxt("shopTal", "Shop Taluka (तालुका) *", "उदा. वाळवा / मिरज", true),
-          fTel("shopPin", "Shop Pin Code *", "415409", 6, true, true)
+          fTxt("shopVillage", "Shop Village / City (गाव / शहर) *", "उदा. काळमवाडी", true),
+          fTel("shopPin", "Shop Pin Code *", "415409", 6, true)
         ]
       },
       {
@@ -1807,8 +1859,7 @@ const FORM_SCHEMAS = {
         fTxt("bankIfsc", "IFSC कोड *", "SBIN0001234", true),
         fDate("startDate", "व्यवसाय सुरू केल्याची तारीख *", true),
         fTel("empTotal", "एकूण कर्मचारी संख्या *", "0", 4, true),
-        fTel("pincode", "दुकानाचा Pin Code *", "415409", 6, true),
-        fArea("address", "व्यवसायाचा संपूर्ण पत्ता *", "दुकान / कारखाना पत्ता", true)
+        ...fGeoCols({ pin: true, addrReq: true, addrLbl: "दुकान / कारखाना गल्ली व सविस्तर पत्ता *" })
       ]
     }]
   },
@@ -1823,8 +1874,7 @@ const FORM_SCHEMAS = {
         fTel("aadhaarNo", "मालकाचा आधार क्र. *", "1234 5678 9012", 14, true),
         fTxt("panNo", "PAN कार्ड नंबर *", "ABCDE1234F", true),
         fEmail("email", "Email ID *", true),
-        fTel("pincode", "दुकानाचा Pin Code *", "415409", 6, true, true),
-        fArea("address", "दुकानाचा संपूर्ण पत्ता *", "दुकानाचा पत्ता व तालुका", true)
+        ...fGeoCols({ pin: true, addrReq: true, addrLbl: "दुकान / हॉटेल गल्ली व सविस्तर पत्ता *" })
       ]
     }]
   },
@@ -1842,8 +1892,7 @@ const FORM_SCHEMAS = {
         fEmail("email", "Email ID (GST साठी) *", true),
         fTxt("bankAccNo", "बँक खाते क्र. *", "Account No.", true),
         fTxt("bankIfsc", "बँक IFSC कोड *", "IFSC Code", true),
-        fTel("pincode", "Pin Code *", "415409", 6, true),
-        fArea("address", "व्यवसाय जागेचा संपूर्ण पत्ता *", "दुकान/गोदाम पत्ता", true)
+        ...fGeoCols({ pin: true, addrReq: true, addrLbl: "व्यवसाय जागेचा घर क्र. / गल्ली व पत्ता *" })
       ]
     }]
   },
@@ -1875,8 +1924,8 @@ const FORM_SCHEMAS = {
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
         fSel("casteCat", "शेतकरी प्रवर्ग *", ["General / Maratha", "OBC", "SC", "ST", "VJNT / SBC"], true),
-        fTxt("gatNo", "गाव, तालुका व सर्व्हे/गट क्र. *", "उदा. काळमवाडी, ता. वाळवा, गट 114/2", true),
-        fTxt("bankAccNo", "लिंक बँक खाते व IFSC (असल्यास)", "ऐच्छिक")
+        ...fGeoCols({ gat: true, addr: false }),
+        fTxt("bankAccNo", "लिंक बँक खाते व IFSC (असल्यास)", "ऐच्छिक", false, true)
       ]
     }]
   },
@@ -1888,7 +1937,7 @@ const FORM_SCHEMAS = {
         fTxt("docNo", "जुना Farmer ID क्र. (असल्यास)", "MH-FARM-xxxx"),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fTxt("gatNo", "नवीन जोडायचा गट क्र. व गाव *", "गाव + नवीन सर्व्हे/गट क्र.", true)
+        ...fGeoCols({ gat: true, gatLbl: "नवीन जोडायचा सर्व्हे / गट क्र. *", addr: false })
       ]
     }]
   },
@@ -1915,8 +1964,7 @@ const FORM_SCHEMAS = {
         fDate("dob", "जन्मतारीख *", true),
         fSel("gender", "लिंग (Gender) *", ["Male", "Female", "Other"], true),
         fEmail("email", "Email ID (असल्यास)", false),
-        fTel("pincode", "Pin Code *", "415409", 6, true, true),
-        fArea("address", "संपूर्ण पत्ता *", "गाव, तालुका, जिल्हा", true)
+        ...fGeoCols({ pin: true, addrReq: true })
       ]
     }]
   },
@@ -1940,12 +1988,13 @@ const FORM_SCHEMAS = {
         fSel("relType", "नाते प्रकार *", ["Father (वडील)", "Husband (पती)", "Mother (आई)"], true),
         fSel("gender", "Gender *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
         fDate("dob", "जन्मतारीख *", true),
-        fTxt("birthPlace", "जन्मठिकाण (गाव व जिल्हा) *", "गाव व जिल्हा", true),
+        fTxt("birthDistrict", "जन्म जिल्हा *", "उदा. सांगली", true),
+        fTxt("birthTaluka", "जन्म तालुका *", "उदा. वाळवा", true),
+        fTxt("birthVillage", "जन्म गाव *", "उदा. काळमवाडी", true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "OTP साठी मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
-        fTxt("assembly", "विधानसभा मतदारसंघ / गाव *", "उदा. इस्लामपूर / वाळवा", true),
-        fTel("pincode", "Pin Code *", "415409", 6, true),
-        fArea("address", "घर क्र., गल्ली व संपूर्ण पत्ता *", "आधार/वीजबिलाप्रमाणे पत्ता", true)
+        fTxt("assembly", "विधानसभा मतदारसंघ *", "उदा. इस्लामपूर", true, true),
+        ...fGeoCols({ pin: true, addrReq: true, addrLbl: "घर क्र., गल्ली व सविस्तर पत्ता *" })
       ]
     }]
   },
@@ -1969,7 +2018,7 @@ const FORM_SCHEMAS = {
         fSel("corrItems", "काय दुरुस्ती / बदल करायचा? *", ["नाव दुरुस्ती", "पत्ता / मतदारसंघ बदल", "जन्मतारीख / वय", "फोटो बदल", "नातेवाईक नाव"], true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "OTP मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
-        fArea("address", "दुरुस्त करायचा अचूक तपशील / नवीन पत्ता *", "नवीन पत्ता किंवा बरोबर स्पेलिंग लिहा", true)
+        ...fGeoCols({ req: false, addrReq: true, addrLbl: "दुरुस्त करायचा अचूक तपशील / नवीन पत्ता *", addrPh: "नवीन पत्ता किंवा बरोबर स्पेलिंग लिहा" })
       ]
     }]
   },
@@ -1980,7 +2029,10 @@ const FORM_SCHEMAS = {
       fields: [
         fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
         fDate("dob", "जन्मतारीख / वय *", true),
-        fTxt("assembly", "जिल्हा, मतदारसंघ व गावाचे नाव *", "उदा. सांगली • इस्लामपूर", true),
+        fTxt("district", "जिल्हा *", "उदा. सांगली", true),
+        fTxt("taluka", "तालुका *", "उदा. वाळवा", true),
+        fTxt("village", "गावाचे नाव *", "उदा. काळमवाडी", true),
+        fTxt("assembly", "विधानसभा मतदारसंघ *", "उदा. इस्लामपूर", true),
         fTel("aadhaarNo", "आधार क्र. (असल्यास)", "1234 5678 9012", 14, false)
       ]
     }]
@@ -1993,7 +2045,7 @@ const FORM_SCHEMAS = {
         fTxt("docNo", "मतदार ओळखपत्र क्र. (EPIC No.) *", "उदा. XXXXXXXXXX", true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fArea("address", "कार्ड डिलिव्हरी पत्ता *", "संपूर्ण पत्ता व पिनकोड", true)
+        ...fGeoCols({ pin: true, addrReq: true, addrLbl: "कार्ड डिलिव्हरी घर क्र. / गल्ली पत्ता *" })
       ]
     }]
   },
@@ -2006,7 +2058,7 @@ const FORM_SCHEMAS = {
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
         fDate("dob", "जन्मतारीख", false),
         fSel("gender", "Gender", ["Male", "Female", "Other"], false),
-        fArea("address", "गाव व जिल्हा पत्ता", "ऐच्छिक")
+        ...fGeoCols({ req: false, addr: false })
       ]
     }]
   },
@@ -2067,8 +2119,9 @@ const FORM_SCHEMAS = {
         fTxt("fatherName", "C/O नाव (वडील / पती) *", "Care Of Name", true),
         fTxt("houseNo", "House / Flat / घर क्र. *", "घर क्र.", true),
         fTxt("street", "रस्ता / गल्ली / पोस्ट ऑफिस *", "रस्ता / वार्ड", true),
-        fTxt("area", "गाव / शहर व तालुका *", "गाव, तालुका", true),
-        fTxt("cityDist", "जिल्हा *", "जिल्हा", true),
+        fTxt("district", "जिल्हा *", "उदा. सांगली", true),
+        fTxt("taluka", "तालुका *", "उदा. वाळवा", true),
+        fTxt("village", "गाव / शहर *", "उदा. काळमवाडी", true),
         fTel("pincode", "नवीन पत्ता Pin Code *", "415409", 6, true)
       ]
     }]
@@ -2090,7 +2143,7 @@ const FORM_SCHEMAS = {
       fields: [
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "कोणताही चालू मोबाईल नंबर (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fArea("address", "कार्ड वितरणाचा पत्ता (आधारप्रमाणे)", "गाव, तालुका, जिल्हा, पिनकोड")
+        ...fGeoCols({ req: false, pin: true, pinReq: false, addrLbl: "घर क्र. / गल्ली (आधारप्रमाणे)" })
       ]
     }]
   },
@@ -2115,7 +2168,8 @@ const FORM_SCHEMAS = {
         fDate("dob", "नवीन सदस्याची जन्मतारीख *", true),
         fSel("relType", "कुटुंबप्रमुखाशी नाते *", ["मुलगा / मुलगी (Child)", "पत्नी (Wife)", "सून / इतर (Other)"], true),
         fTel("aadhaarNo", "नवीन सदस्याचा आधार क्र. *", "1234 5678 9012", 14, true),
-        fTxt("address", "तालुका / गाव व स्वस्त धान्य दुकान क्र.", "गाव, तालुका")
+        ...fGeoCols({ req: false, addr: false }),
+        fTxt("fpsNo", "स्वस्त धान्य दुकान क्र. (FPS No.)", "उदा. 270123 / दुकानदार नाव")
       ]
     }]
   },
@@ -2163,7 +2217,7 @@ const FORM_SCHEMAS = {
         fDate("dob", "जन्मतारीख *", true),
         fTel("aadhaarNo", "आधार नंबर *", "1234 5678 9012", 14, true),
         fTxt("bloodGrp", "रक्तगट (Blood Group)", "उदा. O+ / B+"),
-        fArea("address", "नवीन पत्ता व पिनकोड (पत्ता बदलायचा असल्यास)", "ऐच्छिक")
+        ...fGeoCols({ req: false, pin: true, pinReq: false, addrLbl: "नवीन घर क्र. / गल्ली पत्ता (पत्ता बदलायचा असल्यास)" })
       ]
     }]
   },
@@ -2180,8 +2234,7 @@ const FORM_SCHEMAS = {
         fSel("vehClass", "वाहन प्रकार निवडा *", ["दुचाकी + चारचाकी (MCWG + LMV)", "फक्त दुचाकी (MCWG)", "फक्त चारचाकी (LMV)", "ट्रॅक्टर / इतर"], true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fTel("pincode", "Pin Code *", "415409", 6, true),
-        fArea("address", "संपूर्ण पत्ता (आधारप्रमाणे) *", "गाव, तालुका, जिल्हा", true)
+        ...fGeoCols({ pin: true, addrReq: true, addrLbl: "घर क्र. / गल्ली पत्ता (आधारप्रमाणे) *" })
       ]
     }]
   },
@@ -2207,8 +2260,7 @@ const FORM_SCHEMAS = {
         fTxt("docNo", "वार्षिक उत्पन्न रक्कम (₹) *", "उदा. ₹90,000", true),
         fSel("purpose", "दाखला कशासाठी हवा? *", ["शैक्षणिक / शिष्यवृत्ती (Scholarship)", "शाळा / कॉलेज प्रवेश (EBC)", "शासकीय योजना / नोकरी", "इतर काम"], true),
         fSel("occupation", "कुटुंबाचा व्यवसाय *", ["शेती (Agriculture)", "मजुरी / कामगार", "नोकरी (Service)", "लहान व्यवसाय (Business)"], true),
-        fTel("pincode", "Pin Code *", "415409", 6, true),
-        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "गाव, तालुका, जिल्हा", true)
+        ...fGeoCols({ pin: true, addrReq: true })
       ]
     }]
   },
@@ -2219,12 +2271,13 @@ const FORM_SCHEMAS = {
       fields: [
         fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
         fDate("dob", "जन्मतारीख *", true),
-        fTxt("birthPlace", "जन्मठिकाण (गाव व तालुका) *", "उदा. काळमवाडी, वाळवा", true),
+        fTxt("birthDistrict", "जन्म जिल्हा *", "उदा. सांगली", true),
+        fTxt("birthTaluka", "जन्म तालुका *", "उदा. वाळवा", true),
+        fTxt("birthVillage", "जन्म गाव *", "उदा. काळमवाडी", true),
         fTel("resYears", "महाराष्ट्रात किती वर्षांपासून रहिवासी? *", "उदा. 18", 3, true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
-        fTxt("rationNo", "रेशन कार्ड नंबर (असल्यास)", "27xxxxxxxxxx"),
-        fTel("pincode", "Pin Code *", "415409", 6, true, true),
-        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "गाव, तालुका, जिल्हा", true)
+        fTxt("rationNo", "रेशन कार्ड नंबर (असल्यास)", "27xxxxxxxxxx", false, true),
+        ...fGeoCols({ pin: true, addrReq: true })
       ]
     }]
   },
@@ -2238,10 +2291,12 @@ const FORM_SCHEMAS = {
         fSel("casteCat", "प्रवर्ग (Category) *", ["OBC (इतर मागास)", "SC (अनुसूचित जाती)", "ST (अनुसूचित जमाती)", "VJNT / NT-B/C/D", "SBC", "SEBC / EWS"], true),
         fTxt("docNo", "जात व पोटजात (Caste & Sub-Caste) *", "उदा. कुंभार / महार / धनगर / मराठा", true),
         fTxt("religion", "धर्म (Religion) *", "उदा. हिंदू / बौद्ध / मुस्लिम", true),
-        fTxt("nativePlace", "वडिलांचे मूळ गाव व तालुका *", "मूळ गाव व तालुका", true),
+        fTxt("nativeDistrict", "वडिलांचे मूळ जिल्हा *", "उदा. सांगली", true),
+        fTxt("nativeTaluka", "वडिलांचे मूळ तालुका *", "उदा. वाळवा", true),
+        fTxt("nativeVillage", "वडिलांचे मूळ गाव *", "उदा. काळमवाडी", true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
-        fTxt("proofYear", "१९५० / १९६७ पुराव्याचा तपशील", "उदा. वडिलांचा शाळा दाखला सन १९६५"),
-        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "संपूर्ण पत्ता", true)
+        fTxt("proofYear", "१९५० / १९६७ पुराव्याचा तपशील", "उदा. वडिलांचा शाळा दाखला सन १९६५", false, true),
+        ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
     }]
   },
@@ -2257,7 +2312,7 @@ const FORM_SCHEMAS = {
         fTxt("income3Yr", "मागील ३ वर्षांचे वार्षिक उत्पन्न *", "उदा. 85000, 90000, 95000", true),
         fTxt("fatherOcc", "वडिलांचा व्यवसाय / नोकरी पद *", "उदा. शेती / खाजगी काम", true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
-        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "संपूर्ण पत्ता", true)
+        ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
     }]
   },
@@ -2273,8 +2328,7 @@ const FORM_SCHEMAS = {
         fTxt("newName", "नवीन पूर्ण नाव (New Name - अचूक) *", "बदलायचे नवीन नाव", true),
         fSel("changeReason", "नाव बदलण्याचे कारण *", ["नावातील स्पेलिंग दुरुस्ती", "लग्नानंतर नाव बदल (After Marriage)", "नवीन नाव धारण करणे", "दत्तक / इतर कारण"], true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
-        fTel("pincode", "Pin Code *", "415409", 6, true),
-        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "संपूर्ण पत्ता", true)
+        ...fGeoCols({ pin: true, addrReq: true })
       ]
     }]
   },
@@ -2285,7 +2339,7 @@ const FORM_SCHEMAS = {
       fields: [
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fTxt("gatNo", "गाव, तालुका व जमीन ७/१२ गट क्र. *", "उदा. काळमवाडी, वाळवा, गट 114/2", true, true)
+        ...fGeoCols({ gat: true, gatLbl: "जमीन ७/१२ सर्व्हे / गट क्र. *", addr: false })
       ]
     }]
   },
@@ -2298,8 +2352,8 @@ const FORM_SCHEMAS = {
         fDate("dob", "जन्मतारीख *", true),
         fTxt("docNo", "जात / प्रवर्ग व वार्षिक उत्पन्न *", "उदा. OBC • ₹90,000", true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
-        fTxt("rationNo", "रेशन कार्ड नंबर (असल्यास)", "27xxxxxxxxxx"),
-        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "गाव, तालुका, जिल्हा", true)
+        fTxt("rationNo", "रेशन कार्ड नंबर (असल्यास)", "27xxxxxxxxxx", false, true),
+        ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
     }]
   }
@@ -2313,13 +2367,16 @@ function getFormSchema(act) {
 }
 function onDynFieldInput(k, val) {
   DYN_VALS[k] = val;
+  if (/^(district|cityDist|resDist|shopDist|birthDistrict|nativeDistrict)$/i.test(k)) {
+    updateGeoTalDatalist(val);
+  }
   if (k === "firstName" || k === "lastName" || k === "middleName" || k === "fullNameEng") {
     const joined = DYN_VALS.fullNameEng || [DYN_VALS.firstName, DYN_VALS.middleName, DYN_VALS.lastName].filter(Boolean).join(" ").trim();
     if (joined && typeof cName !== "undefined" && !cName.value.trim()) cName.value = joined;
   }
   if (k === "sameAsRes") {
     if (val) {
-      ["Eng", "Mr", "Dist", "Tal", "Pin"].forEach((sfx) => {
+      ["Eng", "Mr", "Dist", "Tal", "Village", "Pin"].forEach((sfx) => {
         DYN_VALS["shop" + (sfx === "Eng" ? "AddrEng" : sfx === "Mr" ? "AddrMr" : sfx)] =
           DYN_VALS["res" + (sfx === "Eng" ? "AddrEng" : sfx === "Mr" ? "AddrMr" : sfx)] || "";
       });
@@ -2357,7 +2414,10 @@ function renderDynServiceFields(act) {
       }
       const tp = f.t === "date" ? "date" : (f.t === "tel" ? "tel" : (f.t === "email" ? "email" : "text"));
       const ml = f.max ? `maxlength="${f.max}"` : "";
-      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><input id="df_${f.k}" type="${tp}" ${ml} placeholder="${escAttr(f.ph || "")}" value="${escAttr(val)}" oninput="onDynFieldInput('${f.k}', this.value)" /></div>`;
+      const dl = /^(district|cityDist|resDist|shopDist|birthDistrict|nativeDistrict)$/i.test(f.k)
+        ? ' list="mhGeoDistList"'
+        : (/^(taluka|area|resTal|shopTal|birthTaluka|nativeTaluka)$/i.test(f.k) ? ' list="mhGeoTalList"' : "");
+      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><input id="df_${f.k}" type="${tp}" ${ml}${dl} placeholder="${escAttr(f.ph || "")}" value="${escAttr(val)}" oninput="onDynFieldInput('${f.k}', this.value)" /></div>`;
     }).join("");
     return `<div class="sec-bar">${sec.title}</div><div class="dyn-grid">${fieldsHtml}</div>`;
   }).join("");
@@ -2400,7 +2460,12 @@ function collectDynServiceFields(act, allProofs) {
     });
   }
   const fullFather = [valMap.fatherFirst, valMap.fatherMiddle, valMap.fatherLast].filter(Boolean).join(" ").trim() || valMap.fatherName || "";
-  const fullAddr = valMap.address || [valMap.houseNo, valMap.building, valMap.street, valMap.area, valMap.cityDist, valMap.pincode].filter(Boolean).join(", ") || [valMap.shopAddrEng, valMap.shopTal, valMap.shopDist, valMap.shopPin].filter(Boolean).join(", ") || "";
+  const district = valMap.district || valMap.cityDist || valMap.shopDist || valMap.resDist || "";
+  const taluka = valMap.taluka || valMap.area || valMap.shopTal || valMap.resTal || "";
+  const village = valMap.village || valMap.building || valMap.shopVillage || valMap.resVillage || "";
+  const pincode = valMap.pincode || valMap.shopPin || valMap.resPin || "";
+  const addrParts = [valMap.houseNo, valMap.street, valMap.address || valMap.shopAddrEng, village, taluka ? "ता. " + taluka : "", district ? "जि. " + district : "", pincode].filter(Boolean);
+  const fullAddr = [...new Set(addrParts)].join(", ");
   const docIdentifier = valMap.docNo || valMap.panNo || valMap.oldName || valMap.shopNameEng || "";
   return {
     aadhaarNo: String(valMap.aadhaarNo || "").replace(/\D/g, ""),
@@ -2409,11 +2474,35 @@ function collectDynServiceFields(act, allProofs) {
     dob: valMap.dob || "",
     dobProof: allProofs || valMap.dobProofType || "",
     fatherName: fullFather,
+    district,
+    taluka,
+    village,
+    pincode,
     gatNo: valMap.gatNo || "",
     address: fullAddr,
     extraFields
   };
 }
+function collectStaticFallbackDetails(act, mob, allProofs) {
+  const isFarmer = act && act.id === "farmercard";
+  const district = (isFarmer ? cGatDist?.value : cAddrDist?.value || "").trim();
+  const taluka = (isFarmer ? cGatTal?.value : cAddrTal?.value || "").trim();
+  const village = (isFarmer ? cGatVil?.value : cAddrVil?.value || "").trim();
+  const pincode = (isFarmer ? "" : cAddrPin?.value || "").trim();
+  const rawAddr = (cAddr?.value || "").trim();
+  const fullAddr = [...new Set([rawAddr, village, taluka ? "ता. " + taluka : "", district ? "जि. " + district : "", pincode].filter(Boolean))].join(", ");
+  return {
+    aadhaarNo: cAadhaar.value.replace(/\D/g, ""),
+    linkedMobile: cLinkedMob.value.replace(/\D/g, "").slice(-10) || mob,
+    docNo: cDocNo.value.trim(), dob: cDob.value.trim(),
+    dobProof: allProofs,
+    fatherName: cRel.value.trim(),
+    district, taluka, village, pincode,
+    gatNo: cGat.value.trim(),
+    address: fullAddr
+  };
+}
+window.collectStaticFallbackDetails = collectStaticFallbackDetails;
 
 function render() {
   shopTitle.textContent = "🪪 " + CFG.shop;
@@ -2588,13 +2677,7 @@ async function sendFinalOrder(extra = {}) {
     state: lf.state, division: lf.division, district: lf.district, taluka: lf.taluka,
     village: lf.village, searchBy: lf.searchBy, docNo: lf.query,
     gatNo: `${lf.village}, ता. ${lf.taluka}, जि. ${lf.district}`
-  } : (sch && sch.customForm ? collectDynServiceFields(act, allProofs) : {
-    aadhaarNo: cAadhaar.value.replace(/\D/g, ""),
-    linkedMobile: cLinkedMob.value.replace(/\D/g, "").slice(-10) || mob,
-    docNo: cDocNo.value.trim(), dob: cDob.value.trim(),
-    dobProof: allProofs,
-    fatherName: cRel.value.trim(), gatNo: cGat.value.trim(), address: cAddr.value.trim()
-  });
+  } : (sch && sch.customForm ? collectDynServiceFields(act, allProofs) : collectStaticFallbackDetails(act, mob, allProofs));
   const res = await fetch("/api/submit-order", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -2802,7 +2885,7 @@ function buildCustomerPortalDecl(action) {
   const rel = (DYN_VALS.fatherName || cRel?.value || "").trim() || "________________";
   const mob = (cMob?.value || "").trim() || "__________";
   const aad = (DYN_VALS.aadhaarNo || cAadhaar?.value || "").trim() || "____ ____ ____";
-  const addr = (DYN_VALS.address || cAddr?.value || "").trim() || "__________________________";
+  const addr = [DYN_VALS.address || cAddr?.value, DYN_VALS.village || cAddrVil?.value, DYN_VALS.taluka || cAddrTal?.value, DYN_VALS.district || cAddrDist?.value, DYN_VALS.pincode || cAddrPin?.value].map((x) => String(x || "").trim()).filter(Boolean).join(", ") || "__________________________";
   const cv = document.createElement("canvas");
   cv.width = 1240; cv.height = 1754;
   const ctx = cv.getContext("2d");
@@ -2880,15 +2963,18 @@ document.addEventListener("input", (e) => {
     _pinLooked = m[1];
     fetch(`/api/pincode?pin=${m[1]}`).then((r) => r.json()).then((p) => {
       if (!p.ok) return;
-      const hint = [p.post, p.taluka, p.district, p.state].filter(Boolean).join(", ");
-      if (typeof cAddr !== "undefined" && !cAddr.value.includes(p.district)) {
-        cAddr.value = cAddr.value ? `${cAddr.value}, ${hint}` : `${hint} - ${m[1]}`;
-      }
-      document.querySelectorAll("[data-dyn]").forEach((el) => {
-        const k = el.getAttribute("data-dyn") || "";
-        if (/taluka|tehsil|block/i.test(k) && !el.value && p.taluka) { el.value = p.taluka; el.dispatchEvent(new Event("input")); }
-        else if (/district/i.test(k) && !el.value && p.district) { el.value = p.district; el.dispatchEvent(new Event("input")); }
-        else if (/village|post/i.test(k) && !el.value && p.post) { el.value = p.post; el.dispatchEvent(new Event("input")); }
+      if (p.district) updateGeoTalDatalist(p.district);
+      if (typeof cAddrDist !== "undefined" && !cAddrDist.value && p.district) cAddrDist.value = p.district;
+      if (typeof cAddrTal !== "undefined" && !cAddrTal.value && p.taluka) cAddrTal.value = p.taluka;
+      if (typeof cAddrVil !== "undefined" && !cAddrVil.value && p.post) cAddrVil.value = p.post;
+      if (typeof cGatDist !== "undefined" && !cGatDist.value && p.district) cGatDist.value = p.district;
+      if (typeof cGatTal !== "undefined" && !cGatTal.value && p.taluka) cGatTal.value = p.taluka;
+      if (typeof cGatVil !== "undefined" && !cGatVil.value && p.post) cGatVil.value = p.post;
+      document.querySelectorAll("[id^='df_']").forEach((el) => {
+        const k = el.id.slice(3);
+        if (/^(taluka|area|resTal|shopTal)$/i.test(k) && !el.value && p.taluka) { el.value = p.taluka; onDynFieldInput(k, p.taluka); }
+        else if (/^(district|cityDist|resDist|shopDist)$/i.test(k) && !el.value && p.district) { el.value = p.district; onDynFieldInput(k, p.district); }
+        else if (/^(village|resVillage|shopVillage|building)$/i.test(k) && !el.value && p.post) { el.value = p.post; onDynFieldInput(k, p.post); }
       });
     }).catch(() => {});
   }

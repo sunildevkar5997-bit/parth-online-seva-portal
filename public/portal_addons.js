@@ -269,13 +269,15 @@
       gatNo: `${lf.village}, ता. ${lf.taluka}, जि. ${lf.district}`
     } : (sch && sch.customForm && typeof collectDynServiceFields === "function"
       ? collectDynServiceFields(act, allProofs)
-      : {
-          aadhaarNo: cAadhaar?.value.replace(/\D/g, "") || "",
-          linkedMobile: cLinkedMob?.value.replace(/\D/g, "").slice(-10) || mb,
-          docNo: cDocNo?.value.trim() || "", dob: cDob?.value.trim() || "",
-          dobProof: allProofs, fatherName: cRel?.value.trim() || "",
-          gatNo: cGat?.value.trim() || "", address: cAddr?.value.trim() || ""
-        });
+      : (typeof collectStaticFallbackDetails === "function"
+        ? collectStaticFallbackDetails(act, mb, allProofs)
+        : {
+            aadhaarNo: cAadhaar?.value.replace(/\D/g, "") || "",
+            linkedMobile: cLinkedMob?.value.replace(/\D/g, "").slice(-10) || mb,
+            docNo: cDocNo?.value.trim() || "", dob: cDob?.value.trim() || "",
+            dobProof: allProofs, fatherName: cRel?.value.trim() || "",
+            gatNo: cGat?.value.trim() || "", address: cAddr?.value.trim() || ""
+          }));
     const first = atts[0] || {};
     PORTAL_CART.push({
       uid: "c_" + Date.now() + "_" + Math.floor(Math.random() * 999),
