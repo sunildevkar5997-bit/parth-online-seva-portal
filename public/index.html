@@ -6,23 +6,37 @@
   <title>Parth Online Seva • ऑनलाइन सेवा, दाखले, ७/१२ व कार्ड पोर्टल</title>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; padding: 0 12px 24px; background: #F1F5F9; color: #0F172A; }
-    .hero { margin: 0 -12px 10px; padding: 12px 14px; background: linear-gradient(135deg, #0b2543, #174a78); color: #FFF; border-bottom: 3px solid #ff6a00; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; padding: 0 12px 84px; background: #F1F5F9; color: #0F172A; }
+    .hero { margin: 0 -12px 10px; padding: 12px 14px; background: linear-gradient(135deg, #091d38 0%, #0b2543 55%, #174a78 100%); color: #FFF; border-bottom: 3px solid #ff6a00; box-shadow: 0 6px 18px rgba(11,37,67,0.18); }
     h2 { color: #FFF; margin: 0; font-size: 18px; }
     .sub { color: #475569; font-size: 12px; margin: 0 0 8px; font-weight: 700; }
+    .svc-search-wrap { position: relative; margin-bottom: 8px; }
+    .svc-search-wrap input { padding: 9px 34px 9px 12px; border: 1.5px solid #CBD5E1; border-radius: 999px; font-size: 13px; font-weight: 700; background: #FFF; box-shadow: 0 2px 6px rgba(15,23,42,0.04); }
+    .svc-search-wrap input:focus { outline: none; border-color: #ff6a00; box-shadow: 0 0 0 3px rgba(255,106,0,0.14); }
+    .svc-search-clr { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: #E2E8F0; color: #475569; border-radius: 999px; width: 22px; height: 22px; font-size: 12px; font-weight: 900; cursor: pointer; display: none; }
     .qtools { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
     .qtools::-webkit-scrollbar { display: none; }
-    .qtool { flex: 0 0 auto; padding: 6px 10px; border-radius: 10px; border: 1.5px solid #0b2543; background: #FFF; color: #0b2543; font-weight: 800; font-size: 11px; cursor: pointer; }
+    .qtool { flex: 0 0 auto; padding: 6px 10px; border-radius: 10px; border: 1.5px solid #0b2543; background: #FFF; color: #0b2543; font-weight: 800; font-size: 11px; cursor: pointer; box-shadow: 0 1px 4px rgba(11,37,67,0.07); }
     .qtool:hover { background: #FFF7ED; border-color: #ff6a00; color: #ea580c; }
-    .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+    .cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
+    .cats::-webkit-scrollbar { display: none; }
     .cat { flex: 0 0 auto; padding: 7px 11px; border-radius: 999px; border: 1.5px solid #CBD5E1; background: #FFF; font-weight: 800; font-size: 12px; cursor: pointer; color: #0b2543; }
-    .cat.act { border-color: #ff6a00; background: #ff6a00; color: #FFF; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-    .tile { background: #FFF; border: 1.5px solid #E2E8F0; border-top: 3px solid #0b2543; border-radius: 14px; padding: 9px 5px; text-align: center; cursor: pointer; font-weight: 800; font-size: 12px; box-shadow: 0 2px 6px rgba(11,37,67,.05); }
-    .tile.sel { border-color: #ff6a00; border-top-color: #ff6a00; background: #FFF7ED; }
+    .cat.act { border-color: #ff6a00; background: #ff6a00; color: #FFF; box-shadow: 0 3px 8px rgba(255,106,0,0.25); }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; padding-top: 4px; }
+    .tile { position: relative; background: #FFF; border: 1.5px solid #E2E8F0; border-top: 3px solid #0b2543; border-radius: 14px; padding: 10px 5px; text-align: center; cursor: pointer; font-weight: 800; font-size: 12px; box-shadow: 0 2px 8px rgba(11,37,67,.06); transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease; }
+    .tile:active { transform: scale(0.97); }
+    .tile.sel { border-color: #ff6a00; border-top-color: #ff6a00; background: #FFF7ED; box-shadow: 0 5px 14px rgba(255,106,0,0.22); }
+    .pop-tag { position: absolute; top: -7px; right: 5px; background: linear-gradient(90deg, #EA580C, #F59E0B); color: #FFF; font-size: 9px; font-weight: 900; padding: 1px 6px; border-radius: 999px; box-shadow: 0 2px 5px rgba(234,88,12,0.3); }
     .tile .ic { font-size: 22px; display: block; margin-bottom: 3px; }
     .tile .pr { display: inline-block; margin-top: 3px; background: #DCFCE7; color: #15803D; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
-    .card { background: #FFF; border-radius: 16px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06); border: 1px solid #E2E8F0; }
+    .card { background: #FFF; border-radius: 16px; padding: 14px; box-shadow: 0 4px 16px rgba(15,23,42,.07); border: 1px solid #E2E8F0; }
+    .step-bar { display: flex; align-items: center; gap: 4px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 11px; padding: 6px 8px; margin-bottom: 10px; font-size: 11px; font-weight: 800; color: #64748B; }
+    .step-item { flex: 1; text-align: center; padding: 4px 4px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .step-item.done { background: #DCFCE7; color: #15803D; }
+    .step-item.act { background: #0b2543; color: #FFF; }
+    .sticky-jump { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; box-sizing: border-box; z-index: 40; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-top: 2px solid #E2E8F0; box-shadow: 0 -4px 16px rgba(15,23,42,0.1); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sticky-jump-btn { flex: 0 0 auto; border: none; border-radius: 10px; background: linear-gradient(135deg, #ff6a00, #ea580c); color: #FFF; padding: 9px 13px; font-size: 12.5px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 10px rgba(234,88,12,0.28); }
+    .wa-float { position: fixed; right: 12px; bottom: 68px; z-index: 41; background: linear-gradient(135deg, #15803D, #22C55E); color: #FFF; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; text-decoration: none; box-shadow: 0 4px 14px rgba(21,128,61,0.35); display: none; align-items: center; gap: 5px; }
     .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
     .tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 2px solid #CBD5E1; background: #F8FAFC; font-weight: 800; font-size: 12px; cursor: pointer; }
     .tab.act { border-color: #0b2543; background: #0b2543; color: #FFF; }
@@ -46,8 +60,9 @@
     .subs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
     .subp { padding: 6px 10px; border-radius: 10px; border: 1.5px solid #CBD5E1; background: #F8FAFC; font-size: 12px; font-weight: 800; cursor: pointer; color: #0b2543; }
     .subp.act { border-color: #ff6a00; background: #ff6a00; color: #FFF; }
-    .btn { display: block; width: 100%; box-sizing: border-box; padding: 12px; border: none; border-radius: 12px; font-size: 15px; font-weight: 900; cursor: pointer; margin-top: 10px; text-decoration: none; text-align: center; }
-    .btn-pay { background: #15803D; color: #FFF; }
+    .btn { display: block; width: 100%; box-sizing: border-box; padding: 12px; border: none; border-radius: 12px; font-size: 15px; font-weight: 900; cursor: pointer; margin-top: 10px; text-decoration: none; text-align: center; transition: transform 0.12s ease; }
+    .btn:active { transform: scale(0.98); }
+    .btn-pay { background: linear-gradient(135deg, #15803D, #16A34A); color: #FFF; box-shadow: 0 4px 14px rgba(21,128,61,0.28); }
     .ok { background: #ECFDF5; border: 2px solid #16A34A; color: #065F46; padding: 16px; border-radius: 14px; text-align: center; display: none; }
   </style>
 </head>
@@ -76,9 +91,18 @@
   </div>
   <p class="sub">सेवा निवडा → कागदपत्रे व खर्च पहा → कागदपत्र अपलोड/सही करा → पेमेंट करून ऑर्डर पाठवा!</p>
   <div id="orderPageWrap">
+  <div class="svc-search-wrap">
+    <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, ७/१२, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" />
+    <button type="button" id="svcSearchClr" class="svc-search-clr" onclick="onSvcSearch('')">✕</button>
+  </div>
   <div id="catBar" class="cats"></div>
   <div id="cardsGrid" class="grid"></div>
   <div id="formCard" class="card">
+    <div id="stepBar" class="step-bar">
+      <div id="step1Badge" class="step-item done">✓ १. सेवा निवडा</div>
+      <div id="step2Badge" class="step-item act">२. तपशील / कागदपत्र</div>
+      <div id="step3Badge" class="step-item">३. पेमेंट व पाठवा</div>
+    </div>
     <div id="selCardTitle" style="font-weight:900;color:#1D4ED8;margin-bottom:8px;">निवडलेली सेवा</div>
     <div id="subOptBox" class="hid"><div style="font-size:11px;font-weight:900;color:#1E40AF;margin-bottom:5px;">📌 कामाचा प्रकार / उप-सेवा निवडा:</div><div id="subOptBar" class="subs"></div></div>
     <div id="reqDocsBox" class="docs-box"></div>
@@ -193,6 +217,14 @@
     <div id="shopAddrTxt" style="font-weight:800;">🏪 PARTH ONLINE SEVA • महा-ई-सेवा केंद्र</div>
     <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
   </div>
+  <div id="stickyJumpBar" class="sticky-jump">
+    <div style="min-width:0;flex:1;">
+      <div id="stickySvcName" style="font-size:12px;font-weight:900;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">निवडलेली सेवा</div>
+      <div id="stickySvcAmt" style="font-size:11px;font-weight:800;color:#15803D;">एकूण शुल्क: ₹50</div>
+    </div>
+    <button type="button" class="sticky-jump-btn" onclick="scrollToOrderForm()">⬇️ अर्जाकडे जा</button>
+  </div>
+  <a id="waFloatBtn" class="wa-float" target="_blank" href="#">💬 WhatsApp मदत</a>
 <script>
 let CFG = { shop: "PARTH ONLINE SEVA", upi: "", razorpayEnabled: false, cards: [], villages: [] };
 let SEL = null, SUB = null, MODE = "no_pdf", CAT = "all";
@@ -406,6 +438,7 @@ function renderPaySection() {
   paySubmitBtn.textContent = PAY_MODE === "razorpay"
     ? `💳 ₹${payAmt} Razorpay ने पेमेंट करा + ऑर्डर पाठवा`
     : `✅ २) पेमेंट प्रूफसह ₹${payAmt} ऑर्डर पाठवा`;
+  if (typeof updateStickyBar === "function") updateStickyBar();
 }
 function copyUpiId() {
   if (!CFG.upi) return;
@@ -535,6 +568,31 @@ const CATS = [
   { id: "biz", lbl: "🏢 बिझनेस / कर / राजपत्र" }
 ];
 
+let SVC_Q = "";
+const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "income", "aadhaar"]);
+function onSvcSearch(q) {
+  SVC_Q = String(q || "");
+  if (typeof svcSearchIn !== "undefined" && svcSearchIn.value !== SVC_Q) svcSearchIn.value = SVC_Q;
+  if (typeof svcSearchClr !== "undefined") svcSearchClr.style.display = SVC_Q.trim() ? "block" : "none";
+  render();
+}
+function scrollToOrderForm() {
+  formCard?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+}
+function updateStickyBar() {
+  if (typeof stickyJumpBar === "undefined") return;
+  const onOrderPg = typeof orderPageWrap !== "undefined" && !orderPageWrap.classList.contains("hid");
+  const isDone = typeof doneBox !== "undefined" && doneBox.style.display === "block";
+  const act = getActiveCard();
+  if (!onOrderPg || isDone || !act) {
+    stickyJumpBar.style.display = "none";
+    return;
+  }
+  const amt = getPayableRate(act);
+  stickyJumpBar.style.display = "flex";
+  stickySvcName.textContent = `${act.ic || "📄"} ${act.lbl}`;
+  stickySvcAmt.textContent = `एकूण शुल्क: ₹${amt}${COUPON.discount ? ` (सूट ₹${COUPON.discount})` : ""}`;
+}
 function setCat(c) { CAT = c; render(); }
 
 function setMode(m) {
@@ -575,6 +633,7 @@ function setPortalPage(pg, preQ = "") {
   navTrackBtn.style.background = isTrk ? "#ff6a00" : "rgba(255,255,255,0.14)";
   navTrackBtn.style.borderColor = isTrk ? "#ff6a00" : "rgba(255,255,255,0.4)";
   if (isTrk && preQ) { trackQIn.value = preQ; runTrackSearch(); }
+  updateStickyBar();
 }
 
 function jumpService(cardId, subId) {
@@ -748,10 +807,17 @@ function render() {
   catBar.innerHTML = CATS.map((c) =>
     `<button type="button" class="cat ${CAT === c.id ? "act" : ""}" onclick="setCat('${c.id}')">${c.lbl}</button>`
   ).join("");
-  const vis = CAT === "all" ? CFG.cards : CFG.cards.filter((c) => c.cat === CAT);
-  cardsGrid.innerHTML = vis.map((c) =>
-    `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}')"><span class="ic">${c.ic}</span>${c.lbl}<span class="pr">₹${c.rate}</span></div>`
-  ).join("");
+  const sq = SVC_Q.trim().toLowerCase();
+  const vis = CFG.cards.filter((c) => {
+    if (!sq && CAT !== "all" && c.cat !== CAT) return false;
+    if (!sq) return true;
+    const subTxt = Array.isArray(c.subOpts) ? c.subOpts.map((s) => `${s.lbl || ""} ${s.feeNote || ""}`).join(" ") : "";
+    const hay = `${c.id || ""} ${c.lbl || ""} ${c.feeNote || ""} ${subTxt}`.toLowerCase();
+    return hay.includes(sq);
+  });
+  cardsGrid.innerHTML = vis.length ? vis.map((c) =>
+    `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}', true)">${POPULAR_IDS.has(c.id) ? `<span class="pop-tag">🔥 लोकप्रिय</span>` : ""}<span class="ic">${c.ic}</span>${c.lbl}<span class="pr">₹${c.rate}</span></div>`
+  ).join("") : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${SVC_Q.replace(/</g, "")}" साठी कोणतीही सेवा आढळली नाही.</div>`;
   const act = getActiveCard();
   if (act) {
     selCardTitle.textContent = `निवडलेली सेवा: ${act.ic} ${act.lbl} (₹${act.rate})`;
@@ -794,10 +860,13 @@ function render() {
   }
 }
 
-function pick(id) {
+function pick(id, shouldScroll = false) {
   SEL = CFG.cards.find((x) => x.id === id) || CFG.cards[0];
   SUB = (Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null;
   setMode(SUB?.mode || SEL?.defMode || "no_pdf");
+  if (shouldScroll && typeof formCard !== "undefined") {
+    setTimeout(() => formCard?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 60);
+  }
 }
 
 function pickSub(sid) {
@@ -817,8 +886,13 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
     const links = [];
     if (d.phone) {
       const d10 = String(d.phone).replace(/\D/g, "").slice(-10);
+      const waHref = `https://wa.me/91${d10}?text=${encodeURIComponent("नमस्कार, मला ऑनलाईन सेवेबद्दल मदत हवी आहे.")}`;
       links.push(`<a href="tel:${d10}" style="padding:5px 10px;border-radius:8px;background:#EFF6FF;color:#1D4ED8;font-weight:800;text-decoration:none;">📞 कॉल करा (${d10})</a>`);
-      links.push(`<a target="_blank" href="https://wa.me/91${d10}?text=${encodeURIComponent("नमस्कार, मला ऑनलाईन सेवेबद्दल मदत हवी आहे.")}" style="padding:5px 10px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:800;text-decoration:none;">📲 WhatsApp मदत</a>`);
+      links.push(`<a target="_blank" href="${waHref}" style="padding:5px 10px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:800;text-decoration:none;">📲 WhatsApp मदत</a>`);
+      if (typeof waFloatBtn !== "undefined") {
+        waFloatBtn.href = waHref;
+        waFloatBtn.style.display = "inline-flex";
+      }
     }
     if (d.mapUrl) links.push(`<a target="_blank" href="${d.mapUrl}" style="padding:5px 10px;border-radius:8px;background:#FEF3C7;color:#B45309;font-weight:800;text-decoration:none;">📍 Google Map</a>`);
     links.push(`<button type="button" onclick="sharePortalReferral()" style="padding:5px 10px;border-radius:8px;background:#F3E8FF;color:#6D28D9;border:none;font-weight:800;cursor:pointer;">📲 मित्राला शेअर करा</button>`);
@@ -885,6 +959,7 @@ async function sendFinalOrder(extra = {}) {
     formCard.style.display = "none";
     doneBox.style.display = "block";
     tkOut.textContent = "#" + j.token;
+    updateStickyBar();
   } else {
     errBox.textContent = j.error || "सबमिट करताना त्रुटी";
     paySubmitBtn.disabled = false;
