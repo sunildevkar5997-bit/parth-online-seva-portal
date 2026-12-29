@@ -2603,6 +2603,13 @@ const server = http.createServer(async (req, res) => {
       return res.end(js);
     }
 
+    if (req.method === "GET" && u.pathname === "/portal_scanner.js") {
+      const ps = path.join(__dirname, "public", "portal_scanner.js");
+      const js = fs.existsSync(ps) ? fs.readFileSync(ps) : Buffer.from("");
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
+      return res.end(js);
+    }
+
     if (req.method === "GET" && u.pathname === "/portal_v63_orders.js") {
       const p63 = path.join(__dirname, "public", "portal_v63_orders.js");
       const js = fs.existsSync(p63) ? fs.readFileSync(p63) : Buffer.from("");

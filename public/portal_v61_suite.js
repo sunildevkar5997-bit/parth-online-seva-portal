@@ -239,6 +239,16 @@
     return "";
   }
 
+  window.tryDecodeAadhaarFromImage = async (img, autoApply = true) => {
+    const rawVal = await detectQrMultiPass(img);
+    if (!rawVal) return false;
+    let parsed = parseAadhaarQrText(rawVal);
+    if (parsed && parsed.__secureDigits) parsed = await decodeSecureAadhaarBigInt(parsed.__secureDigits);
+    if (!parsed) return false;
+    if (autoApply) await applyParsedIdentity(parsed);
+    return parsed;
+  };
+
   window.scanAadhaarQrFile = async (inp) => {
     const f = inp?.files?.[0];
     if (inp) inp.value = "";
@@ -247,13 +257,9 @@
     try {
       const url = URL.createObjectURL(f);
       const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
-      const rawVal = await detectQrMultiPass(img);
+      const parsed = await window.tryDecodeAadhaarFromImage(img, true);
       URL.revokeObjectURL(url);
-      if (rawVal) {
-        let parsed = parseAadhaarQrText(rawVal);
-        if (parsed && parsed.__secureDigits) parsed = await decodeSecureAadhaarBigInt(parsed.__secureDigits);
-        if (parsed) return applyParsedIdentity(parsed);
-      }
+      if (parsed) return parsed;
       setStatus("qrAutoFillMsg", "⚠️ फोटोमधील QR अस्पष्ट आहे — फक्त QR चा झूम फोटो निवडा किंवा Google Lens ने कॉपी करून पेस्ट करा.", "#B45309");
     } catch {
       setStatus("qrAutoFillMsg", "⚠️ स्पष्ट QR फोटो निवडा किंवा QR मजकूर पेस्ट करा.", "#DC2626");

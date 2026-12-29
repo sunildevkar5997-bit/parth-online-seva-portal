@@ -1496,14 +1496,23 @@ function renderTrackReuploadSlotsHtml(idx, o) {
     const selHtml = opts
       ? `<select style="margin:5px 0 3px;padding:6px;font-size:12px;" onchange="onPickTrackSlotProof(${idx},${sIdx},'${safeKey}',this)"><option value="">-- पुरावा प्रकार निवडा (ऐच्छिक) --</option>${opts.map((op) => `<option value="${escAttr(op)}" ${curPf === op ? "selected" : ""}>${op}</option>`).join("")}</select>`
       : "";
+    const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
+    const isSigSlot = /सही|sign|स्वाक्षरी/i.test(String(s.l || s.k || ""));
     return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;background:#FFF;">
+      ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="" style="cursor:zoom-in;" onclick="window.openPortalDocZoom?.(LAST_TRACK_ORDERS[${idx}]&&TRK_SLOT_FILES['${sk}']?.dataUrl,'${safeKey}')" />` : ""}
       <div class="slot-meta">
         <div class="slot-lbl" style="font-size:11.5px;">${String(s.l || "").replace(/\s*\*$/, "")}</div>
         ${selHtml}
-        <div class="slot-st" style="font-size:10.5px;">${f ? `✅ ${f.fileName} (${f.kb} KB)` : "हवे असल्यास नवीन फाईल निवडा"}</div>
+        <div class="slot-st" style="font-size:10.5px;">${f ? `✅ ${f.fileName} (${f.kb} KB)` : "कॅमेऱ्याने स्कॅन करा किंवा फाईल निवडा"}</div>
+        ${f && f.qualityMsg ? `<div style="font-size:10.5px;color:#B45309;font-weight:800;margin-top:2px;">${f.qualityMsg}</div>` : ""}
       </div>
-      ${f ? `<button type="button" class="slot-rm" onclick="rmTrackSlotFile(${idx},${sIdx})">✕</button>` : ""}
-      <label class="slot-btn" style="margin:0;padding:6px 9px;font-size:11.5px;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickTrackSlotFile(${idx},${sIdx},'${safeKey}',this)" /></label>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+        ${isImg ? `<button type="button" class="slot-btn" style="padding:5px 7px;font-size:11px;background:#EFF6FF;color:#1D4ED8;" onclick="openTrackScanner('${safeKey}',${idx},${sIdx})">✂️ क्लीन</button>` : ""}
+        ${isSigSlot ? `<button type="button" class="slot-btn" style="padding:5px 7px;font-size:11px;background:#FDF4FF;color:#7E22CE;border-color:#D8B4FE;" onclick="openTrackSignPad('${safeKey}',${idx},${sIdx})">✍️ सही</button>` : ""}
+        ${f ? `<button type="button" class="slot-rm" onclick="rmTrackSlotFile(${idx},${sIdx})">✕</button>` : ""}
+        <label class="slot-btn" style="margin:0;padding:5px 8px;font-size:11px;background:#1D4ED8;color:#FFF;border-color:#1D4ED8;">📷 स्कॅन<input type="file" accept="image/*" capture="environment" class="hid" onchange="onCamScanTrackSlot(${idx},${sIdx},'${safeKey}',this)" /></label>
+        <label class="slot-btn" style="margin:0;padding:5px 8px;font-size:11px;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickTrackSlotFile(${idx},${sIdx},'${safeKey}',this)" /></label>
+      </div>
     </div>`;
   }).join("");
 }
@@ -1512,19 +1521,58 @@ function refreshTrackSlotsUi(idx) {
   const el = document.getElementById("trkReSlots_" + idx);
   if (o && el) el.innerHTML = renderTrackReuploadSlotsHtml(idx, o);
 }
-async function onPickTrackSlotFile(idx, sIdx, key, inp) {
-  const f = inp.files && inp.files[0];
-  if (!f) return;
+function commitTrackSlotData(idx, sIdx, key, res) {
   const sk = `${idx}__${sIdx}`;
   const pf = TRK_SLOT_PROOFS[sk];
   TRK_SLOT_FILES[sk] = {
-    fileName: `[${pf ? key + ": " + pf : key}] ${f.name}`,
-    mime: f.type || "application/pdf",
-    kb: Math.max(1, Math.round(f.size / 1024)),
-    dataUrl: await readB64(f)
+    fileName: `[${pf ? key + ": " + pf : key}] ${res.name || "Scanned_Doc.jpg"}`,
+    mime: res.mime || "image/jpeg",
+    kb: res.kb || 1,
+    qualityMsg: res.qualityMsg || "",
+    dataUrl: res.dataUrl
   };
-  inp.value = "";
   refreshTrackSlotsUi(idx);
+}
+async function onPickTrackSlotFile(idx, sIdx, key, inp) {
+  const f = inp.files && inp.files[0];
+  inp.value = "";
+  if (!f) return;
+  const res = window.processSmartUploadFile
+    ? await window.processSmartUploadFile(f, { label: key })
+    : { dataUrl: await readB64(f), kb: Math.max(1, Math.round(f.size / 1024)), name: f.name, mime: f.type || "application/pdf" };
+  commitTrackSlotData(idx, sIdx, key, res);
+}
+function onCamScanTrackSlot(idx, sIdx, key, inp) {
+  const f = inp.files && inp.files[0];
+  inp.value = "";
+  if (!f || !window.openPortalDocScanner) return;
+  window.openPortalDocScanner({
+    title: `📷 स्कॅन: ${key}`,
+    label: key,
+    file: f,
+    fileName: f.name,
+    onCommit: (res) => commitTrackSlotData(idx, sIdx, key, res)
+  });
+}
+function openTrackScanner(key, idx, sIdx) {
+  const cur = TRK_SLOT_FILES[`${idx}__${sIdx}`];
+  if (!window.openPortalDocScanner) return;
+  window.openPortalDocScanner({
+    title: `✂️ क्लीन / क्रॉप: ${key}`,
+    label: key,
+    src: cur?.dataUrl || "",
+    fileName: cur?.fileName || "Scanned_Doc.jpg",
+    onCommit: (res) => commitTrackSlotData(idx, sIdx, key, res)
+  });
+}
+function openTrackSignPad(key, idx, sIdx) {
+  if (!window.openPortalDocScanner) return;
+  window.openPortalDocScanner({
+    title: `✍️ सही करा: ${key}`,
+    label: key,
+    openSign: true,
+    onCommit: (res) => commitTrackSlotData(idx, sIdx, key, res)
+  });
 }
 function onPickTrackSlotProof(idx, sIdx, key, sel) {
   const sk = `${idx}__${sIdx}`;
@@ -1717,32 +1765,72 @@ function downloadPortalReceipt(idx) {
   a.click();
 }
 
-async function onPickSlotFile(key, idx, inp) {
-  const f = inp.files && inp.files[0];
-  if (!f || !SEL) return;
+function commitMainSlotData(key, idx, res) {
+  if (!SEL) return;
   const sk = getSlotKey() + "__" + idx;
-  const dataUrl = await readB64(f);
-  let lowQuality = false;
-  if (String(f.type || "").startsWith("image/")) {
-    const dim = await new Promise((res) => {
-      const im = new Image();
-      im.onload = () => res({ w: im.width, h: im.height });
-      im.onerror = () => res({ w: 0, h: 0 });
-      im.src = dataUrl;
-    });
-    if (f.size < 8192 || dim.w < 180 || dim.h < 180) lowQuality = true;
-  }
   const pf = SLOT_PROOFS[sk];
   SLOT_FILES[sk] = {
     key,
-    name: `[${pf ? key + ": " + pf : key}] ${f.name}`,
-    mime: f.type || "application/pdf",
-    kb: Math.max(1, Math.round(f.size / 1024)),
-    lowQuality,
-    dataUrl
+    name: `[${pf ? key + ": " + pf : key}] ${res.name || "Scanned_Doc.jpg"}`,
+    mime: res.mime || "image/jpeg",
+    kb: res.kb || 1,
+    lowQuality: !!res.lowQuality,
+    qualityMsg: res.qualityMsg || "",
+    qrFound: !!res.qrFound,
+    dataUrl: res.dataUrl
   };
-  inp.value = "";
   renderSlots();
+}
+
+async function onPickSlotFile(key, idx, inp) {
+  const f = inp.files && inp.files[0];
+  inp.value = "";
+  if (!f || !SEL) return;
+  const res = window.processSmartUploadFile
+    ? await window.processSmartUploadFile(f, { label: key })
+    : { dataUrl: await readB64(f), kb: Math.max(1, Math.round(f.size / 1024)), name: f.name, mime: f.type || "application/pdf", lowQuality: f.size < 8192 };
+  commitMainSlotData(key, idx, res);
+}
+
+function onCamScanSlotFile(key, idx, inp) {
+  const f = inp.files && inp.files[0];
+  inp.value = "";
+  if (!f || !SEL || !window.openPortalDocScanner) return;
+  window.openPortalDocScanner({
+    title: `📷 स्कॅन: ${key}`,
+    label: key,
+    file: f,
+    fileName: f.name,
+    onCommit: (res) => commitMainSlotData(key, idx, res)
+  });
+}
+
+function editSlotWithScanner(key, idx) {
+  if (!SEL || !window.openPortalDocScanner) return;
+  const cur = SLOT_FILES[getSlotKey() + "__" + idx];
+  window.openPortalDocScanner({
+    title: `✂️ क्रॉप / क्लीन: ${key}`,
+    label: key,
+    src: cur?.dataUrl || "",
+    fileName: cur?.name || "Scanned_Doc.jpg",
+    onCommit: (res) => commitMainSlotData(key, idx, res)
+  });
+}
+
+function openSignPadForSlot(key, idx) {
+  if (!SEL || !window.openPortalDocScanner) return;
+  window.openPortalDocScanner({
+    title: `✍️ सही करा: ${key}`,
+    label: key,
+    openSign: true,
+    onCommit: (res) => commitMainSlotData(key, idx, res)
+  });
+}
+
+function previewSlotDoc(key, idx) {
+  if (!SEL || !window.openPortalDocZoom) return;
+  const cur = SLOT_FILES[getSlotKey() + "__" + idx];
+  if (cur?.dataUrl) window.openPortalDocZoom(cur.dataUrl, `👁️ ${key} प्रीव्ह्यू`);
 }
 function rotateSlotImage(idx) {
   if (!SEL) return;
@@ -1864,17 +1952,25 @@ function renderSlots() {
         ? `<select style="margin:5px 0 3px;padding:7px;font-size:13px;" onchange="onPickSlotProof('${safeKey}',${idx},this)"><option value="">-- Please Select Proof (पुरावा निवडा) --</option>${opts.map((o) => `<option value="${o.replace(/"/g, "&quot;")}" ${curPf === o ? "selected" : ""}>${o}</option>`).join("")}</select>`
         : "";
       const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
+      const isSigSlot = /सही|sign|स्वाक्षरी/i.test(String(s.l || s.k || ""));
       return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;">
-        ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="" />` : ""}
+        ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="" style="cursor:zoom-in;" onclick="previewSlotDoc('${safeKey}',${idx})" />` : ""}
         <div class="slot-meta">
           <div class="slot-lbl">${s.l}</div>
           ${selHtml}
-          <div class="slot-st">${f ? `✅ ${f.name} (${f.kb} KB)` : "अद्याप अपलोड केले नाही"}</div>
-          ${f && f.lowQuality ? `<div style="font-size:10.5px;color:#B45309;font-weight:800;margin-top:2px;">⚠️ हा फोटो खूप लहान/अस्पष्ट वाटतोय — शक्य असल्यास स्पष्ट फोटो जोडा</div>` : ""}
+          <div class="slot-st">${f ? `✅ ${f.name} (${f.kb} KB)` : "📷 स्कॅन करा किंवा 📁 फाईल निवडा"}</div>
+          ${f && f.qrFound ? `<div style="font-size:10.5px;color:#15803D;font-weight:900;margin-top:2px;">🪪 आधार QR मधून फॉर्म माहिती ऑटो-भरली!</div>` : ""}
+          ${f && (f.qualityMsg || f.lowQuality) ? `<div style="font-size:10.5px;color:#B45309;font-weight:800;margin-top:2px;">${f.qualityMsg || "⚠️ हा फोटो खूप लहान/अस्पष्ट वाटतोय — '✂️ क्लीन' किंवा पुन्हा स्कॅन वापरा"}</div>` : ""}
         </div>
-        ${isImg ? `<button type="button" class="slot-btn" style="padding:5px 7px;font-size:11px;" onclick="rotateSlotImage(${idx})">🔄 90°</button>` : ""}
-        ${f ? `<button type="button" class="slot-rm" onclick="rmSlotFile(${idx})">✕</button>` : ""}
-        <label class="slot-btn" style="margin:0;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickSlotFile('${safeKey}',${idx},this)" /></label>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+          ${isImg ? `<button type="button" class="slot-btn" style="padding:5px 7px;font-size:11px;" onclick="previewSlotDoc('${safeKey}',${idx})" title="मोठा प्रीव्ह्यू">👁️</button>` : ""}
+          ${isImg ? `<button type="button" class="slot-btn" style="padding:5px 7px;font-size:11px;background:#EFF6FF;color:#1D4ED8;" onclick="editSlotWithScanner('${safeKey}',${idx})">✂️ क्लीन</button>` : ""}
+          ${isImg ? `<button type="button" class="slot-btn" style="padding:5px 7px;font-size:11px;" onclick="rotateSlotImage(${idx})">🔄 90°</button>` : ""}
+          ${isSigSlot ? `<button type="button" class="slot-btn" style="padding:5px 8px;font-size:11px;background:#FDF4FF;color:#7E22CE;border-color:#D8B4FE;" onclick="openSignPadForSlot('${safeKey}',${idx})">✍️ सही काढा</button>` : ""}
+          ${f ? `<button type="button" class="slot-rm" onclick="rmSlotFile(${idx})">✕</button>` : ""}
+          <label class="slot-btn" style="margin:0;padding:6px 8px;background:#1D4ED8;color:#FFF;border-color:#1D4ED8;">📷 स्कॅन<input type="file" accept="image/*" capture="environment" class="hid" onchange="onCamScanSlotFile('${safeKey}',${idx},this)" /></label>
+          <label class="slot-btn" style="margin:0;padding:6px 8px;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickSlotFile('${safeKey}',${idx},this)" /></label>
+        </div>
       </div>`;
     }).join("");
 }
@@ -3552,6 +3648,7 @@ document.addEventListener("input", (e) => {
 </script>
 <script src="/jsQR.min.js"></script>
 <script src="/portal_addons.js"></script>
+<script src="/portal_scanner.js"></script>
 <script src="/portal_v61_suite.js"></script>
 <script src="/portal_v63_orders.js"></script>
 </body>
