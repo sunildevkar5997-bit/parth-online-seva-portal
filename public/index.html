@@ -386,6 +386,14 @@
         <a id="upiBtn" class="btn btn-pay" href="#" style="margin-top:4px;background:#1D4ED8;" onclick="onUpiPayClick()">💳 १) GPay / PhonePe अ‍ॅपने ₹50 पेमेंट करा</a>
         <label>UPI UTR / Transaction ID (अचूक १२ अंक) *</label>
         <input id="cUtr" inputmode="numeric" maxlength="25" placeholder="यशस्वी पेमेंटचा १२ अंकी UTR क्र. (उदा. 436312345678)" />
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-2px 0 6px;">
+          <button type="button" class="cat" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;font-size:11px;padding:3px 8px;" onclick="document.getElementById('utrSmsBox')?.classList.toggle('hid')">📋 SMS / मेसेज मधून UTR काढा</button>
+          <span id="utrSmartMsg" style="font-size:11px;font-weight:800;color:#15803D;"></span>
+        </div>
+        <div id="utrSmsBox" class="hid" style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:9px;padding:7px;margin-bottom:7px;">
+          <textarea id="utrSmsIn" rows="2" placeholder="PhonePe / GPay / Bank SMS किंवा मेसेज येथे पेस्ट करा — UTR आपोआप निघेल" style="padding:6px;font-size:11.5px;margin-bottom:5px;"></textarea>
+          <button type="button" class="cat act" style="font-size:11px;padding:4px 10px;" onclick="extractUtrFromSmsText()">⚡ UTR शोधा व भरा</button>
+        </div>
         <div id="payProofSlotWrap" style="margin-top:6px;"></div>
         <label style="display:flex;align-items:flex-start;gap:6px;font-size:11px;margin-top:8px;color:#1E293B;">
           <input id="chkPayOk" type="checkbox" style="width:auto;margin-top:2px;" />
@@ -1245,6 +1253,7 @@ function scrollToOrderForm() {
   }
 }
 function openServicePage(pushHist = true) {
+  PORTAL_PARTIAL_DOCS = false;
   ORDER_SUBPAGE = "form";
   if (typeof errBox !== "undefined") errBox.textContent = "";
   if (typeof qtoolsBar !== "undefined") qtoolsBar.className = "qtools hid";
@@ -1363,6 +1372,38 @@ function jumpService(cardId, subId) {
   openServicePage(true);
 }
 
+var PORTAL_PARTIAL_DOCS = false;
+function onTogglePartialDocs(chk) {
+  PORTAL_PARTIAL_DOCS = !!chk;
+  renderSlots();
+}
+function repeatOrderFromTrack(idx) {
+  const o = LAST_TRACK_ORDERS[idx];
+  if (!o) return;
+  jumpService(String(o.cardType || ""), String(o.subOptId || ""));
+  const d = o.details || {};
+  setTimeout(() => {
+    try {
+      if (o.customerName && typeof cName !== "undefined") cName.value = o.customerName;
+      if (o.mobile && typeof cMob !== "undefined") cMob.value = String(o.mobile).replace(/\D/g, "").slice(-10);
+      if (d.aadhaarNo && typeof cAadhaar !== "undefined") cAadhaar.value = d.aadhaarNo;
+      if (d.linkedMobile && typeof cLinkedMob !== "undefined") cLinkedMob.value = d.linkedMobile;
+      if (d.address && typeof cAddr !== "undefined") cAddr.value = d.address;
+      const sch = getFormSchema(getActiveCard());
+      const pKey = getDynPrefix(getActiveCard());
+      if (sch && Array.isArray(sch.sections)) {
+        const extraMap = new Map((Array.isArray(d.extraFields) ? d.extraFields : []).map(x => [x.k, x.v]));
+        sch.sections.forEach(sec => (sec.fields || []).forEach(f => {
+          const val = d[f.k] || extraMap.get(f.l) || extraMap.get(f.k) || (f.k === "gatNo" ? (d.gatNo || d.docNo) : "");
+          if (val) DYN_VALS[pKey + f.k] = String(val);
+        }));
+        renderDynForm(getActiveCard());
+      }
+      if (typeof checkCustProfile === "function") checkCustProfile();
+    } catch {}
+  }, 80);
+}
+
 async function runTrackSearch() {
   const q = (trackQIn.value || "").trim();
   if (!q) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">कृपया मोबाईल क्र. किंवा टोकन टाका.</div>`; return; }
@@ -1398,7 +1439,7 @@ async function runTrackSearch() {
         <button type="button" class="cat" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="downloadPortalReceipt(${idx})">🧾 पावती डाउनलोड</button>
         <button type="button" class="cat" style="background:#ECFDF5;border-color:#6EE7B7;color:#047857;" onclick="downloadTrackBillA4(${idx})">📄 पक्के A4 बिल</button>
         <a class="cat" target="_blank" style="background:#DCFCE7;border-color:#86EFAC;color:#15803D;text-decoration:none;display:inline-flex;align-items:center;" href="https://wa.me/?text=${shareWaTxt}">📲 स्टेटस शेअर</a>
-        ${o.cardType ? `<button type="button" class="cat" style="background:#FFF7ED;border-color:#FDBA74;color:#C2410C;" onclick="jumpService('${String(o.cardType).replace(/'/g, "")}')">🔄 पुन्हा ऑर्डर</button>` : ""}
+        ${o.cardType ? `<button type="button" class="cat" style="background:#FFF7ED;border-color:#FDBA74;color:#C2410C;" onclick="repeatOrderFromTrack(${idx})">🔄 पुन्हा ऑर्डर</button>` : ""}
       </div>
       ${o.status === "Rejected" ? `<div style="margin-top:8px;padding:10px;border-radius:10px;background:#FEE2E2;border:1.5px solid #EF4444;color:#991B1B;font-size:12px;">
         <b>❌ हा अर्ज नाकारण्यात आला आहे (Order Rejected)</b>
@@ -1905,6 +1946,44 @@ async function onPickPayProof(inp) {
   errBox.textContent = "";
   PAY_PROOF = { name: f.name, kb: Math.max(1, Math.round(f.size / 1024)), dataUrl };
   renderPayProof();
+  try {
+    if (String(f.type || "").startsWith("image/") && typeof jsQR === "function") {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const cw = Math.min(900, im.width || 600), ch = Math.round((im.height || 600) * (cw / (im.width || 600)));
+          const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+          const ctx = cv.getContext("2d"); ctx.drawImage(im, 0, 0, cw, ch);
+          const imgD = ctx.getImageData(0, 0, cw, ch);
+          const code = jsQR(imgD.data, cw, ch);
+          const rawQr = String(code?.data || "");
+          if (rawQr) {
+            const mTr = rawQr.match(/[?&](?:tr|tid|tn)=([A-Za-z0-9]{10,25})/i) || rawQr.match(/\b(\d{12})\b/) || rawQr.match(/\b(T\d{18,24})\b/);
+            if (mTr && mTr[1] && typeof cUtr !== "undefined" && !cUtr.value.trim()) {
+              cUtr.value = mTr[1].toUpperCase();
+              const um = document.getElementById("utrSmartMsg");
+              if (um) um.textContent = `✅ स्क्रीनशॉट QR मधून UTR (${mTr[1]}) ऑटो-भरला!`;
+            }
+          }
+        } catch {}
+      };
+      im.src = dataUrl;
+    }
+  } catch {}
+}
+function extractUtrFromSmsText() {
+  const raw = String(document.getElementById("utrSmsIn")?.value || "");
+  const out = document.getElementById("utrSmartMsg");
+  const m = raw.match(/\b(T\d{18,24})\b/i) || raw.match(/(?:UTR|Ref(?:erence)?(?:\s*No)?|UPI(?:\s*Ref)?|Txn(?:\s*ID)?)\s*[:#-]?\s*(\d{12})/i) || raw.match(/\b(\d{12})\b/);
+  const found = (m && (m[2] || m[1])) ? String(m[2] || m[1]).toUpperCase() : "";
+  if (found && isValidPortalUtr(found)) {
+    cUtr.value = found;
+    if (out) { out.style.color = "#15803D"; out.textContent = `✅ सापडलेला UTR भरला: ${found}`; }
+    document.getElementById("utrSmsBox")?.classList.add("hid");
+  } else if (out) {
+    out.style.color = "#B91C1C";
+    out.textContent = "⚠️ या मजकुरात वैध १२ अंकी UTR सापडला नाही.";
+  }
 }
 function isValidPortalUtr(raw) {
   const u = String(raw || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
@@ -1972,7 +2051,11 @@ function renderSlots() {
           <label class="slot-btn" style="margin:0;padding:6px 8px;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickSlotFile('${safeKey}',${idx},this)" /></label>
         </div>
       </div>`;
-    }).join("");
+    }).join("") + `
+    <label style="display:flex;align-items:flex-start;gap:7px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFFBEB;border:1.5px dashed #F59E0B;font-size:11.5px;font-weight:800;color:#92400E;cursor:pointer;">
+      <input id="chkPortalPartialDocs" type="checkbox" style="width:auto;margin-top:2px;" ${PORTAL_PARTIAL_DOCS ? "checked" : ""} onchange="onTogglePartialDocs(this.checked)" />
+      <span>📋 काही कागदपत्रे घरी आहेत — केंद्रावर आणून / नंतर WhatsApp वर देतो (सध्या फक्त टोकन बुक करा)</span>
+    </label>`;
 }
 
 const DYN_VALS = {};
@@ -3331,6 +3414,11 @@ async function sendFinalOrder(extra = {}) {
     village: lf.village, searchBy: lf.searchBy, docNo: lf.query,
     gatNo: `${lf.village}, ता. ${lf.taluka}, जि. ${lf.district}`
   } : (sch && sch.customForm ? collectDynServiceFields(act, allProofs) : collectStaticFallbackDetails(act, mob, allProofs));
+  if (isLand) {
+    details.partialDocs = !!PORTAL_PARTIAL_DOCS;
+  } else {
+    details.partialDocs = !!PORTAL_PARTIAL_DOCS;
+  }
   const res = await fetch("/api/submit-order", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -3418,12 +3506,12 @@ async function payAndSubmit() {
     const slots = Array.isArray(act?.docSlots) ? act.docSlots : [];
     const skPrefix = getSlotKey();
     for (let i = 0; i < slots.length; i++) {
-      if (Array.isArray(slots[i].proofOpts) && !SLOT_PROOFS[skPrefix + "__" + i]) {
+      if (Array.isArray(slots[i].proofOpts) && !SLOT_PROOFS[skPrefix + "__" + i] && !PORTAL_PARTIAL_DOCS) {
         setWizardStep(2);
         errBox.textContent = `⚠️ कृपया '${slots[i].l}' साठी कोणता पुरावा जोडताय ते यादीतून निवडा!`;
         return;
       }
-      if (String(slots[i].l || "").includes("*") && !SLOT_FILES[skPrefix + "__" + i]) {
+      if (String(slots[i].l || "").includes("*") && !SLOT_FILES[skPrefix + "__" + i] && !PORTAL_PARTIAL_DOCS) {
         setWizardStep(2);
         errBox.textContent = `⚠️ कृपया आवश्यक कागदपत्र अपलोड करा: ${slots[i].l}`;
         return;

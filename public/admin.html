@@ -83,6 +83,8 @@
             <button class="btn" data-f="Done" onclick="setF('Done',this)">✅ Approved</button>
             <button class="btn" data-f="Rejected" onclick="setF('Rejected',this)">❌ Rejected</button>
             <label style="font-size:12px;font-weight:800;margin-left:auto;display:flex;align-items:center;gap:4px;"><input id="chkIncArchived" type="checkbox" style="width:auto;" onchange="loadOrders()" /> Archive पहा</label>
+            <button type="button" class="btn" onclick="openBookmarkletModal()" style="font-size:11px;background:#EEF2FF;color:#3730A3;border-color:#C7D2FE;">🔖 PC Auto-Fill</button>
+            <button type="button" class="btn" onclick="broadcastQueueEta()" style="font-size:11px;background:#FFFBEB;color:#92400E;border-color:#FDE047;">⏳ रांग ETA</button>
             <button type="button" class="btn" onclick="runArchiveOld()" style="font-size:11px;">🗄️ ९०+ दिवस Archive करा</button>
           </div>
         </div>
@@ -616,7 +618,7 @@ function renderOrders() {
     return `<div class="card ord" style="border-left-color:${stCol};">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
-          <div style="font-weight:900;font-size:15px;">${o.isUrgent ? '<span style="background:#FEE2E2;color:#DC2626;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:4px;">🔴 URGENT</span>' : ""}#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate}) ${o.agentCode ? `<span style="background:#F3E8FF;color:#6B21A8;padding:2px 6px;border-radius:6px;font-size:11px;">👥 ${esc(o.agentCode)}</span>` : ""}</div>
+          <div style="font-weight:900;font-size:15px;">${o.isUrgent ? '<span style="background:#FEE2E2;color:#DC2626;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:4px;">🔴 URGENT</span>' : ""}${o.details?.partialDocs ? '<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:4px;">📋 कागद नंतर देणार</span>' : ""}#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate}) ${o.agentCode ? `<span style="background:#F3E8FF;color:#6B21A8;padding:2px 6px;border-radius:6px;font-size:11px;">👥 ${esc(o.agentCode)}</span>` : ""}</div>
           <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.claimedBy ? `• 🧑‍💻 <b style="color:#0284C7;">Claimed: ${esc(o.claimedBy)}</b> ` : ""}${o.customerOtp ? `• 🔐 <b style="color:#15803D;">Live OTP: ${esc(o.customerOtp)}</b> ` : ""}${o.postTrackingNo ? `• 🚚 <b>${esc(o.postTrackingNo)}</b> ` : ""}${o.expectedReadyStr ? `• 📅 ${esc(o.expectedReadyStr)} ` : ""}${o.govtAppNo ? `• 🏛️ <b>${esc(o.govtAppNo)}</b> ` : ""}${o.correctionTicket ? `<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:6px;font-weight:900;">🛠️ दुरुस्ती: ${esc(o.correctionNote || "हवी")}</span>` : ""}${o.hasSubmissionProof ? `<span style="color:#047857;font-weight:900;">• 🧾 पावती ✓</span>` : ""}${Number(o.dueAmt) > 0 ? `<span style="color:#DC2626;font-weight:900;"> • 📒 बाकी ₹${Number(o.dueAmt)}</span>` : ""}${o.visitSlot ? ` • ⏰ ${esc(o.visitSlot)}` : ""} • ${o.razorpayVerified ? '<span style="color:#15803D;font-weight:900;">✅ RZP Paid</span>' : (o.upiAutoVerified ? '<span style="color:#15803D;font-weight:900;">✅ UPI Bank Verified (' + esc(o.utr || '') + ')</span>' : (o.upiMismatchWarning ? '<span style="color:#DC2626;font-weight:900;">🚨 संशयित पेमेंट! फोनवर जमा नाही (UTR: ' + esc(o.utr || '-') + ')</span>' : (o.utr ? `• ⚠️ UTR तपासा: ${esc(o.utr)}` : "")))}</div>
           ${o.editRequest && o.editRequest.status === "Pending" ? `<div style="font-size:12px;background:#FFF7ED;padding:4px 7px;border-radius:6px;margin-top:3px;">✏️ <b>दुरुस्ती विनंती:</b> ${esc(o.editRequest.note)} <button class="btn" style="padding:2px 6px;font-size:11px;" onclick="acceptEditReq('${esc(o.id)}')">✔ स्वीकारा</button></div>` : ""}
           ${o.handoverNote ? `<div style="font-size:11.5px;color:#6B21A8;font-weight:800;">🤝 Handover टीप: ${esc(o.handoverNote)}</div>` : ""}
@@ -647,6 +649,7 @@ function renderOrders() {
         ${o.status === "Rejected" ? `<button class="btn" onclick="setRefundUtr('${esc(o.id)}',${o.rate})" style="background:#FEF2F2;color:#DC2626;">💸 रिफंड UTR</button>` : ""}
         <a class="btn" target="_blank" href="https://wa.me/91${esc(o.mobile)}?text=${encodeURIComponent(`नमस्कार ${o.customerName}, सरकारी पोर्टल संथ असल्याने तुमच्या ${o.cardLabel} (#${o.token}) अर्जाचे काम प्राधान्याने सुरू आहे, काळजी नसावी.`)}">⏰ Delay WA</a>
         <button class="btn" onclick="copyNextSeq('${esc(o.id)}',this)" style="background:#EEF2FF;border-color:#6366F1;color:#3730A3;">⚡ कॉपी असिस्टंट</button>
+        <button class="btn" onclick="copyPcAutofillJson('${esc(o.id)}',this)" style="background:#ECFEFF;border-color:#06B6D4;color:#0E7490;">🖥️ PC Auto-Fill कॉपी</button>
         ${GOVT_PORTAL_URLS[o.cardType] ? `<a class="btn" target="_blank" href="${GOVT_PORTAL_URLS[o.cardType]}" style="background:#F0F9FF;border-color:#0284C7;color:#0369A1;">🏛️ पोर्टल उघडा</a>` : ""}
         <button class="btn" onclick="pickProof('${esc(o.id)}')" style="background:#ECFDF5;border-color:#10B981;color:#065F46;">🧾 पावती जोडा</button>
         <button class="btn" onclick="editOrderMoney('${esc(o.id)}','due',${Number(o.dueAmt || 0)})" style="background:#FFF7ED;border-color:#F59E0B;color:#9A3412;">📒 बाकी ₹${Number(o.dueAmt || 0)}</button>
@@ -659,6 +662,42 @@ function renderOrders() {
 }
 
 if (PIN) { pinIn.value = PIN; login(); }
+function copyPcAutofillJson(id, btn) {
+  const o = ORDERS.find(x => x.id === id); if (!o) return;
+  const d = o.details || {};
+  const payload = {
+    __parth_autofill: true,
+    token: o.token || "",
+    name: o.customerName || "",
+    mobile: o.mobile || d.linkedMobile || "",
+    aadhaar: d.aadhaarNo || "",
+    father: d.fatherName || "",
+    dob: d.dob || "",
+    district: d.district || "",
+    taluka: d.taluka || "",
+    village: d.village || "",
+    gatNo: d.gatNo || d.docNo || "",
+    pincode: d.pincode || "",
+    address: [d.address, d.village, d.taluka, d.district, d.pincode].filter(Boolean).join(", ")
+  };
+  cp(JSON.stringify(payload));
+  if (btn) { const old = btn.textContent; btn.textContent = "✅ कॉपी झाले!"; setTimeout(() => { btn.textContent = old; }, 1800); }
+}
+function openBookmarkletModal() {
+  const code = `javascript:(async()=>{try{const t=await navigator.clipboard.readText();const d=JSON.parse(t);if(!d.__parth_autofill)return alert('पहिले Admin मधून PC Auto-Fill कॉपी दाबा');const map={name:/name|applicant|fname/i,mobile:/mob|phone|contact/i,aadhaar:/aadhaar|uid/i,father:/father|husband|parent/i,dob:/dob|birth/i,district:/dist/i,taluka:/taluk|tehsil/i,village:/vill|city|town/i,gatNo:/gat|survey|khasra|khata/i,pincode:/pin|zip/i,address:/addr/i};let n=0;document.querySelectorAll('input,textarea').forEach(el=>{if(el.disabled||el.readOnly||el.type==='hidden'||el.type==='file')return;const s=(el.name+' '+el.id+' '+el.placeholder).toLowerCase();for(const [k,re]of Object.entries(map)){if(d[k]&&re.test(s)&&!el.value){el.value=d[k];el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));n++;break;}}});alert('✅ '+n+' रकाने Auto-Fill झाले ('+d.name+')');}catch(e){alert('Clipboard अनुमती द्या किंवा आधी कॉपी करा: '+e.message);}})();`;
+  cp(code);
+  alert("🔖 PC Auto-Fill Bookmarklet कोड Clipboard वर कॉपी झाला आहे!\\n\\nवापरण्याची पद्धत:\\n१) PC Chrome मध्ये नवीन Bookmark बनवून URL मध्ये हा कोड Paste करा.\\n२) कोणत्याही ऑर्डरवर '🖥️ PC Auto-Fill कॉपी' दाबा.\\n३) Aaple Sarkar / NSDL / AgriStack फॉर्म उघडून तो Bookmark क्लिक करा — सर्व रकाने १ क्लिकवर भरतील!");
+}
+async function broadcastQueueEta() {
+  const pend = ORDERS.filter(o => o.status !== "Done" && o.status !== "Rejected").length;
+  const def = pend > 0 ? `⏳ सध्या रांगेत ${pend} अर्ज आहेत — अंदाजे प्रतीक्षा ${pend * 8} मिनिटे • ऑनलाईन ऑर्डर चालू आहे` : "";
+  const msg = prompt("वेबसाइटवर लाइव्ह रांग / प्रतीक्षा सूचना टाका (रिकामी ठेवल्यास सूचना काढली जाईल):", def);
+  if (msg === null) return;
+  if (typeof mHoliday !== "undefined" && mHoliday) mHoliday.value = msg.trim();
+  const j = await api("POST", "/api/sync-config", { holidayNotice: msg.trim() });
+  alert(j.ok ? (msg.trim() ? `✅ पोर्टलवर सूचना लाइव्ह झाली:\n${msg.trim()}` : "✅ सूचना काढली गेली.") : (j.error || "त्रुटी"));
+  if (j.ok) loadOrders();
+}
 setInterval(() => {
   if (!PIN || !document.getElementById("chkAdminAutoPoll")?.checked) return;
   loadOrders().catch(() => {});
