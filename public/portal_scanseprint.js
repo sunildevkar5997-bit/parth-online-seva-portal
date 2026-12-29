@@ -738,8 +738,6 @@
     if (qt && !document.getElementById("btnQtoolScanPrint")) {
       qt.insertAdjacentHTML("afterbegin", `
         <button id="btnQtoolScanPrint" type="button" class="qtool" style="background:linear-gradient(135deg,#0B2543,#1E40AF);color:#FFF;border-color:#0B2543;" onclick="openScanPrintModal()">🖨️ झटपट प्रिंट (Scan &amp; Print)</button>
-        <button id="btnQtoolTplMaker" type="button" class="qtool" style="background:#FFF7ED;border-color:#EA580C;color:#9A3412;" onclick="openPortalTemplatesModal()">💍 बायोडाटा / कार्ड मेकर</button>
-        <button id="btnQtoolQrPoster" type="button" class="qtool" style="background:#ECFDF5;border-color:#059669;color:#065F46;" onclick="openCounterPrintPoster()">🪧 काउंटर QR पोस्टर</button>
       `);
     }
   }
