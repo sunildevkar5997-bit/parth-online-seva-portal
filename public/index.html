@@ -14,7 +14,9 @@
       .grid { grid-template-columns: repeat(4, 1fr) !important; gap: 12px !important; }
       .trend-strip { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 10px !important; }
       #noPdfFields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-      #noPdfFields #landBox, #noPdfFields #addrWrap { grid-column: 1 / -1; }
+      #noPdfFields #landBox, #noPdfFields #addrWrap, #noPdfFields #dynServiceFieldsWrap { grid-column: 1 / -1; }
+      .dyn-grid { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+      .dyn-full { grid-column: 1 / -1; }
       .sticky-jump, .portal-bnav { max-width: 1136px !important; border-radius: 14px 14px 0 0; }
       #shopFooter { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
       #shopReviewsStrip { margin-top: 0 !important; padding-top: 0 !important; border-top: none !important; border-left: 1px dashed #CBD5E1; padding-left: 14px; }
@@ -93,7 +95,15 @@
     .slot-rm { border: none; background: #FEE2E2; color: #DC2626; border-radius: 8px; padding: 6px 8px; font-weight: 900; cursor: pointer; }
     .hid { display: none !important; }
     label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin: 8px 0 4px; }
-    input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 15px; background: #FFF; }
+    input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 15px; background: #FFF; font-family: inherit; }
+    .sec-bar { background: #0b2543; color: #FFF; padding: 7px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.35px; margin: 12px 0 7px; text-transform: uppercase; }
+    .dyn-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .dyn-field label { margin-top: 2px; }
+    .dyn-radio-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+    .dyn-radio-pill { border: 1.5px solid #CBD5E1; background: #F8FAFC; color: #1E293B; border-radius: 9px; padding: 7px 11px; font-size: 12.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .dyn-radio-pill.act { border-color: #0b2543; background: #EFF6FF; color: #1D4ED8; box-shadow: 0 2px 6px rgba(29,78,216,0.14); }
+    .dyn-chk-row { display: flex; align-items: center; gap: 8px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; font-weight: 800; color: #0F172A; cursor: pointer; }
+    .dyn-chk-row input { width: auto; margin: 0; }
     .land-box { background: #F0FDF4; border: 1.5px solid #16A34A; border-radius: 12px; padding: 10px 11px; margin-top: 8px; }
     .land-step { font-size: 11px; font-weight: 900; color: #166534; margin: 8px 0 3px; }
     .land-prev { margin-top: 8px; background: #DCFCE7; color: #14532D; padding: 7px 9px; border-radius: 8px; font-size: 12px; font-weight: 800; }
@@ -178,6 +188,7 @@
     <label>WhatsApp नंबर (कार्ड/दाखला पाठवण्यासाठी) *</label><input id="cMob" type="tel" maxlength="10" placeholder="10 अंकी नंबर" oninput="onMobAutoFill(this.value)" />
 
     <div id="noPdfFields">
+      <div id="dynServiceFieldsWrap"></div>
       <div id="aadWrap"><label>१२ अंकी आधार नंबर *</label><input id="cAadhaar" type="tel" maxlength="14" placeholder="1234 5678 9012" /></div>
       <div id="lmobWrap"><label>आधारशी लिंक मोबाईल नंबर (OTP साठी) *</label><input id="cLinkedMob" type="tel" maxlength="10" placeholder="आधार लिंक मोबाईल नंबर" /></div>
       <div id="docIdWrap" class="hid"><label id="docIdLbl">PAN / EPIC / वाहन / गट क्र.</label><input id="cDocNo" placeholder="नंबर टाका" /></div>
@@ -743,6 +754,10 @@ function onMobAutoFill(raw) {
     if (!cAadhaar.value.trim() && p.aadhaar) cAadhaar.value = p.aadhaar;
     if (!cLinkedMob.value.trim() && p.lmob) cLinkedMob.value = p.lmob;
     if (!cAddr.value.trim() && p.addr) cAddr.value = p.addr;
+    if (p.aadhaar && !DYN_VALS.aadhaarNo) DYN_VALS.aadhaarNo = p.aadhaar;
+    if (p.lmob && !DYN_VALS.linkedMobile) DYN_VALS.linkedMobile = p.lmob;
+    if (p.addr && !DYN_VALS.address) DYN_VALS.address = p.addr;
+    if (typeof renderDynServiceFields === "function") renderDynServiceFields(getActiveCard());
     if (typeof custAutoFillBanner !== "undefined") {
       custAutoFillBanner.style.display = "flex";
       custAutoFillTxt.textContent = `✅ "${p.name}" यांची जुनी माहिती भरली!`;
@@ -753,6 +768,10 @@ function applySavedProfilePill() {
   const p = loadCustProfiles().__last__;
   if (!p) return;
   fillFieldsFromProfile(p);
+  if (p.aadhaar) DYN_VALS.aadhaarNo = p.aadhaar;
+  if (p.lmob) DYN_VALS.linkedMobile = p.lmob;
+  if (p.addr) DYN_VALS.address = p.addr;
+  if (typeof renderDynServiceFields === "function") renderDynServiceFields(getActiveCard());
   if (typeof custAutoFillBanner !== "undefined") custAutoFillBanner.style.display = "none";
 }
 function setWizardStep(step) {
@@ -787,6 +806,28 @@ function nextWizardStep(target) {
     if (!nm || mb.length !== 10) {
       if (typeof errBox !== "undefined") errBox.textContent = "कृपया तुमचे पूर्ण नाव आणि १० अंकी WhatsApp नंबर भरा.";
       return;
+    }
+    const act = getActiveCard();
+    const isLand = act && (act.id === "satbara" || act.id === "aath_a");
+    if (MODE === "no_pdf" && isLand) {
+      const lf = getLandFields();
+      if (!lf.taluka || !lf.village || !lf.query) {
+        if (typeof errBox !== "undefined") errBox.textContent = "कृपया तालुका, गाव आणि सर्व्हे / गट / खाते क्रमांक निवडा व भरा.";
+        return;
+      }
+    }
+    if (MODE === "no_pdf" && !isLand) {
+      const sch = getFormSchema(act);
+      if (sch && sch.customForm) {
+        const err = validateDynSchema(sch);
+        if (err) {
+          if (typeof errBox !== "undefined") errBox.textContent = err;
+          return;
+        }
+      } else if (act?.docIdReq && !cDocNo.value.trim()) {
+        if (typeof errBox !== "undefined") errBox.textContent = `⚠️ कृपया '${act.docIdLbl}' भरा!`;
+        return;
+      }
     }
   }
   setWizardStep(target);
@@ -1290,6 +1331,856 @@ function renderSlots() {
     }).join("");
 }
 
+const DYN_VALS = {};
+const fTxt = (k, l, ph = "", req = false, full = false) => ({ k, l, t: "text", ph, req, full });
+const fTel = (k, l, ph = "", max = 20, req = false, full = false) => ({ k, l, t: "tel", ph, max, req, full });
+const fDate = (k, l, req = false, full = false) => ({ k, l, t: "date", req, full });
+const fEmail = (k, l, req = false, full = false) => ({ k, l, t: "email", ph: "example@gmail.com", req, full });
+const fSel = (k, l, opts, req = false, full = false) => ({ k, l, t: "select", opts, req, full });
+const fRad = (k, l, opts, req = false, full = true) => ({ k, l, t: "radio", opts, req, full });
+const fArea = (k, l, ph = "", req = false) => ({ k, l, t: "textarea", ph, req, full: true });
+const fChk = (k, l) => ({ k, l, t: "checkbox", full: true });
+
+const PAN_REG_SECTIONS = (modeKind) => {
+  const topFields = [];
+  if (modeKind === "corr") {
+    topFields.push(
+      fTxt("panNo", "जुना १० अंकी PAN नंबर *", "ABCDE1234F", true),
+      fSel("corrItems", "दुरुस्ती काय करायची? *", ["नाव दुरुस्ती (Name)", "जन्मतारीख (DOB)", "वडील नाव (Father Name)", "फोटो व सही (Photo & Sign)", "पत्ता / सर्व माहिती (All)"], true)
+    );
+  } else if (modeKind === "lost") {
+    topFields.push(fTxt("panNo", "PAN नंबर (माहित असल्यास) / पावती क्र.", "ABCDE1234F", false, true));
+  }
+  return [
+    {
+      title: modeKind === "corr" ? "PAN CORRECTION DETAILS (FORM CSF)" : "APPLICANT DETAILS (FORM 49A / 93)",
+      fields: [
+        ...topFields,
+        fSel("title", "Title *", ["Shri (श्री)", "Smt (श्रीमती)", "Kumari (कुमारी)", "M/s"], true),
+        fSel("gender", "Gender *", ["Male (पुरुष)", "Female (महिला)", "Transgender"], true),
+        fTxt("firstName", "First Name (As Per Aadhaar) *", "उदा. RAMESH", true),
+        fTxt("middleName", "Middle Name", "उदा. KUMAR", false),
+        fTxt("lastName", "Last Name / Surname *", "उदा. SHARMA", true),
+        fTxt("fatherFirst", "Father First Name *", "उदा. SURESH", true),
+        fTxt("fatherMiddle", "Father Middle Name", "उदा. CHANDRA", false),
+        fTxt("fatherLast", "Father Last Name / Surname *", "उदा. SHARMA", true),
+        fDate("dob", "Date Of Birth *", true),
+        fSel("dobProofType", "Proof Of Date Of Birth *", [
+          "Aadhaar Card (आधार कार्ड)",
+          "Birth Certificate (जन्म दाखला)",
+          "Matriculation Certificate / Marksheet (दहावी)",
+          "Driving License (ड्रायव्हिंग लायसन्स)",
+          "Indian Passport (पासपोर्ट)",
+          "Domicile Certificate (डोमिसाईल)",
+          "Voter ID Card (मतदार कार्ड)",
+          "Marriage Certificate (लग्न दाखला)"
+        ], true),
+        fSel("dispatchState", "Dispatch State *", ["Maharashtra", "Karnataka", "Gujarat", "Goa", "Telangana", "Madhya Pradesh", "Other State"], true),
+        fEmail("email", "Email ID (e-PAN मिळण्यासाठी) *", true),
+        fTel("aadhaarNo", "Aadhaar Number (१२ अंकी) *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी)", "10 अंकी नंबर", 10, false),
+        fTel("pincode", "Pin Code (As Per Aadhaar) *", "415409", 6, true)
+      ]
+    },
+    {
+      title: "ADDRESS DETAILS (आधारप्रमाणे पत्ता)",
+      fields: [
+        fTxt("houseNo", "House / Flat / Door / Block No. *", "उदा. मु.पो. / घर क्र. 102", true),
+        fTxt("building", "Name of Premises / Building / Village *", "गावाचे / इमारतीचे नाव", true),
+        fTxt("street", "Road / Street / Lane / Post Office / Tehsil *", "रस्ता / पोस्ट ऑफिस", true),
+        fTxt("area", "Area / Locality / Taluka / Sub-Division *", "तालुका / परिसर", true),
+        fTxt("cityDist", "Town / City / District *", "शहर / जिल्हा", true, true)
+      ]
+    }
+  ];
+};
+
+const FORM_SCHEMAS = {
+  "newpan__new": { customForm: true, sections: PAN_REG_SECTIONS("new") },
+  "newpan__corr": { customForm: true, sections: PAN_REG_SECTIONS("corr") },
+  "newpan__lost": {
+    customForm: true,
+    sections: [{
+      title: "LOST / REPRINT PAN DETAILS",
+      fields: [
+        fTxt("panNo", "PAN नंबर (माहित असल्यास) / पावती क्र.", "ABCDE1234F", false),
+        fTel("aadhaarNo", "Aadhaar Number (१२ अंकी) *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fDate("dob", "Date Of Birth *", true),
+        fTel("pincode", "Delivery Pin Code *", "415409", 6, true),
+        fArea("address", "कार्ड वितरणाचा पत्ता (आधारप्रमाणे) *", "संपूर्ण पत्ता", true)
+      ]
+    }]
+  },
+  "newpan__find": {
+    customForm: true,
+    sections: [{
+      title: "MISSING PAN (AADHAAR TO PAN)",
+      fields: [
+        fTel("aadhaarNo", "Aadhaar Number (१२ अंकी) *", "Enter 12-digit Aadhaar Number", 14, true, true),
+        fDate("dob", "जन्मतारीख (माहित असल्यास)", false),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (असल्यास)", "10 अंकी नंबर", 10, false)
+      ]
+    }]
+  },
+  "newpan__link": {
+    customForm: true,
+    sections: [{
+      title: "PAN - AADHAAR LINKING DETAILS",
+      fields: [
+        fTxt("panNo", "१० अंकी PAN नंबर *", "ABCDE1234F", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fDate("dob", "जन्मतारीख (आधारप्रमाणे) *", true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "newpan__epan": {
+    customForm: true,
+    sections: [{
+      title: "e-PAN DOWNLOAD / PVC DETAILS",
+      fields: [
+        fTxt("panNo", "१० अंकी PAN नंबर / पावती क्र. *", "ABCDE1234F", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर", "1234 5678 9012", 14, false),
+        fDate("dob", "जन्मतारीख (पासवर्डसाठी) *", true),
+        fTel("linkedMobile", "लिंक मोबाईल (OTP साठी)", "10 अंकी नंबर", 10, false)
+      ]
+    }]
+  },
+  "itr": {
+    customForm: true,
+    sections: [
+      {
+        title: "BASIC INFORMATION (ITR आयकर विवरणपत्र)",
+        fields: [
+          fTxt("firstName", "First Name *", "FIRST NAME", true),
+          fTxt("middleName", "Middle Name", "MIDDLE NAME", false),
+          fTxt("lastName", "Last Name *", "LAST NAME", true),
+          fTxt("fatherFirst", "Father First Name *", "FATHER FIRST NAME", true),
+          fTxt("fatherMiddle", "Father Middle Name", "FATHER MIDDLE NAME", false),
+          fTxt("fatherLast", "Father Last Name *", "FATHER LAST NAME", true),
+          fTxt("panNo", "PAN Card Number *", "ABCDE1234F", true),
+          fTel("aadhaarNo", "Aadhaar Card Number *", "1234 5678 9012", 14, true),
+          fDate("dob", "Date Of Birth *", true),
+          fEmail("email", "Email ID *", true),
+          fSel("gender", "Gender *", ["Male (पुरुष)", "Female (महिला)", "Other"], true, true)
+        ]
+      },
+      {
+        title: "ADDRESS DETAILS",
+        fields: [
+          fTel("pincode", "Pin Code *", "000000", 6, true, true),
+          fArea("address", "Address (Full Residential Address) *", "FULL RESIDENTIAL ADDRESS", true)
+        ]
+      },
+      {
+        title: "BANK DETAILS (रिफंड व ITR साठी)",
+        fields: [
+          fTxt("bankAccNo", "Bank Account Number *", "ACCOUNT NUMBER", true),
+          fTxt("bankIfsc", "IFSC Code *", "SBIN0001234", true),
+          fSel("bankAccountType", "Main Bank Account *", ["Savings Account (बचत खाते)", "Current Account (चालू खाते)"], true),
+          fTxt("extraBank", "दुसरे बँक खाते क्र. व IFSC (असल्यास)", "ऐच्छिक")
+        ]
+      },
+      {
+        title: "INCOME & BUSINESS DETAILS",
+        fields: [
+          fSel("itrYear", "Assessment / Financial Year *", ["FY 2025-26 (AY 2026-27)", "FY 2024-25 (AY 2025-26)", "FY 2023-24 (AY 2024-25)"], true, true),
+          fRad("salaryIncome", "Salary Income (पगार उत्पन्न) *", ["Yes", "No"], true),
+          fRad("otherIncome", "Other Income (इतर उत्पन्न) *", ["Yes", "No"], true),
+          fRad("hasBusiness", "Do you have any business? (व्यवसाय आहे का?) *", ["Yes", "No"], true),
+          fRad("bizTurnover", "Business Income (Turnover < 1 Cr.) *", ["Less than 20 lakh turnover", "More than 20 lakh turnover", "No"], true),
+          fRad("incomeAbove250k", "Is your annual income more than 2,50,000? *", ["Yes (होय)", "No (नाही)", "Not Sure (माहित नाही)"], true),
+          fChk("needBalSheet", "Do you need Balance Sheet? (बॅलन्स शीट हवी का?)"),
+          fChk("needCaAttested", "Do you need CA Attested? (CA सही हवी का?)")
+        ]
+      }
+    ]
+  },
+  "shopact": {
+    customForm: true,
+    sections: [
+      {
+        title: "TYPE OF REGISTRATION (गुमास्ता नोंदणी प्रकार)",
+        fields: [
+          fSel("regType", "Registration Type *", ["New Registration (नवीन नोंदणी)", "Renewal (नूतनीकरण)", "Modification (माहिती बदल)"], true, true)
+        ]
+      },
+      {
+        title: "PERSONAL DETAILS (मालकाची माहिती)",
+        fields: [
+          fTxt("fullNameEng", "Full Name (As Per Aadhaar) *", "Enter full name in English", true),
+          fTxt("fullNameMr", "पूर्ण नाव (मराठी भाषेत) *", "उदा. रमेश शिंदे", true),
+          fEmail("email", "Email ID *", true),
+          fTel("aadhaarNo", "Aadhaar ID (१२ अंकी) *", "1234 5678 9012", 14, true),
+          fTxt("panNo", "PAN Card Number *", "ABCDE1234F", true),
+          fDate("dob", "Date of Birth (DOB) *", true),
+          fSel("gender", "Gender *", ["Male (पुरुष)", "Female (महिला)", "Other"], true, true)
+        ]
+      },
+      {
+        title: "RESIDENTIAL ADDRESS OF THE APPLICANT (राहता पत्ता)",
+        fields: [
+          fTxt("resAddrEng", "Full Address (English) *", "Enter residential address", true),
+          fTxt("resAddrMr", "पत्ता (मराठी भाषेत)", "राहता पत्ता मराठीत", false),
+          fTxt("resDist", "District (जिल्हा) *", "उदा. सांगली", true),
+          fTxt("resTal", "Taluka (तालुका) *", "उदा. वाळवा / मिरज", true),
+          fTel("resPin", "Pin Code *", "415409", 6, true, true)
+        ]
+      },
+      {
+        title: "SHOP ADDRESS (दुकानाचा पत्ता)",
+        fields: [
+          fChk("sameAsRes", "Residence same as shop address (रहिवासी पत्ताच दुकानाचा पत्ता आहे)"),
+          fTxt("shopAddrEng", "Shop Full Address (English) *", "Enter shop address", true),
+          fTxt("shopAddrMr", "दुकानाचा पत्ता (मराठी भाषेत)", "दुकानाचा पत्ता मराठीत", false),
+          fTxt("shopDist", "Shop District (जिल्हा) *", "उदा. सांगली", true),
+          fTxt("shopTal", "Shop Taluka (तालुका) *", "उदा. वाळवा / मिरज", true),
+          fTel("shopPin", "Shop Pin Code *", "415409", 6, true, true)
+        ]
+      },
+      {
+        title: "DETAILS OF ORGANIZATION / BUSINESS / ENTERPRISE",
+        fields: [
+          fTxt("shopNameEng", "Shop Name (English) *", "Name of Shop / Enterprise", true),
+          fTxt("shopNameMr", "दुकानाचे नाव (मराठी भाषेत) *", "दुकानाचे नाव मराठीत", true),
+          fTxt("bizType", "Type of Business (व्यवसायाचा प्रकार) *", "उदा. Kirana / Medical / Online Center", true),
+          fSel("entType", "Type of Enterprise / Business *", ["Proprietor (एकल मालकी)", "Partnership (भागीदारी)", "Private Limited", "HUF", "Trust / Society"], true),
+          fSel("premisesOwn", "Ownership of Premises *", ["Self Owned (स्वतःची जागा)", "Rented (भाड्याची जागा)", "Leave & License (करार)"], true),
+          fDate("startDate", "Date of Start (दुकान सुरू दिनांक) *", true),
+          fTel("empTotal", "Total Employees *", "0", 4, true),
+          fTel("empMale", "No of Male Employees *", "0", 4, true),
+          fTel("empFemale", "No of Female Employees *", "0", 4, true),
+          fTxt("remark", "Remark (असल्यास)", "ऐच्छिक टीप", false, true)
+        ]
+      }
+    ]
+  },
+  "udyam": {
+    customForm: true,
+    sections: [{
+      title: "UDYAM / MSME REGISTRATION DETAILS",
+      fields: [
+        fTxt("shopNameEng", "व्यवसाय / उद्योगाचे नाव (Business Name) *", "उदा. Parth Enterprises", true),
+        fSel("entType", "संस्थेचा प्रकार *", ["Proprietorship (एकल मालकी)", "Partnership (भागीदारी)", "Pvt Ltd / LLP"], true),
+        fSel("bizActivity", "व्यवसाय प्रकार *", ["Trading (दुकान/विक्री)", "Service (सेवा)", "Manufacturing (उत्पादन)"], true),
+        fTxt("bizType", "मुख्य वस्तू / सेवा तपशील *", "उदा. किराणा / गारमेंट / कृषी केंद्र", true),
+        fTel("aadhaarNo", "मालकाचे आधार क्र. (१२ अंकी) *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("panNo", "PAN कार्ड नंबर *", "ABCDE1234F", true),
+        fEmail("email", "Email ID *", true),
+        fTxt("bankAccNo", "बँक खाते क्रमांक *", "Account No.", true),
+        fTxt("bankIfsc", "IFSC कोड *", "SBIN0001234", true),
+        fDate("startDate", "व्यवसाय सुरू केल्याची तारीख *", true),
+        fTel("empTotal", "एकूण कर्मचारी संख्या *", "0", 4, true),
+        fTel("pincode", "दुकानाचा Pin Code *", "415409", 6, true),
+        fArea("address", "व्यवसायाचा संपूर्ण पत्ता *", "दुकान / कारखाना पत्ता", true)
+      ]
+    }]
+  },
+  "fssai": {
+    customForm: true,
+    sections: [{
+      title: "FSSAI FOOD LICENSE APPLICATION DETAILS",
+      fields: [
+        fTxt("shopNameEng", "दुकान / हॉटेल / डेअरीचे नाव *", "Firm / Shop Name", true),
+        fSel("foodCat", "खाद्य व्यवसाय प्रकार *", ["Kirana / General Store", "Hotel / Restaurant / Dhaba", "Milk / Dairy Shop", "Bakery / Sweet Mart", "Fruit / Veg / Transport", "Catering / Tiffin"], true),
+        fSel("tenure", "नोंदणी कालावधी *", ["1 Year (१ वर्ष)", "2 Years (२ वर्षे)", "3 Years (३ वर्षे)", "5 Years (५ वर्षे)"], true),
+        fTel("aadhaarNo", "मालकाचा आधार क्र. *", "1234 5678 9012", 14, true),
+        fTxt("panNo", "PAN कार्ड नंबर *", "ABCDE1234F", true),
+        fEmail("email", "Email ID *", true),
+        fTel("pincode", "दुकानाचा Pin Code *", "415409", 6, true, true),
+        fArea("address", "दुकानाचा संपूर्ण पत्ता *", "दुकानाचा पत्ता व तालुका", true)
+      ]
+    }]
+  },
+  "gst__reg": {
+    customForm: true,
+    sections: [{
+      title: "NEW GST REGISTRATION DETAILS",
+      fields: [
+        fTxt("shopNameEng", "व्यवसाय / ट्रेड नेम (Trade Name) *", "Business Trade Name", true),
+        fSel("entType", "व्यवसाय प्रकार *", ["Proprietorship", "Partnership", "Private Limited"], true),
+        fTxt("bizType", "विक्री होणाऱ्या वस्तू / सेवा (HSN/SAC) *", "उदा. Hardware / Electronics / Transport", true),
+        fTxt("panNo", "PAN कार्ड नंबर *", "ABCDE1234F", true),
+        fTel("aadhaarNo", "आधार नंबर (OTP साठी) *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल *", "10 अंकी नंबर", 10, true),
+        fEmail("email", "Email ID (GST साठी) *", true),
+        fTxt("bankAccNo", "बँक खाते क्र. *", "Account No.", true),
+        fTxt("bankIfsc", "बँक IFSC कोड *", "IFSC Code", true),
+        fTel("pincode", "Pin Code *", "415409", 6, true),
+        fArea("address", "व्यवसाय जागेचा संपूर्ण पत्ता *", "दुकान/गोदाम पत्ता", true)
+      ]
+    }]
+  },
+  "gst__ret": {
+    customForm: true,
+    sections: [{
+      title: "GST RETURN FILING (GSTR-1 / 3B)",
+      fields: [
+        fTxt("docNo", "१५ अंकी GSTIN नंबर *", "27ABCDE1234F1Z5", true),
+        fTxt("retPeriod", "रिटर्न महिना / तिमाही *", "उदा. Dec 2026 / Q3", true),
+        fArea("remark", "GST पोर्टल युजरनेम / विशेष टीप (असल्यास)", "Nil return किंवा विक्री-खरेदी टीप")
+      ]
+    }]
+  },
+  "gst__det": {
+    customForm: true,
+    sections: [{
+      title: "PAN TO GST / GSTIN CHECK",
+      fields: [
+        fTxt("docNo", "१५ अंकी GSTIN किंवा १० अंकी PAN क्र. *", "27ABCDE1234F1Z5", true, true)
+      ]
+    }]
+  },
+  "farmercard__new": {
+    customForm: true,
+    sections: [{
+      title: "AGRISTACK FARMER ID (नवीन शेतकरी नोंदणी)",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fSel("casteCat", "शेतकरी प्रवर्ग *", ["General / Maratha", "OBC", "SC", "ST", "VJNT / SBC"], true),
+        fTxt("gatNo", "गाव, तालुका व सर्व्हे/गट क्र. *", "उदा. काळमवाडी, ता. वाळवा, गट 114/2", true),
+        fTxt("bankAccNo", "लिंक बँक खाते व IFSC (असल्यास)", "ऐच्छिक")
+      ]
+    }]
+  },
+  "farmercard__corr": {
+    customForm: true,
+    sections: [{
+      title: "FARMER ID गट नंबर जोडणे / दुरुस्ती",
+      fields: [
+        fTxt("docNo", "जुना Farmer ID क्र. (असल्यास)", "MH-FARM-xxxx"),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("gatNo", "नवीन जोडायचा गट क्र. व गाव *", "गाव + नवीन सर्व्हे/गट क्र.", true)
+      ]
+    }]
+  },
+  "farmercard__pmkisan": {
+    customForm: true,
+    sections: [{
+      title: "PM-KISAN e-KYC / स्टेटस तपासणी",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("docNo", "PM-KISAN Reg No. (असल्यास)", "MHxxxxxxxxx"),
+        fSel("workType", "कोणती तपासणी / काम हवे? *", ["e-KYC करणे", "हप्ता व लँड सीडिंग स्टेटस चेक", "बँक NPCI सीडिंग चेक"], true)
+      ]
+    }]
+  },
+  "mahasarathi__new": {
+    customForm: true,
+    sections: [{
+      title: "MAHA ID / महासारथी नोंदणी",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fSel("gender", "लिंग (Gender) *", ["Male", "Female", "Other"], true),
+        fEmail("email", "Email ID (असल्यास)", false),
+        fTel("pincode", "Pin Code *", "415409", 6, true, true),
+        fArea("address", "संपूर्ण पत्ता *", "गाव, तालुका, जिल्हा", true)
+      ]
+    }]
+  },
+  "mahasarathi__find": {
+    customForm: true,
+    sections: [{
+      title: "MAHA ID शोध / पिन रीसेट",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fDate("dob", "जन्मतारीख *", true)
+      ]
+    }]
+  },
+  "newvoter__new": {
+    customForm: true,
+    sections: [{
+      title: "नवीन मतदार नोंदणी (FORM-6)",
+      fields: [
+        fTxt("fatherName", "नातेवाईकाचे नाव (वडील / पती / आई) *", "पूर्ण नाव", true),
+        fSel("relType", "नाते प्रकार *", ["Father (वडील)", "Husband (पती)", "Mother (आई)"], true),
+        fSel("gender", "Gender *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTxt("birthPlace", "जन्मठिकाण (गाव व जिल्हा) *", "गाव व जिल्हा", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "OTP साठी मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
+        fTxt("assembly", "विधानसभा मतदारसंघ / गाव *", "उदा. इस्लामपूर / वाळवा", true),
+        fTel("pincode", "Pin Code *", "415409", 6, true),
+        fArea("address", "घर क्र., गल्ली व संपूर्ण पत्ता *", "आधार/वीजबिलाप्रमाणे पत्ता", true)
+      ]
+    }]
+  },
+  "newvoter__mob": {
+    customForm: true,
+    sections: [{
+      title: "VOTER ID मोबाईल नंबर लिंक (FORM-8)",
+      fields: [
+        fTxt("docNo", "मतदार ओळखपत्र क्र. (EPIC No.) *", "उदा. XXXXXXXXXX", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "लिंक करायचा नवीन मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "newvoter__corr": {
+    customForm: true,
+    sections: [{
+      title: "VOTER ID दुरुस्ती / पत्ता बदल (FORM-8)",
+      fields: [
+        fTxt("docNo", "मतदार ओळखपत्र क्र. (EPIC No.) *", "उदा. XXXXXXXXXX", true),
+        fSel("corrItems", "काय दुरुस्ती / बदल करायचा? *", ["नाव दुरुस्ती", "पत्ता / मतदारसंघ बदल", "जन्मतारीख / वय", "फोटो बदल", "नातेवाईक नाव"], true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "OTP मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
+        fArea("address", "दुरुस्त करायचा अचूक तपशील / नवीन पत्ता *", "नवीन पत्ता किंवा बरोबर स्पेलिंग लिहा", true)
+      ]
+    }]
+  },
+  "newvoter__find": {
+    customForm: true,
+    sections: [{
+      title: "EPIC नंबर शोध व e-EPIC PVC",
+      fields: [
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख / वय *", true),
+        fTxt("assembly", "जिल्हा, मतदारसंघ व गावाचे नाव *", "उदा. सांगली • इस्लामपूर", true),
+        fTel("aadhaarNo", "आधार क्र. (असल्यास)", "1234 5678 9012", 14, false)
+      ]
+    }]
+  },
+  "newvoter__rep": {
+    customForm: true,
+    sections: [{
+      title: "हरवलेले मतदार कार्ड REPLACEMENT (PVC)",
+      fields: [
+        fTxt("docNo", "मतदार ओळखपत्र क्र. (EPIC No.) *", "उदा. XXXXXXXXXX", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fArea("address", "कार्ड डिलिव्हरी पत्ता *", "संपूर्ण पत्ता व पिनकोड", true)
+      ]
+    }]
+  },
+  "abha": {
+    customForm: true,
+    sections: [{
+      title: "ABHA हेल्थ आयडी कार्ड",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fDate("dob", "जन्मतारीख", false),
+        fSel("gender", "Gender", ["Male", "Female", "Other"], false),
+        fArea("address", "गाव व जिल्हा पत्ता", "ऐच्छिक")
+      ]
+    }]
+  },
+  "ayushman": {
+    customForm: true,
+    sections: [{
+      title: "आयुष्मान भारत कार्ड (PM-JAY)",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("docNo", "१२ अंकी रेशन कार्ड नंबर *", "27xxxxxxxxxx", true),
+        fArea("familyNames", "कुटुंबातील इतर सदस्यांची नावे (असल्यास)", "ऐच्छिक")
+      ]
+    }]
+  },
+  "eshram": {
+    customForm: true,
+    sections: [{
+      title: "e-SHRAM कार्ड नोंदणी तपशील",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTxt("bankAccNo", "बँक खाते क्रमांक *", "Account No.", true),
+        fTxt("bankIfsc", "IFSC कोड *", "IFSC Code", true),
+        fTxt("occupation", "व्यवसाय / काम (उदा. शेती / मजुरी / सिलाई) *", "कामाचा प्रकार", true),
+        fTxt("nominee", "वारसाचे नाव व नाते *", "उदा. सुनीता (पत्नी)", true, true)
+      ]
+    }]
+  },
+  "npci__seed": {
+    customForm: true,
+    sections: [{
+      title: "NPCI आधार बँक सीडिंग तपासणी",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("bankName", "बँकेचे नाव (असल्यास)", "उदा. SBI / Bank of Maharashtra", false, true)
+      ]
+    }]
+  },
+  "npci__ifsc": {
+    customForm: true,
+    sections: [{
+      title: "IFSC बँक शाखा तपासणी",
+      fields: [
+        fTxt("docNo", "११ अंकी IFSC कोड *", "उदा. SBIN0000462", true, true)
+      ]
+    }]
+  },
+  "aadhaar__addr": {
+    customForm: true,
+    sections: [{
+      title: "आधार पत्ता बदल (ADDRESS UPDATE)",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("fatherName", "C/O नाव (वडील / पती) *", "Care Of Name", true),
+        fTxt("houseNo", "House / Flat / घर क्र. *", "घर क्र.", true),
+        fTxt("street", "रस्ता / गल्ली / पोस्ट ऑफिस *", "रस्ता / वार्ड", true),
+        fTxt("area", "गाव / शहर व तालुका *", "गाव, तालुका", true),
+        fTxt("cityDist", "जिल्हा *", "जिल्हा", true),
+        fTel("pincode", "नवीन पत्ता Pin Code *", "415409", 6, true)
+      ]
+    }]
+  },
+  "aadhaar__eid": {
+    customForm: true,
+    sections: [{
+      title: "आधार पावती (EID / SRN) स्टेटस",
+      fields: [
+        fTxt("docNo", "२८ अंकी EID / SRN नंबर व तारीख-वेळ *", "1234/56789/00123 DDMMYYYY HHMMSS", true, true),
+        fTel("linkedMobile", "पावतीवर दिलेला मोबाईल नंबर *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "aadhaar__pvc": {
+    customForm: true,
+    sections: [{
+      title: "सरकारी UIDAI PVC कार्ड ऑर्डर",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "कोणताही चालू मोबाईल नंबर (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fArea("address", "कार्ड वितरणाचा पत्ता (आधारप्रमाणे)", "गाव, तालुका, जिल्हा, पिनकोड")
+      ]
+    }]
+  },
+  "pan__det": {
+    customForm: true,
+    sections: [{
+      title: "PAN तपशील व आधार लिंक तपासणी",
+      fields: [
+        fTxt("docNo", "१० अंकी PAN नंबर *", "ABCDE1234F", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTel("aadhaarNo", "आधार नंबर (लिंक चेकसाठी असल्यास)", "1234 5678 9012", 14, false, true)
+      ]
+    }]
+  },
+  "rationcard__add": {
+    customForm: true,
+    sections: [{
+      title: "रेशन कार्डमध्ये नवीन नाव वाढवणे",
+      fields: [
+        fTxt("docNo", "१२ अंकी रेशन कार्ड नं. *", "27xxxxxxxxxx", true),
+        fTxt("newMemberName", "नवीन सदस्याचे पूर्ण नाव (English व मराठी) *", "सदस्याचे पूर्ण नाव", true),
+        fDate("dob", "नवीन सदस्याची जन्मतारीख *", true),
+        fSel("relType", "कुटुंबप्रमुखाशी नाते *", ["मुलगा / मुलगी (Child)", "पत्नी (Wife)", "सून / इतर (Other)"], true),
+        fTel("aadhaarNo", "नवीन सदस्याचा आधार क्र. *", "1234 5678 9012", 14, true),
+        fTxt("address", "तालुका / गाव व स्वस्त धान्य दुकान क्र.", "गाव, तालुका")
+      ]
+    }]
+  },
+  "rationcard__del": {
+    customForm: true,
+    sections: [{
+      title: "रेशन कार्डमधून नाव कमी / विभक्त करणे",
+      fields: [
+        fTxt("docNo", "१२ अंकी रेशन कार्ड नं. *", "27xxxxxxxxxx", true),
+        fTxt("delMemberName", "कमी करायच्या सदस्याचे नाव *", "पूर्ण नाव", true),
+        fSel("delReason", "नाव कमी करण्याचे कारण *", ["लग्न झाल्यामुळे (Marriage)", "मृत्यू (Death)", "विभक्त रेशन कार्ड करणे (Separate)", "स्थलांतर / इतर"], true),
+        fTel("aadhaarNo", "संबंधित सदस्याचा आधार क्र. *", "1234 5678 9012", 14, true)
+      ]
+    }]
+  },
+  "rationcard__ekyc": {
+    customForm: true,
+    sections: [{
+      title: "रेशन कार्ड e-KYC / मोबाईल लिंक",
+      fields: [
+        fTxt("docNo", "१२ अंकी रेशन कार्ड नं. *", "27xxxxxxxxxx", true),
+        fTel("aadhaarNo", "सदस्याचा आधार क्र. *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "OTP साठी मोबाईल नंबर *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "rcdl__rcdet": {
+    customForm: true,
+    sections: [{
+      title: "वाहन RC डाउनलोड व तपशील",
+      fields: [
+        fTxt("docNo", "गाडी रजिस्ट्रेशन नंबर *", "MH10AB1234", true),
+        fTxt("chassis5", "चेसिस नंबरचे शेवटचे ५ अंक *", "उदा. 56789", true),
+        fTxt("engine5", "इंजिन नंबरचे शेवटचे ५ अंक *", "उदा. 12345", true),
+        fTel("linkedMobile", "मालकाचा मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "rcdl__dlren": {
+    customForm: true,
+    sections: [{
+      title: "ड्रायव्हिंग लायसन्स नूतनीकरण / पत्ता बदल",
+      fields: [
+        fTxt("docNo", "ड्रायव्हिंग लायसन्स क्र. (DL No.) *", "MH10 20150012345", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTel("aadhaarNo", "आधार नंबर *", "1234 5678 9012", 14, true),
+        fTxt("bloodGrp", "रक्तगट (Blood Group)", "उदा. O+ / B+"),
+        fArea("address", "नवीन पत्ता व पिनकोड (पत्ता बदलायचा असल्यास)", "ऐच्छिक")
+      ]
+    }]
+  },
+  "rcdl__ll": {
+    customForm: true,
+    sections: [{
+      title: "नवीन शिकाऊ ड्रायव्हिंग लायसन्स (LEARNING LICENCE)",
+      fields: [
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fSel("gender", "Gender *", ["Male", "Female", "Other"], true),
+        fSel("eduQual", "शिक्षण पात्रता *", ["10th Pass (दहावी)", "12th Pass (बारावी)", "Graduate (पदवीधर)", "8th / Below 10th"], true),
+        fTxt("bloodGrp", "रक्तगट (Blood Group) *", "उदा. O+ / A+ / B+", true),
+        fSel("vehClass", "वाहन प्रकार निवडा *", ["दुचाकी + चारचाकी (MCWG + LMV)", "फक्त दुचाकी (MCWG)", "फक्त चारचाकी (LMV)", "ट्रॅक्टर / इतर"], true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTel("pincode", "Pin Code *", "415409", 6, true),
+        fArea("address", "संपूर्ण पत्ता (आधारप्रमाणे) *", "गाव, तालुका, जिल्हा", true)
+      ]
+    }]
+  },
+  "rcdl__challan": {
+    customForm: true,
+    sections: [{
+      title: "वाहन ई-चलान चेक / भरणे",
+      fields: [
+        fTxt("docNo", "गाडी रजिस्ट्रेशन नंबर *", "MH10AB1234", true),
+        fTxt("chassis5", "चेसिस / इंजिन शेवटचे ५ अंक *", "उदा. 56789", true)
+      ]
+    }]
+  },
+  "income": {
+    customForm: true,
+    sections: [{
+      title: "उत्पन्न दाखला अर्ज तपशील (आपले सरकार)",
+      fields: [
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTxt("rationNo", "१२ अंकी रेशन कार्ड नं. (असल्यास)", "27xxxxxxxxxx"),
+        fTxt("docNo", "वार्षिक उत्पन्न रक्कम (₹) *", "उदा. ₹90,000", true),
+        fSel("purpose", "दाखला कशासाठी हवा? *", ["शैक्षणिक / शिष्यवृत्ती (Scholarship)", "शाळा / कॉलेज प्रवेश (EBC)", "शासकीय योजना / नोकरी", "इतर काम"], true),
+        fSel("occupation", "कुटुंबाचा व्यवसाय *", ["शेती (Agriculture)", "मजुरी / कामगार", "नोकरी (Service)", "लहान व्यवसाय (Business)"], true),
+        fTel("pincode", "Pin Code *", "415409", 6, true),
+        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "गाव, तालुका, जिल्हा", true)
+      ]
+    }]
+  },
+  "domicile": {
+    customForm: true,
+    sections: [{
+      title: "रहिवासी / डोमिसाईल दाखला तपशील",
+      fields: [
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTxt("birthPlace", "जन्मठिकाण (गाव व तालुका) *", "उदा. काळमवाडी, वाळवा", true),
+        fTel("resYears", "महाराष्ट्रात किती वर्षांपासून रहिवासी? *", "उदा. 18", 3, true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTxt("rationNo", "रेशन कार्ड नंबर (असल्यास)", "27xxxxxxxxxx"),
+        fTel("pincode", "Pin Code *", "415409", 6, true, true),
+        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "गाव, तालुका, जिल्हा", true)
+      ]
+    }]
+  },
+  "caste": {
+    customForm: true,
+    sections: [{
+      title: "जातीचा दाखला (CASTE CERTIFICATE) तपशील",
+      fields: [
+        fTxt("fatherName", "वडील / आजोबांचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fSel("casteCat", "प्रवर्ग (Category) *", ["OBC (इतर मागास)", "SC (अनुसूचित जाती)", "ST (अनुसूचित जमाती)", "VJNT / NT-B/C/D", "SBC", "SEBC / EWS"], true),
+        fTxt("docNo", "जात व पोटजात (Caste & Sub-Caste) *", "उदा. कुंभार / महार / धनगर / मराठा", true),
+        fTxt("religion", "धर्म (Religion) *", "उदा. हिंदू / बौद्ध / मुस्लिम", true),
+        fTxt("nativePlace", "वडिलांचे मूळ गाव व तालुका *", "मूळ गाव व तालुका", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTxt("proofYear", "१९५० / १९६७ पुराव्याचा तपशील", "उदा. वडिलांचा शाळा दाखला सन १९६५"),
+        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "संपूर्ण पत्ता", true)
+      ]
+    }]
+  },
+  "ncl": {
+    customForm: true,
+    sections: [{
+      title: "नॉन-क्रिमिलेअर (NON-CREAMY LAYER) तपशील",
+      fields: [
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTxt("docNo", "जात व प्रवर्ग (OBC/NT/SBC) *", "उदा. धनगर (NT-C)", true),
+        fTxt("casteCertNo", "जातीचा दाखला क्र. व तारीख", "असल्यास नंबर लिहा"),
+        fTxt("income3Yr", "मागील ३ वर्षांचे वार्षिक उत्पन्न *", "उदा. 85000, 90000, 95000", true),
+        fTxt("fatherOcc", "वडिलांचा व्यवसाय / नोकरी पद *", "उदा. शेती / खाजगी काम", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "संपूर्ण पत्ता", true)
+      ]
+    }]
+  },
+  "gazette": {
+    customForm: true,
+    sections: [{
+      title: "महाराष्ट्र राजपत्र (GAZETTE NAME CHANGE)",
+      fields: [
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fSel("gender", "Gender *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
+        fTxt("oldName", "जुने पूर्ण नाव (Old Name - अचूक) *", "दस्तावेजांवरील जुने नाव", true),
+        fTxt("newName", "नवीन पूर्ण नाव (New Name - अचूक) *", "बदलायचे नवीन नाव", true),
+        fSel("changeReason", "नाव बदलण्याचे कारण *", ["नावातील स्पेलिंग दुरुस्ती", "लग्नानंतर नाव बदल (After Marriage)", "नवीन नाव धारण करणे", "दत्तक / इतर कारण"], true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("pincode", "Pin Code *", "415409", 6, true),
+        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "संपूर्ण पत्ता", true)
+      ]
+    }]
+  },
+  "combo_farmer": {
+    customForm: true,
+    sections: [{
+      title: "शेतकरी कॉम्बो पॅक (Farmer ID + ७/१२ + PM-KISAN)",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("gatNo", "गाव, तालुका व जमीन ७/१२ गट क्र. *", "उदा. काळमवाडी, वाळवा, गट 114/2", true, true)
+      ]
+    }]
+  },
+  "combo_student": {
+    customForm: true,
+    sections: [{
+      title: "विद्यार्थी दाखले पॅक (उत्पन्न + रहिवासी + जात)",
+      fields: [
+        fTxt("fatherName", "वडिलांचे पूर्ण नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTxt("docNo", "जात / प्रवर्ग व वार्षिक उत्पन्न *", "उदा. OBC • ₹90,000", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTxt("rationNo", "रेशन कार्ड नंबर (असल्यास)", "27xxxxxxxxxx"),
+        fArea("address", "संपूर्ण पत्ता (गाव, तालुका, जिल्हा) *", "गाव, तालुका, जिल्हा", true)
+      ]
+    }]
+  }
+};
+
+function getFormSchema(act) {
+  if (!act || MODE === "pdf") return null;
+  if (SUB && FORM_SCHEMAS[`${act.id}__${SUB.sid}`]) return FORM_SCHEMAS[`${act.id}__${SUB.sid}`];
+  if (FORM_SCHEMAS[act.id]) return FORM_SCHEMAS[act.id];
+  return null;
+}
+function onDynFieldInput(k, val) {
+  DYN_VALS[k] = val;
+  if (k === "firstName" || k === "lastName" || k === "middleName" || k === "fullNameEng") {
+    const joined = DYN_VALS.fullNameEng || [DYN_VALS.firstName, DYN_VALS.middleName, DYN_VALS.lastName].filter(Boolean).join(" ").trim();
+    if (joined && typeof cName !== "undefined" && !cName.value.trim()) cName.value = joined;
+  }
+  if (k === "sameAsRes") {
+    if (val) {
+      ["Eng", "Mr", "Dist", "Tal", "Pin"].forEach((sfx) => {
+        DYN_VALS["shop" + (sfx === "Eng" ? "AddrEng" : sfx === "Mr" ? "AddrMr" : sfx)] =
+          DYN_VALS["res" + (sfx === "Eng" ? "AddrEng" : sfx === "Mr" ? "AddrMr" : sfx)] || "";
+      });
+      renderDynServiceFields(getActiveCard());
+    }
+  }
+}
+function setDynRadio(k, optVal, btn) {
+  DYN_VALS[k] = optVal;
+  const row = btn?.parentElement;
+  if (row) [...row.querySelectorAll(".dyn-radio-pill")].forEach((b) => b.classList.toggle("act", b === btn));
+}
+function escAttr(v) {
+  return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+function renderDynServiceFields(act) {
+  const wrap = typeof dynServiceFieldsWrap !== "undefined" ? dynServiceFieldsWrap : null;
+  if (!wrap) return;
+  const sch = getFormSchema(act);
+  if (!sch || !Array.isArray(sch.sections)) { wrap.innerHTML = ""; return; }
+  wrap.innerHTML = sch.sections.map((sec) => {
+    const fieldsHtml = sec.fields.map((f) => {
+      const val = DYN_VALS[f.k] != null ? DYN_VALS[f.k] : (f.k === "empTotal" || f.k === "empMale" || f.k === "empFemale" ? "0" : "");
+      if (f.t === "checkbox") {
+        return `<div class="dyn-field dyn-full"><label class="dyn-chk-row"><input id="df_${f.k}" type="checkbox" ${val ? "checked" : ""} onchange="onDynFieldInput('${f.k}', this.checked)" /><span>${f.l}</span></label></div>`;
+      }
+      if (f.t === "radio") {
+        return `<div class="dyn-field dyn-full"><label>${f.l}</label><div class="dyn-radio-row" id="df_${f.k}">${(f.opts || []).map((op) => `<button type="button" class="dyn-radio-pill ${val === op ? "act" : ""}" onclick="setDynRadio('${f.k}','${escAttr(op)}',this)">${op}</button>`).join("")}</div></div>`;
+      }
+      if (f.t === "select") {
+        return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><select id="df_${f.k}" onchange="onDynFieldInput('${f.k}', this.value)"><option value="">-- निवडा --</option>${(f.opts || []).map((op) => `<option value="${escAttr(op)}" ${val === op ? "selected" : ""}>${op}</option>`).join("")}</select></div>`;
+      }
+      if (f.t === "textarea") {
+        return `<div class="dyn-field dyn-full"><label>${f.l}</label><textarea id="df_${f.k}" rows="2" placeholder="${escAttr(f.ph || "")}" oninput="onDynFieldInput('${f.k}', this.value)">${escAttr(val)}</textarea></div>`;
+      }
+      const tp = f.t === "date" ? "date" : (f.t === "tel" ? "tel" : (f.t === "email" ? "email" : "text"));
+      const ml = f.max ? `maxlength="${f.max}"` : "";
+      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><input id="df_${f.k}" type="${tp}" ${ml} placeholder="${escAttr(f.ph || "")}" value="${escAttr(val)}" oninput="onDynFieldInput('${f.k}', this.value)" /></div>`;
+    }).join("");
+    return `<div class="sec-bar">${sec.title}</div><div class="dyn-grid">${fieldsHtml}</div>`;
+  }).join("");
+}
+function validateDynSchema(sch) {
+  for (const sec of (sch.sections || [])) {
+    for (const f of (sec.fields || [])) {
+      if (!f.req) continue;
+      const v = String(DYN_VALS[f.k] ?? document.getElementById("df_" + f.k)?.value ?? "").trim();
+      if (!v) {
+        const el = document.getElementById("df_" + f.k);
+        try { el?.focus?.(); el?.scrollIntoView?.({ behavior: "smooth", block: "center" }); } catch {}
+        return `⚠️ कृपया '${f.l.replace(/\s*\*$/, "")}' भरा!`;
+      }
+      if (f.k === "aadhaarNo" && v.replace(/\D/g, "").length < 12) {
+        return "⚠️ कृपया अचूक १२ अंकी आधार नंबर भरा!";
+      }
+      if (f.k === "linkedMobile" && v.replace(/\D/g, "").length < 10) {
+        return "⚠️ कृपया १० अंकी लिंक मोबाईल नंबर भरा!";
+      }
+    }
+  }
+  return "";
+}
+function collectDynServiceFields(act, allProofs) {
+  const sch = getFormSchema(act);
+  const extraFields = [];
+  const valMap = {};
+  if (sch && Array.isArray(sch.sections)) {
+    sch.sections.forEach((sec) => {
+      sec.fields.forEach((f) => {
+        const raw = f.t === "checkbox"
+          ? (DYN_VALS[f.k] ? "Yes (होय)" : "")
+          : String(DYN_VALS[f.k] ?? document.getElementById("df_" + f.k)?.value ?? "").trim();
+        if (!raw) return;
+        valMap[f.k] = raw;
+        const cleanLbl = f.l.replace(/\s*\*$/, "").replace(/\s*\([^)]*\)$/, "").trim();
+        extraFields.push({ k: cleanLbl, v: raw });
+      });
+    });
+  }
+  const fullFather = [valMap.fatherFirst, valMap.fatherMiddle, valMap.fatherLast].filter(Boolean).join(" ").trim() || valMap.fatherName || "";
+  const fullAddr = valMap.address || [valMap.houseNo, valMap.building, valMap.street, valMap.area, valMap.cityDist, valMap.pincode].filter(Boolean).join(", ") || [valMap.shopAddrEng, valMap.shopTal, valMap.shopDist, valMap.shopPin].filter(Boolean).join(", ") || "";
+  const docIdentifier = valMap.docNo || valMap.panNo || valMap.oldName || valMap.shopNameEng || "";
+  return {
+    aadhaarNo: String(valMap.aadhaarNo || "").replace(/\D/g, ""),
+    linkedMobile: String(valMap.linkedMobile || "").replace(/\D/g, "").slice(-10) || String(cMob.value || "").replace(/\D/g, "").slice(-10),
+    docNo: docIdentifier,
+    dob: valMap.dob || "",
+    dobProof: allProofs || valMap.dobProofType || "",
+    fatherName: fullFather,
+    gatNo: valMap.gatNo || "",
+    address: fullAddr,
+    extraFields
+  };
+}
+
 function render() {
   shopTitle.textContent = "🪪 " + CFG.shop;
   catBar.innerHTML = CATS.map((c) =>
@@ -1322,15 +2213,18 @@ function render() {
     renderPaySection();
     const id = act.id;
     const isLand = (id === "satbara" || id === "aath_a");
-    aadWrap.className = (isLand || act.hideAad) ? "hid" : "";
-    lmobWrap.className = (isLand || act.hideLmob) ? "hid" : "";
-    dobWrap.className = isLand ? "hid" : "";
-    addrWrap.className = isLand ? "hid" : "";
-    gatWrap.className = (id === "farmercard") ? "" : "hid";
+    const sch = getFormSchema(act);
+    const useCust = !!(sch && sch.customForm && MODE === "no_pdf" && !isLand);
+    renderDynServiceFields(act);
+    aadWrap.className = (useCust || isLand || act.hideAad) ? "hid" : "";
+    lmobWrap.className = (useCust || isLand || act.hideLmob) ? "hid" : "";
+    dobWrap.className = (useCust || isLand) ? "hid" : "";
+    addrWrap.className = (useCust || isLand) ? "hid" : "";
+    gatWrap.className = (!useCust && id === "farmercard") ? "" : "hid";
     landBox.className = (isLand && MODE === "no_pdf") ? "land-box" : "land-box hid";
     if (isLand) setLandSearch(id === "aath_a" ? "खाते क्रमांक" : "सर्व्हे / गट क्र.");
-    relWrap.className = ["pan", "newpan", "voterpvc", "newvoter", "mahasarathi", "income", "domicile", "caste", "ncl", "gazette"].includes(id) ? "" : "hid";
-    const showDocId = !!(act.docIdLbl || ["pan", "voterpvc", "rcdl", "rationcard", "abha", "eshram", "ayushman", "income", "caste", "ncl", "shopact", "udyam", "fssai", "gst", "itr", "gazette"].includes(id));
+    relWrap.className = (!useCust && ["pan", "newpan", "voterpvc", "newvoter", "mahasarathi", "income", "domicile", "caste", "ncl", "gazette"].includes(id)) ? "" : "hid";
+    const showDocId = !useCust && !!(act.docIdLbl || ["pan", "voterpvc", "rcdl", "rationcard", "abha", "eshram", "ayushman", "income", "caste", "ncl", "shopact", "udyam", "fssai", "gst", "itr", "gazette"].includes(id));
     docIdWrap.className = showDocId ? "" : "hid";
     docIdLbl.textContent = act.docIdLbl ? act.docIdLbl
       : id === "income" ? "वार्षिक उत्पन्न व कारण (उदा. ₹90,000 शिक्षण)"
@@ -1444,17 +2338,18 @@ async function sendFinalOrder(extra = {}) {
   const lf = getLandFields();
   const skPrefix = getSlotKey() + "__";
   const allProofs = Object.keys(SLOT_PROOFS).filter((k) => k.startsWith(skPrefix) && SLOT_PROOFS[k]).map((k) => SLOT_PROOFS[k]).join(", ");
+  const sch = getFormSchema(act);
   const details = isLand ? {
     state: lf.state, division: lf.division, district: lf.district, taluka: lf.taluka,
     village: lf.village, searchBy: lf.searchBy, docNo: lf.query,
     gatNo: `${lf.village}, ता. ${lf.taluka}, जि. ${lf.district}`
-  } : {
+  } : (sch && sch.customForm ? collectDynServiceFields(act, allProofs) : {
     aadhaarNo: cAadhaar.value.replace(/\D/g, ""),
     linkedMobile: cLinkedMob.value.replace(/\D/g, "").slice(-10) || mob,
     docNo: cDocNo.value.trim(), dob: cDob.value.trim(),
     dobProof: allProofs,
     fatherName: cRel.value.trim(), gatNo: cGat.value.trim(), address: cAddr.value.trim()
-  };
+  });
   const res = await fetch("/api/submit-order", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1470,7 +2365,7 @@ async function sendFinalOrder(extra = {}) {
   });
   const j = await res.json();
   if (j.ok) {
-    saveCustProfile(name, mob, cAadhaar.value.replace(/\D/g, ""), cLinkedMob.value.replace(/\D/g, "").slice(-10), cAddr.value.trim());
+    saveCustProfile(name, mob, details.aadhaarNo || cAadhaar.value.replace(/\D/g, ""), details.linkedMobile || cLinkedMob.value.replace(/\D/g, "").slice(-10), details.address || cAddr.value.trim());
     try {
       const prev = JSON.parse(localStorage.getItem("parth_recent_tokens_v1") || "[]");
       prev.unshift({ token: j.token, label: act.lbl, ts: Date.now() });
@@ -1517,10 +2412,25 @@ async function payAndSubmit() {
     }
   }
   if (MODE === "no_pdf" && !isLand) {
-    if (act.docIdReq && !cDocNo.value.trim()) {
-      setWizardStep(1);
-      errBox.textContent = `⚠️ कृपया '${act.docIdLbl}' भरा!`;
-      return;
+    const sch = getFormSchema(act);
+    if (sch && sch.customForm) {
+      const schErr = validateDynSchema(sch);
+      if (schErr) {
+        setWizardStep(1);
+        errBox.textContent = schErr;
+        return;
+      }
+    } else {
+      if (act.docIdReq && !cDocNo.value.trim()) {
+        setWizardStep(1);
+        errBox.textContent = `⚠️ कृपया '${act.docIdLbl}' भरा!`;
+        return;
+      }
+      if (!act.hideAad && aad.length < 12 && !cDocNo.value.trim() && !atts.length) {
+        setWizardStep(1);
+        errBox.textContent = "कृपया १२ अंकी आधार नंबर किंवा आवश्यक कागदपत्र निवडा.";
+        return;
+      }
     }
     const slots = Array.isArray(act?.docSlots) ? act.docSlots : [];
     const skPrefix = getSlotKey();
@@ -1535,11 +2445,6 @@ async function payAndSubmit() {
         errBox.textContent = `⚠️ कृपया आवश्यक कागदपत्र अपलोड करा: ${slots[i].l}`;
         return;
       }
-    }
-    if (!act.hideAad && aad.length < 12 && !cDocNo.value.trim() && !atts.length) {
-      setWizardStep(1);
-      errBox.textContent = "कृपया १२ अंकी आधार नंबर किंवा आवश्यक कागदपत्र निवडा.";
-      return;
     }
   }
   if (PAY_MODE !== "razorpay") {
@@ -1648,10 +2553,10 @@ try { if (localStorage.getItem("parth_portal_desktop") === "1") applyPortalDeskt
 function buildCustomerPortalDecl(action) {
   const act = getActiveCard();
   const nm = (cName?.value || "").trim() || "__________________";
-  const rel = (cRel?.value || "").trim() || "________________";
+  const rel = (DYN_VALS.fatherName || cRel?.value || "").trim() || "________________";
   const mob = (cMob?.value || "").trim() || "__________";
-  const aad = (cAadhaar?.value || "").trim() || "____ ____ ____";
-  const addr = (cAddr?.value || "").trim() || "__________________________";
+  const aad = (DYN_VALS.aadhaarNo || cAadhaar?.value || "").trim() || "____ ____ ____";
+  const addr = (DYN_VALS.address || cAddr?.value || "").trim() || "__________________________";
   const cv = document.createElement("canvas");
   cv.width = 1240; cv.height = 1754;
   const ctx = cv.getContext("2d");

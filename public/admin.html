@@ -276,7 +276,10 @@ function renderOrders() {
 
   ordList.innerHTML = vis.map(o => {
     const d = o.details || {};
-    const fields = [["आधार", d.aadhaarNo], ["OTP मो.", d.linkedMobile], ["क्र./गट", d.docNo], ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district], ["DOB", d.dob], ["पुरावा", d.dobProof], ["वडील/पती", d.fatherName], ["पत्ता", d.address]].filter(x => x[1]);
+    const baseFields = [["आधार", d.aadhaarNo], ["OTP मो.", d.linkedMobile], ["क्र./गट", d.docNo], ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district], ["DOB", d.dob], ["पुरावा", d.dobProof], ["वडील/पती", d.fatherName], ["पत्ता", d.address]].filter(x => x[1]);
+    const seenV = new Set(baseFields.map(x => String(x[1]).trim()));
+    const extraF = Array.isArray(d.extraFields) ? d.extraFields.filter(x => x && x.k && x.v && !seenV.has(String(x.v).trim())).map(x => [x.k, x.v]) : [];
+    const fields = [...baseFields, ...extraF];
     const atts = Array.isArray(o.attachments) ? o.attachments : [];
     const stCol = o.status === "Done" ? "#15803D" : (o.status === "Reverted" ? "#EA580C" : (o.status === "Rejected" ? "#DC2626" : ((o.status === "Accepted" || o.status === "Processing") ? "#0284C7" : "#D97706")));
     return `<div class="card ord" style="border-left-color:${stCol};">

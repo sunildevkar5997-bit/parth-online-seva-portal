@@ -115,7 +115,7 @@ const CARDS = [
         "docSlots": [
           {
             "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
+            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
           }
         ]
       }
@@ -180,7 +180,7 @@ const CARDS = [
         "docSlots": [
           {
             "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
+            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
           }
         ]
       },
@@ -383,7 +383,7 @@ const CARDS = [
         "docSlots": [
           {
             "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
+            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
           }
         ]
       },
@@ -606,7 +606,7 @@ const CARDS = [
         "docSlots": [
           {
             "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
+            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
           }
         ]
       },
@@ -626,7 +626,7 @@ const CARDS = [
         "docSlots": [
           {
             "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
+            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
           }
         ]
       }
@@ -1489,20 +1489,28 @@ const CARDS = [
     ],
     "docSlots": [
       {
-        "k": "आधार_PAN",
-        "l": "🪪 मालकाचे आधार व PAN कार्ड *"
+        "k": "आधार",
+        "l": "🪪 मालकाचे आधार कार्ड *"
+      },
+      {
+        "k": "PAN",
+        "l": "💳 मालकाचे PAN कार्ड *"
       },
       {
         "k": "दुकानफोटो",
-        "l": "🏪 दुकानाचा पाटीसह फोटो *"
+        "l": "🏪 दुकानाचा पाटीसह फोटो (Shop Photo) *"
+      },
+      {
+        "k": "फोटो",
+        "l": "📷 अर्जदाराचा पासपोर्ट फोटो *"
+      },
+      {
+        "k": "सही",
+        "l": "✍️ अर्जदाराची सही (Signature) *"
       },
       {
         "k": "जागापुरावा",
-        "l": "⚡ वीजबिल / भाडेकरार *"
-      },
-      {
-        "k": "फोटोसही",
-        "l": "📷 पासपोर्ट फोटो व सही *"
+        "l": "⚡ वीजबिल / भाडेकरार (असल्यास)"
       }
     ],
     "rate": 250
@@ -1681,16 +1689,20 @@ const CARDS = [
     ],
     "docSlots": [
       {
-        "k": "PAN_आधार",
-        "l": "💳 PAN व आधार कार्ड *"
+        "k": "PAN",
+        "l": "💳 PAN कार्ड *"
       },
       {
-        "k": "Form16",
-        "l": "📄 Form 16 / उत्पन्न तपशील *"
+        "k": "आधार",
+        "l": "🪪 आधार कार्ड *"
       },
       {
         "k": "बँकस्टेटमेंट",
-        "l": "🏦 वार्षिक बँक स्टेटमेंट PDF *"
+        "l": "🏦 बँक स्टेटमेंट (१ एप्रिल ते ३१ मार्च PDF) *"
+      },
+      {
+        "k": "इतरकागदपत्रे",
+        "l": "📄 Form 16 / LIC / पगार स्लिप / इतर (असल्यास)"
       }
     ],
     "rate": 500
@@ -2562,7 +2574,7 @@ const server = http.createServer(async (req, res) => {
       const effRate = calc.finalRate;
       const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
       const mode = body.requestMode === "no_pdf" ? "no_pdf" : "pdf";
-      const atts = Array.isArray(body.attachments) ? body.attachments.slice(0, 6) : [];
+      const atts = Array.isArray(body.attachments) ? body.attachments.slice(0, 8) : [];
       const firstDataUrl = body.dataUrl || (atts[0]?.dataUrl || "");
       const utrClean = String(body.utr || "").replace(/[^0-9A-Za-z]/g, "");
       const payProofUrl = String(body.payProofUrl || "");
@@ -2596,7 +2608,7 @@ const server = http.createServer(async (req, res) => {
         token,
         requestMode: mode,
         cardType: card.id,
-        cardLabel: card.lbl,
+        cardLabel: sub ? `${card.lbl} — ${sub.lbl}` : card.lbl,
         rate: effRate,
         baseRate: calc.baseRate,
         discount: calc.discount,
