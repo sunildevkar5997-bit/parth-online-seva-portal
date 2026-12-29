@@ -1873,138 +1873,132 @@ function getWaCreds() {
   return { waToken, waPhoneId, callMeBotKey, textMeBotKey, greenApiId, greenApiToken, greenApiUrl, ownerPhone, ntfyTopic, tgBotToken, tgChatId };
 }
 
+function httpReqResult(label, opts, bodyBuf = null) {
+  return new Promise((resolve) => {
+    try {
+      const req = https.request({ timeout: 10000, ...opts }, (r) => {
+        const ch = [];
+        r.on("data", (d) => ch.push(d));
+        r.on("end", () => {
+          const txt = Buffer.concat(ch).toString("utf8").replace(/\s+/g, " ").trim().slice(0, 140);
+          const ok = r.statusCode >= 200 && r.statusCode < 300;
+          resolve({ ok, detail: ok ? "OK" : `${label} HTTP ${r.statusCode}${txt ? ": " + txt : ""}` });
+        });
+      });
+      req.on("error", (e) => resolve({ ok: false, detail: `${label}: ${e.message}` }));
+      req.on("timeout", () => { try { req.destroy(); } catch {} resolve({ ok: false, detail: `${label}: timeout` }); });
+      if (bodyBuf) req.write(bodyBuf);
+      req.end();
+    } catch (e) {
+      resolve({ ok: false, detail: `${label}: ${e.message}` });
+    }
+  });
+}
+
 function sendTextMeBotWa(mobile10, text) {
   const wa = getWaCreds();
   const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
-  if (!wa.textMeBotKey || mob.length !== 10 || !text) return Promise.resolve(false);
-  return new Promise((resolve) => {
-    const u = `https://api.textmebot.com/send.php?recipient=+91${mob}&apikey=${encodeURIComponent(wa.textMeBotKey)}&text=${encodeURIComponent(text)}`;
-    const req = https.get(u, { timeout: 10000 }, (res) => {
-      res.resume();
-      resolve(res.statusCode >= 200 && res.statusCode < 300);
-    });
-    req.on("error", () => resolve(false));
-    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
+  if (!wa.textMeBotKey || mob.length !== 10 || !text) return Promise.resolve({ ok: false, detail: "TextMeBot: missing config" });
+  return httpReqResult("TextMeBot", {
+    hostname: "api.textmebot.com",
+    path: `/send.php?recipient=+91${mob}&apikey=${encodeURIComponent(wa.textMeBotKey)}&text=${encodeURIComponent(text)}`,
+    method: "GET"
   });
 }
 
 function sendGreenApiWa(mobile10, text) {
   const wa = getWaCreds();
   const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
-  if (!wa.greenApiId || !wa.greenApiToken || mob.length !== 10 || !text) return Promise.resolve(false);
+  if (!wa.greenApiId || !wa.greenApiToken || mob.length !== 10 || !text) return Promise.resolve({ ok: false, detail: "GreenAPI: missing config" });
   let host = "api.green-api.com";
   try { host = new URL(wa.greenApiUrl).hostname || host; } catch {}
   const data = Buffer.from(JSON.stringify({ chatId: `91${mob}@c.us`, message: text }), "utf8");
-  return new Promise((resolve) => {
-    const req = https.request({
-      hostname: host,
-      path: `/waInstance${encodeURIComponent(wa.greenApiId)}/sendMessage/${encodeURIComponent(wa.greenApiToken)}`,
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Content-Length": data.length },
-      timeout: 10000
-    }, (r) => { r.resume(); resolve(r.statusCode >= 200 && r.statusCode < 300); });
-    req.on("error", () => resolve(false));
-    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
-    req.write(data);
-    req.end();
-  });
+  return httpReqResult("GreenAPI", {
+    hostname: host,
+    path: `/waInstance${encodeURIComponent(wa.greenApiId)}/sendMessage/${encodeURIComponent(wa.greenApiToken)}`,
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Content-Length": data.length }
+  }, data);
 }
 
 function sendNtfyPush(topic, title, text) {
-  if (!topic || !text) return Promise.resolve(false);
-  return new Promise((resolve) => {
-    const body = Buffer.from(text, "utf8");
-    const req = https.request({
-      hostname: "ntfy.sh",
-      path: `/${encodeURIComponent(topic)}`,
-      method: "POST",
-      headers: {
-        Title: title || "Parth Online Seva Order",
-        Priority: "high",
-        Tags: "bell,incoming_envelope",
-        "Content-Type": "text/plain; charset=utf-8",
-        "Content-Length": body.length
-      },
-      timeout: 10000
-    }, (r) => { r.resume(); resolve(r.statusCode >= 200 && r.statusCode < 300); });
-    req.on("error", () => resolve(false));
-    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
-    req.write(body);
-    req.end();
-  });
+  if (!topic || !text) return Promise.resolve({ ok: false, detail: "ntfy: missing topic" });
+  const safeTitle = String(title || "Parth Online Seva").replace(/[^\x20-\x7E]/g, "").trim() || "Parth Online Seva";
+  const body = Buffer.from(text, "utf8");
+  return httpReqResult("ntfy", {
+    hostname: "ntfy.sh",
+    path: `/${encodeURIComponent(topic)}`,
+    method: "POST",
+    headers: {
+      Title: safeTitle,
+      Priority: "high",
+      Tags: "bell,incoming_envelope",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Length": body.length
+    }
+  }, body);
 }
 
 function sendTelegramNotice(token, chatId, text) {
-  if (!token || !chatId || !text) return Promise.resolve(false);
+  if (!token || !chatId || !text) return Promise.resolve({ ok: false, detail: "Telegram: missing config" });
   const data = Buffer.from(JSON.stringify({ chat_id: chatId, text }), "utf8");
-  return new Promise((resolve) => {
-    const req = https.request({
-      hostname: "api.telegram.org",
-      path: `/bot${token}/sendMessage`,
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Content-Length": data.length },
-      timeout: 10000
-    }, (r) => { r.resume(); resolve(r.statusCode >= 200 && r.statusCode < 300); });
-    req.on("error", () => resolve(false));
-    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
-    req.write(data);
-    req.end();
-  });
+  return httpReqResult("Telegram", {
+    hostname: "api.telegram.org",
+    path: `/bot${token}/sendMessage`,
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Content-Length": data.length }
+  }, data);
 }
 
 function sendCallMeBotWa(mobile10, text) {
   const wa = getWaCreds();
   const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
-  if (!wa.callMeBotKey || mob.length !== 10 || !text) return Promise.resolve(false);
-  return new Promise((resolve) => {
-    const u = `https://api.callmebot.com/whatsapp.php?phone=91${mob}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(wa.callMeBotKey)}`;
-    const req = https.get(u, { timeout: 10000 }, (res) => {
-      res.resume();
-      resolve(res.statusCode >= 200 && res.statusCode < 300);
-    });
-    req.on("error", () => resolve(false));
-    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
+  if (!wa.callMeBotKey || mob.length !== 10 || !text) return Promise.resolve({ ok: false, detail: "CallMeBot: missing config" });
+  return httpReqResult("CallMeBot", {
+    hostname: "api.callmebot.com",
+    path: `/whatsapp.php?phone=91${mob}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(wa.callMeBotKey)}`,
+    method: "GET"
   });
 }
 
 async function sendCloudWaNotice(mobile10, text) {
   const wa = getWaCreds();
   const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
-  if (!wa.waToken || !wa.waPhoneId || mob.length !== 10 || !text) return false;
-  const data = JSON.stringify({
+  if (!wa.waToken || !wa.waPhoneId || mob.length !== 10 || !text) return { ok: false, detail: "MetaWA: missing config" };
+  const data = Buffer.from(JSON.stringify({
     messaging_product: "whatsapp",
     to: `91${mob}`,
     type: "text",
     text: { body: text }
-  });
-  return new Promise((resolve) => {
-    const req = https.request({
-      hostname: "graph.facebook.com",
-      path: `/v19.0/${wa.waPhoneId}/messages`,
-      method: "POST",
-      headers: { Authorization: `Bearer ${wa.waToken}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) }
-    }, (r) => { r.resume(); resolve(r.statusCode >= 200 && r.statusCode < 300); });
-    req.on("error", () => resolve(false));
-    req.write(data);
-    req.end();
-  });
+  }), "utf8");
+  return httpReqResult("MetaWA", {
+    hostname: "graph.facebook.com",
+    path: `/v19.0/${wa.waPhoneId}/messages`,
+    method: "POST",
+    headers: { Authorization: `Bearer ${wa.waToken}`, "Content-Type": "application/json", "Content-Length": data.length }
+  }, data);
 }
 
 async function notifyOwnerWhatsApp(order) {
   const wa = getWaCreds();
   const payStr = order.razorpayVerified ? "Razorpay Paid" : ("UPI UTR: " + (order.utr || "-"));
-  const title = `नवीन अर्ज #${order.token} • ₹${order.rate}`;
+  const title = `New Order #${order.token} (Rs.${order.rate})`;
   const msg = `🔔 नवीन ऑनलाइन अर्ज! #${order.token}\nसेवा: ${order.cardLabel} (₹${order.rate})\nनाव: ${order.customerName}\nमोबाईल: ${order.mobile}\nपेमेंट: ${payStr}`;
   const sentVia = [];
-  if (wa.ntfyTopic && await sendNtfyPush(wa.ntfyTopic, title, msg)) sentVia.push("ntfyPush");
-  if (wa.tgBotToken && wa.tgChatId && await sendTelegramNotice(wa.tgBotToken, wa.tgChatId, msg)) sentVia.push("Telegram");
+  const errors = [];
+  const track = (name, r) => {
+    if (r && r.ok) sentVia.push(name);
+    else if (r && r.detail) errors.push(r.detail);
+  };
+  if (wa.ntfyTopic) track("ntfyPush", await sendNtfyPush(wa.ntfyTopic, title, msg));
+  if (wa.tgBotToken && wa.tgChatId) track("Telegram", await sendTelegramNotice(wa.tgBotToken, wa.tgChatId, msg));
   if (wa.ownerPhone.length === 10) {
-    if (wa.greenApiId && wa.greenApiToken && await sendGreenApiWa(wa.ownerPhone, msg)) sentVia.push("GreenAPI-WA");
-    if (wa.textMeBotKey && await sendTextMeBotWa(wa.ownerPhone, msg)) sentVia.push("TextMeBot-WA");
-    if (wa.callMeBotKey && await sendCallMeBotWa(wa.ownerPhone, msg)) sentVia.push("CallMeBot-WA");
-    if (wa.waToken && wa.waPhoneId && await sendCloudWaNotice(wa.ownerPhone, msg)) sentVia.push("MetaCloud-WA");
+    if (wa.greenApiId && wa.greenApiToken) track("GreenAPI-WA", await sendGreenApiWa(wa.ownerPhone, msg));
+    if (wa.textMeBotKey) track("TextMeBot-WA", await sendTextMeBotWa(wa.ownerPhone, msg));
+    if (wa.callMeBotKey) track("CallMeBot-WA", await sendCallMeBotWa(wa.ownerPhone, msg));
+    if (wa.waToken && wa.waPhoneId) track("MetaCloud-WA", await sendCloudWaNotice(wa.ownerPhone, msg));
   }
-  return { ok: sentVia.length > 0, sentVia };
+  return { ok: sentVia.length > 0, sentVia, errors };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -2287,7 +2281,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: "प्रथम ntfy Topic नाव (सर्वात जलद) किंवा Telegram / WhatsApp Key सेव्ह करा." });
       }
       const r = await notifyOwnerWhatsApp({ token: "WEB-TEST", cardLabel: "टेस्ट सेवा अलर्ट", rate: 50, customerName: "Test Customer", mobile: wa.ownerPhone || "9503974005", razorpayVerified: false, utr: "TEST1234" });
-      return sendJson(res, r.ok ? 200 : 502, { ok: r.ok, sentVia: r.sentVia, error: r.ok ? "" : "अलर्ट पाठवताना सर्व्हर त्रुटी — सेटिंग्ज तपासा." });
+      const errDetail = (r.errors && r.errors.length) ? r.errors.join(" | ") : "अलर्ट पाठवताना सर्व्हर त्रुटी — सेटिंग्ज तपासा.";
+      return sendJson(res, r.ok ? 200 : 502, { ok: r.ok, sentVia: r.sentVia, error: r.ok ? "" : errDetail });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/update-status") {
