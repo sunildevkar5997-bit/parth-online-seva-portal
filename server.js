@@ -1862,7 +1862,52 @@ function getWaCreds() {
   const waPhoneId = String(DB.meta.waPhoneId || WA_PHONE_ID || "").trim();
   const callMeBotKey = String(DB.meta.waCallMeBotKey || CALLMEBOT_APIKEY || "").trim();
   const ownerPhone = String(DB.meta.ownerWaPhone || OWNER_WA_PHONE || DB.meta.phone || SHOP_PHONE || "").replace(/\D/g, "").slice(-10);
-  return { waToken, waPhoneId, callMeBotKey, ownerPhone };
+  const ntfyTopic = String(DB.meta.ntfyTopic || process.env.NTFY_TOPIC || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  const tgBotToken = String(DB.meta.tgBotToken || process.env.TG_BOT_TOKEN || "").trim();
+  const tgChatId = String(DB.meta.tgChatId || process.env.TG_CHAT_ID || "").trim();
+  return { waToken, waPhoneId, callMeBotKey, ownerPhone, ntfyTopic, tgBotToken, tgChatId };
+}
+
+function sendNtfyPush(topic, title, text) {
+  if (!topic || !text) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const body = Buffer.from(text, "utf8");
+    const req = https.request({
+      hostname: "ntfy.sh",
+      path: `/${encodeURIComponent(topic)}`,
+      method: "POST",
+      headers: {
+        Title: title || "Parth Online Seva Order",
+        Priority: "high",
+        Tags: "bell,incoming_envelope",
+        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Length": body.length
+      },
+      timeout: 10000
+    }, (r) => { r.resume(); resolve(r.statusCode >= 200 && r.statusCode < 300); });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
+    req.write(body);
+    req.end();
+  });
+}
+
+function sendTelegramNotice(token, chatId, text) {
+  if (!token || !chatId || !text) return Promise.resolve(false);
+  const data = Buffer.from(JSON.stringify({ chat_id: chatId, text }), "utf8");
+  return new Promise((resolve) => {
+    const req = https.request({
+      hostname: "api.telegram.org",
+      path: `/bot${token}/sendMessage`,
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Content-Length": data.length },
+      timeout: 10000
+    }, (r) => { r.resume(); resolve(r.statusCode >= 200 && r.statusCode < 300); });
+    req.on("error", () => resolve(false));
+    req.on("timeout", () => { try { req.destroy(); } catch {} resolve(false); });
+    req.write(data);
+    req.end();
+  });
 }
 
 function sendCallMeBotWa(mobile10, text) {
@@ -1905,12 +1950,16 @@ async function sendCloudWaNotice(mobile10, text) {
 
 async function notifyOwnerWhatsApp(order) {
   const wa = getWaCreds();
-  if (wa.ownerPhone.length !== 10) return { ok: false, sentVia: [] };
   const payStr = order.razorpayVerified ? "Razorpay Paid" : ("UPI UTR: " + (order.utr || "-"));
+  const title = `नवीन अर्ज #${order.token} • ₹${order.rate}`;
   const msg = `🔔 नवीन ऑनलाइन अर्ज! #${order.token}\nसेवा: ${order.cardLabel} (₹${order.rate})\nनाव: ${order.customerName}\nमोबाईल: ${order.mobile}\nपेमेंट: ${payStr}`;
   const sentVia = [];
-  if (wa.callMeBotKey && await sendCallMeBotWa(wa.ownerPhone, msg)) sentVia.push("CallMeBot");
-  if (wa.waToken && wa.waPhoneId && await sendCloudWaNotice(wa.ownerPhone, msg)) sentVia.push("MetaCloudWA");
+  if (wa.ntfyTopic && await sendNtfyPush(wa.ntfyTopic, title, msg)) sentVia.push("ntfyPush");
+  if (wa.tgBotToken && wa.tgChatId && await sendTelegramNotice(wa.tgBotToken, wa.tgChatId, msg)) sentVia.push("Telegram");
+  if (wa.ownerPhone.length === 10) {
+    if (wa.callMeBotKey && await sendCallMeBotWa(wa.ownerPhone, msg)) sentVia.push("CallMeBot");
+    if (wa.waToken && wa.waPhoneId && await sendCloudWaNotice(wa.ownerPhone, msg)) sentVia.push("MetaCloudWA");
+  }
   return { ok: sentVia.length > 0, sentVia };
 }
 
@@ -2123,7 +2172,11 @@ const server = http.createServer(async (req, res) => {
         waToken: undefined,
         waCallMeBotKey: undefined,
         waTokenSet: !!(wa.waToken && wa.waPhoneId),
-        waKeySet: !!wa.callMeBotKey
+        waKeySet: !!wa.callMeBotKey,
+        ntfyTopic: wa.ntfyTopic,
+        tgChatId: wa.tgChatId,
+        tgBotToken: undefined,
+        tgTokenSet: !!(wa.tgBotToken && wa.tgChatId)
       };
       const out = ORDERS.slice(0, 100).map((o) => ({ ...o, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl), readyFileName: o.readyFile?.name || "", readyFile: undefined }));
       return sendJson(res, 200, { ok: true, meta: safeMeta, orders: out });
@@ -2132,9 +2185,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 512 * 1024);
-      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId", "ownerWaPhone", "waPhoneId"].forEach((k) => {
+      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
+      if (typeof body.tgBotToken === "string" && body.tgBotToken.trim()) {
+        DB.meta.tgBotToken = body.tgBotToken.trim();
+      }
       if (typeof body.razorpayKeySecret === "string" && body.razorpayKeySecret.trim()) {
         DB.meta.razorpayKeySecret = body.razorpayKeySecret.trim();
       }
@@ -2170,12 +2226,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/admin/test-whatsapp") {
       if (!requireShopPin(req, res)) return;
       const wa = getWaCreds();
-      if (wa.ownerPhone.length !== 10) return sendJson(res, 400, { ok: false, error: "कृपया १० अंकी WhatsApp नंबर सेव्ह करा." });
-      if (!wa.callMeBotKey && !(wa.waToken && wa.waPhoneId)) {
-        return sendJson(res, 400, { ok: false, error: "प्रथम CallMeBot API Key किंवा Meta WhatsApp Cloud Token सेव्ह करा." });
+      const hasAny = !!wa.ntfyTopic || !!(wa.tgBotToken && wa.tgChatId) || (wa.ownerPhone.length === 10 && (wa.callMeBotKey || (wa.waToken && wa.waPhoneId)));
+      if (!hasAny) {
+        return sendJson(res, 400, { ok: false, error: "प्रथम ntfy Topic नाव (सर्वात जलद) किंवा Telegram / WhatsApp Key सेव्ह करा." });
       }
-      const r = await notifyOwnerWhatsApp({ token: "WEB-TEST", cardLabel: "टेस्ट सेवा अलर्ट", rate: 50, customerName: "Test Customer", mobile: wa.ownerPhone, razorpayVerified: false, utr: "TEST1234" });
-      return sendJson(res, r.ok ? 200 : 502, { ok: r.ok, sentVia: r.sentVia, error: r.ok ? "" : "WhatsApp पाठवताना सर्व्हर त्रुटी — Key व मोबाईल नंबर तपासा." });
+      const r = await notifyOwnerWhatsApp({ token: "WEB-TEST", cardLabel: "टेस्ट सेवा अलर्ट", rate: 50, customerName: "Test Customer", mobile: wa.ownerPhone || "9503974005", razorpayVerified: false, utr: "TEST1234" });
+      return sendJson(res, r.ok ? 200 : 502, { ok: r.ok, sentVia: r.sentVia, error: r.ok ? "" : "अलर्ट पाठवताना सर्व्हर त्रुटी — सेटिंग्ज तपासा." });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/update-status") {
