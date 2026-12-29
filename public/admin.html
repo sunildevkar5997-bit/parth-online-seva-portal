@@ -111,7 +111,8 @@
               ३) <b>CallMeBot / Meta WhatsApp Cloud API</b> Key असल्यास खाली टाका.
             </div>
             <label style="font-size:12px;font-weight:800;display:block;">मालकाचा WhatsApp नंबर (१० अंक)</label><input id="mOwnerWa" class="inp" placeholder="उदा. 9503974005" />
-            <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Green-API Instance ID (शिफारस)</label><input id="mGreenId" class="inp" placeholder="उदा. 7103xxxxxx" />
+            <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Green-API Instance ID (शिफारस)</label><input id="mGreenId" class="inp" placeholder="उदा. 710722869832" />
+            <label style="font-size:12px;font-weight:800;margin-top:6px;display:block;">Green-API Url (apiUrl — ऐच्छिक)</label><input id="mGreenUrl" class="inp" placeholder="उदा. https://7107.api.greenapi.com" />
             <label style="font-size:12px;font-weight:800;margin-top:6px;display:block;">Green-API Token <span id="greenTokHint" style="color:#15803D;"></span></label><input id="mGreenTok" type="password" class="inp" placeholder="Green-API apiTokenInstance" />
             <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">TextMeBot API Key <span id="tmbKeyHint" style="color:#15803D;"></span></label><input id="mTmbKey" type="password" class="inp" placeholder="TextMeBot Key असल्यास" />
             <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">CallMeBot API Key <span id="waKeyHint" style="color:#15803D;"></span></label><input id="mWaKey" type="password" class="inp" placeholder="CallMeBot Key असल्यास टाका" />
@@ -165,6 +166,7 @@ function applyMeta(m) {
   rzpSecHint.textContent = m.razorpaySecretSet ? "(✅ सेव्ह आहे)" : "(अद्याप नाही)";
   mOwnerWa.value = m.ownerWaPhone || m.phone || "";
   mGreenId.value = m.greenApiId || "";
+  mGreenUrl.value = m.greenApiUrl || "";
   mGreenTok.value = "";
   greenTokHint.textContent = m.greenTokenSet ? "(✅ सेव्ह आहे)" : "";
   mTmbKey.value = "";
@@ -232,7 +234,7 @@ async function saveMeta() {
   const payload = {
     shop: mShop.value, banner: mBanner.value, upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
     razorpayKeyId: mRzpId.value, ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value,
-    greenApiId: mGreenId.value, ntfyTopic: mNtfyTopic.value, tgChatId: mTgChatId.value
+    greenApiId: mGreenId.value, greenApiUrl: mGreenUrl.value, ntfyTopic: mNtfyTopic.value, tgChatId: mTgChatId.value
   };
   if (mRzpSec.value.trim()) payload.razorpayKeySecret = mRzpSec.value.trim();
   if (mGreenTok.value.trim()) payload.greenApiToken = mGreenTok.value.trim();

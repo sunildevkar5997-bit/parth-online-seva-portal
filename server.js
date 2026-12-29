@@ -1864,11 +1864,13 @@ function getWaCreds() {
   const textMeBotKey = String(DB.meta.textMeBotKey || process.env.TEXTMEBOT_APIKEY || "").trim();
   const greenApiId = String(DB.meta.greenApiId || process.env.GREEN_API_ID || "").trim();
   const greenApiToken = String(DB.meta.greenApiToken || process.env.GREEN_API_TOKEN || "").trim();
+  const defGreenUrl = (/^\d{4}/.test(greenApiId) && greenApiId.length >= 10) ? `https://${greenApiId.slice(0, 4)}.api.greenapi.com` : "https://api.green-api.com";
+  const greenApiUrl = String(DB.meta.greenApiUrl || process.env.GREEN_API_URL || defGreenUrl).trim().replace(/\/+$/, "");
   const ownerPhone = String(DB.meta.ownerWaPhone || OWNER_WA_PHONE || DB.meta.phone || SHOP_PHONE || "").replace(/\D/g, "").slice(-10);
   const ntfyTopic = String(DB.meta.ntfyTopic || process.env.NTFY_TOPIC || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
   const tgBotToken = String(DB.meta.tgBotToken || process.env.TG_BOT_TOKEN || "").trim();
   const tgChatId = String(DB.meta.tgChatId || process.env.TG_CHAT_ID || "").trim();
-  return { waToken, waPhoneId, callMeBotKey, textMeBotKey, greenApiId, greenApiToken, ownerPhone, ntfyTopic, tgBotToken, tgChatId };
+  return { waToken, waPhoneId, callMeBotKey, textMeBotKey, greenApiId, greenApiToken, greenApiUrl, ownerPhone, ntfyTopic, tgBotToken, tgChatId };
 }
 
 function sendTextMeBotWa(mobile10, text) {
@@ -1890,10 +1892,12 @@ function sendGreenApiWa(mobile10, text) {
   const wa = getWaCreds();
   const mob = String(mobile10 || "").replace(/\D/g, "").slice(-10);
   if (!wa.greenApiId || !wa.greenApiToken || mob.length !== 10 || !text) return Promise.resolve(false);
+  let host = "api.green-api.com";
+  try { host = new URL(wa.greenApiUrl).hostname || host; } catch {}
   const data = Buffer.from(JSON.stringify({ chatId: `91${mob}@c.us`, message: text }), "utf8");
   return new Promise((resolve) => {
     const req = https.request({
-      hostname: "api.green-api.com",
+      hostname: host,
       path: `/waInstance${encodeURIComponent(wa.greenApiId)}/sendMessage/${encodeURIComponent(wa.greenApiToken)}`,
       method: "POST",
       headers: { "Content-Type": "application/json", "Content-Length": data.length },
@@ -2216,6 +2220,7 @@ const server = http.createServer(async (req, res) => {
         textMeBotKey: undefined,
         tmbKeySet: !!wa.textMeBotKey,
         greenApiId: wa.greenApiId,
+        greenApiUrl: wa.greenApiUrl,
         greenApiToken: undefined,
         greenTokenSet: !!(wa.greenApiId && wa.greenApiToken),
         ntfyTopic: wa.ntfyTopic,
@@ -2230,7 +2235,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 512 * 1024);
-      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "ntfyTopic", "tgChatId"].forEach((k) => {
+      ["shop", "upi", "phone", "address", "mapUrl", "banner", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
       if (typeof body.tgBotToken === "string" && body.tgBotToken.trim()) {
