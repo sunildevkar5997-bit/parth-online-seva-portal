@@ -2130,6 +2130,30 @@ async function notifyOwnerText(title, msg) {
   return { ok: sentVia.length > 0, sentVia, errors };
 }
 
+async function sendCustomerWa(phone, msg) {
+  const digits = String(phone || "").replace(/\D/g, "").slice(-10);
+  if (digits.length !== 10) return { ok: false, detail: "Invalid customer phone" };
+  const wa = getWaCreds();
+  if (wa.greenApiId && wa.greenApiToken) {
+    const r = await sendGreenApiWa(digits, msg);
+    if (r && r.ok) return r;
+  }
+  if (wa.textMeBotKey) {
+    const r = await sendTextMeBotWa(digits, msg);
+    if (r && r.ok) return r;
+  }
+  if (wa.waToken && wa.waPhoneId) return sendCloudWaNotice(digits, msg);
+  return { ok: false, detail: "No WA gateway configured" };
+}
+
+function getPortalBaseUrl(req) {
+  const envUrl = String(process.env.RENDER_EXTERNAL_URL || process.env.PORTAL_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (envUrl) return envUrl;
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").trim();
+  const proto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim() || "https";
+  return host ? `${proto}://${host}` : "";
+}
+
 async function notifyOwnerWhatsApp(order) {
   const payStr = order.razorpayVerified ? "Razorpay Paid" : ("UPI UTR: " + (order.utr || "-"));
   const title = `New Order #${order.token} (Rs.${order.rate})`;
@@ -2368,7 +2392,9 @@ const server = http.createServer(async (req, res) => {
       ORDERS.unshift(order);
       await saveDb();
       notifyOwnerWhatsApp(order).catch(() => {});
-      sendCloudWaNotice(mob, `नमस्कार ${order.customerName}, ${DB.meta.shop || SHOP_NAME} कडे तुमची ${order.cardLabel} ऑर्डर (#${token}) नोंदवली गेली आहे. स्टेटस व डाउनलोड लिंक: /track`);
+      const base = getPortalBaseUrl(req);
+      const trackUrl = base ? `${base}/track?q=${encodeURIComponent(token)}` : `/track?q=${encodeURIComponent(token)}`;
+      sendCustomerWa(mob, `नमस्कार ${order.customerName}, *${DB.meta.shop || SHOP_NAME}* कडे तुमचा *${order.cardLabel}* अर्ज (#${token}, ₹${order.rate}) नोंदवला गेला आहे ✅.\n🔍 थेट स्टेटस व PDF डाउनलोड लिंक:\n${trackUrl}`).catch(() => {});
       return sendJson(res, 200, { ok: true, token, id: order.id });
     }
 
@@ -2514,6 +2540,11 @@ const server = http.createServer(async (req, res) => {
       if (body.status) ord.status = String(body.status);
       if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
       await saveDb();
+      const base = getPortalBaseUrl(req);
+      const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
+      if (ord.mobile && ord.status && ord.status !== "Pending") {
+        sendCustomerWa(ord.mobile, `नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) अर्जाची स्थिती: *${ord.status}*${ord.statusNote ? `\n💬 टीप: ${ord.statusNote}` : ""}\n🔍 पोर्टलवर पहा:\n${trackUrl}`).catch(() => {});
+      }
       return sendJson(res, 200, { ok: true });
     }
 
@@ -2535,7 +2566,9 @@ const server = http.createServer(async (req, res) => {
       delete ord.payProofUrl;
       delete ord.attachments;
       await saveDb();
-      sendCloudWaNotice(ord.mobile, `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) तयार झाले आहे ✅! पोर्टलवर टोकन/मोबाईल नं. टाकून PDF डाउनलोड करा.`);
+      const base = getPortalBaseUrl(req);
+      const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
+      sendCustomerWa(ord.mobile, `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) तयार झाले आहे ✅!\n📥 PDF डाउनलोड करण्यासाठी खालील लिंक उघडा:\n${trackUrl}`).catch(() => {});
       return sendJson(res, 200, { ok: true });
     }
 
@@ -2549,6 +2582,9 @@ const server = http.createServer(async (req, res) => {
         delete ord.payProofUrl;
         delete ord.attachments;
         await saveDb();
+        const base = getPortalBaseUrl(req);
+        const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
+        sendCustomerWa(ord.mobile, `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) काम पूर्ण झाले आहे ✅!\n🔍 स्टेटस व पावती पहा:\n${trackUrl}`).catch(() => {});
       }
       return sendJson(res, 200, { ok: true });
     }

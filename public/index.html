@@ -40,6 +40,14 @@
     .form-top-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #E2E8F0; }
     .back-btn { border: 1.5px solid #CBD5E1; background: #F8FAFC; color: #0b2543; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
     .back-btn:active { background: #E2E8F0; }
+    .eta-tag { display: inline-block; margin-top: 3px; font-size: 9.5px; font-weight: 800; color: #0369A1; background: #E0F2FE; padding: 1px 6px; border-radius: 999px; }
+    .wiz-nav { display: flex; gap: 8px; margin-top: 12px; }
+    .wiz-btn-next { flex: 1; border: none; border-radius: 12px; background: linear-gradient(135deg, #0b2543, #174a78); color: #FFF; padding: 12px; font-size: 14px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 10px rgba(11,37,67,0.22); }
+    .wiz-btn-prev { border: 1.5px solid #CBD5E1; border-radius: 12px; background: #F8FAFC; color: #0b2543; padding: 12px 14px; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .autofill-pill { display: none; margin: 4px 0 6px; background: #EFF6FF; border: 1px solid #93C5FD; color: #1E40AF; border-radius: 9px; padding: 6px 10px; font-size: 11.5px; font-weight: 800; align-items: center; justify-content: space-between; gap: 6px; }
+    .sample-modal-bg { position: fixed; inset: 0; z-index: 80; background: rgba(15,23,42,0.62); display: none; align-items: center; justify-content: center; padding: 14px; }
+    .sample-modal-bg.open { display: flex; }
+    .sample-modal-card { background: #FFF; border-radius: 16px; max-width: 440px; width: 100%; padding: 14px; box-shadow: 0 10px 30px rgba(15,23,42,0.28); }
     .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
     .tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 2px solid #CBD5E1; background: #F8FAFC; font-weight: 800; font-size: 12px; cursor: pointer; }
     .tab.act { border-color: #0b2543; background: #0b2543; color: #FFF; }
@@ -108,19 +116,24 @@
       <span style="font-size:11px;font-weight:800;color:#64748B;">पायरी २ / ३</span>
     </div>
     <div id="stepBar" class="step-bar">
-      <div id="step1Badge" class="step-item done">✓ १. सेवा निवडा</div>
-      <div id="step2Badge" class="step-item act">२. तपशील / कागदपत्र</div>
-      <div id="step3Badge" class="step-item">३. पेमेंट व पाठवा</div>
+      <button type="button" id="step1Badge" class="step-item act" style="border:none;cursor:pointer;" onclick="setWizardStep(1)">१. तुमची माहिती</button>
+      <button type="button" id="step2Badge" class="step-item" style="border:none;cursor:pointer;background:transparent;" onclick="setWizardStep(2)">२. कागदपत्रे</button>
+      <button type="button" id="step3Badge" class="step-item" style="border:none;cursor:pointer;background:transparent;" onclick="setWizardStep(3)">३. पेमेंट</button>
     </div>
     <div id="selCardTitle" style="font-weight:900;color:#1D4ED8;margin-bottom:8px;">निवडलेली सेवा</div>
+    <div id="wizStep1">
     <div id="subOptBox" class="hid"><div style="font-size:11px;font-weight:900;color:#1E40AF;margin-bottom:5px;">📌 कामाचा प्रकार / उप-सेवा निवडा:</div><div id="subOptBar" class="subs"></div></div>
     <div id="reqDocsBox" class="docs-box"></div>
     <div class="tabs">
       <button type="button" id="tabNoPdf" class="tab act" onclick="setMode('no_pdf')">📝 नवीन काढणे / ऑनलाइन अर्ज</button>
       <button type="button" id="tabPdf" class="tab" onclick="setMode('pdf')">📄 तयार PDF आहे (फक्त प्रिंट)</button>
     </div>
+    <div id="custAutoFillBanner" class="autofill-pill">
+      <span id="custAutoFillTxt">✨ जुनी ग्राहक माहिती सापडली</span>
+      <button type="button" class="cat" style="padding:4px 9px;font-size:11px;border-color:#2563EB;color:#1D4ED8;" onclick="applySavedProfilePill()">Auto-Fill करा</button>
+    </div>
     <label>तुमचे पूर्ण नाव *</label><input id="cName" placeholder="उदा. दिगंबर नामदेव शेवाळे" />
-    <label>WhatsApp नंबर (कार्ड/दाखला पाठवण्यासाठी) *</label><input id="cMob" type="tel" maxlength="10" placeholder="10 अंकी नंबर" />
+    <label>WhatsApp नंबर (कार्ड/दाखला पाठवण्यासाठी) *</label><input id="cMob" type="tel" maxlength="10" placeholder="10 अंकी नंबर" oninput="onMobAutoFill(this.value)" />
 
     <div id="noPdfFields">
       <div id="aadWrap"><label>१२ अंकी आधार नंबर *</label><input id="cAadhaar" type="tel" maxlength="14" placeholder="1234 5678 9012" /></div>
@@ -155,14 +168,30 @@
         <div id="landPreview" class="land-prev">📍 जिल्हा → तालुका → गाव • गट क्र.</div>
       </div>
       <div id="addrWrap"><label>संपूर्ण पत्ता (गाव, तालुका, जिल्हा, पिनकोड)</label><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" /></div>
-      <div id="slotUploadsWrap"></div>
+    </div>
+    <div class="wiz-nav">
+      <button type="button" class="wiz-btn-next" onclick="nextWizardStep(2)">पुढे: कागदपत्रे अपलोड →</button>
+    </div>
     </div>
 
-    <div id="pdfUploadWrap" class="hid">
-      <label id="fileLbl">मूळ PDF / कार्ड फोटो निवडा *</label>
-      <input id="cf" type="file" accept="application/pdf,image/*" onchange="onPickSinglePdf(this)" />
-      <div id="passWrap"><label>PDF पासवर्ड (असल्यास)</label><input id="cPass" placeholder="e-Aadhaar / e-PAN पासवर्ड" /></div>
+    <div id="wizStep2" class="hid">
+      <div id="slotUploadsWrap"></div>
+      <div id="pdfUploadWrap" class="hid">
+        <label id="fileLbl">मूळ PDF / कार्ड फोटो निवडा *</label>
+        <input id="cf" type="file" accept="application/pdf,image/*" onchange="onPickSinglePdf(this)" />
+        <div id="passWrap"><label>PDF पासवर्ड (असल्यास)</label><input id="cPass" placeholder="e-Aadhaar / e-PAN पासवर्ड" /></div>
+      </div>
+      <div id="noDocsNeededNote" class="hid" style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:11px;padding:12px;font-size:12.5px;font-weight:800;color:#1E40AF;text-align:center;">
+        ✅ या सेवेसाठी अतिरिक्त कागदपत्र अपलोड आवश्यक नाही — थेट पुढील पेमेंट स्टेपवर जा!
+      </div>
+      <div class="wiz-nav">
+        <button type="button" class="wiz-btn-prev" onclick="setWizardStep(1)">← मागे</button>
+        <button type="button" class="wiz-btn-next" onclick="nextWizardStep(3)">पुढे: पेमेंट व पाठवा →</button>
+      </div>
     </div>
+
+    <div id="wizStep3" class="hid">
+    <div id="wizSummaryBox" style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12px;font-weight:800;color:#0F172A;"></div>
 
     <div id="payGateBox" style="margin-top:12px;border:1.5px solid #16A34A;background:#F0FDF4;border-radius:12px;padding:10px 11px;">
       <div style="font-weight:900;color:#166534;font-size:13px;margin-bottom:4px;">💳 पेमेंट पडताळणी (Payment Verification) *</div>
@@ -201,6 +230,10 @@
       </div>
       <button id="paySubmitBtn" class="btn btn-pay" onclick="payAndSubmit()">✅ २) पेमेंटसह ऑर्डर सबमिट करा</button>
     </div>
+    <div class="wiz-nav" style="margin-top:8px;">
+      <button type="button" class="wiz-btn-prev" style="width:100%;" onclick="setWizardStep(2)">← मागे: कागदपत्रे तपासा</button>
+    </div>
+    </div>
     <div id="errBox" style="color:#B91C1C;font-weight:800;margin-top:8px;font-size:13px;"></div>
   </div>
   <div id="doneBox" class="ok">
@@ -235,6 +268,16 @@
     <button type="button" class="sticky-jump-btn" onclick="scrollToOrderForm()">💳 पेमेंटकडे जा</button>
   </div>
   <a id="waFloatBtn" class="wa-float" target="_blank" href="#">💬 WhatsApp मदत</a>
+  <div id="samplePrevModal" class="sample-modal-bg" onclick="if(event.target===this)closeSampleModal()">
+    <div class="sample-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong id="samplePrevTitle" style="font-size:14px;color:#0b2543;">👁️ सेवा प्रक्रिया व नमुना</strong>
+        <button type="button" class="back-btn" style="padding:4px 9px;" onclick="closeSampleModal()">✕</button>
+      </div>
+      <div id="samplePrevBody" style="font-size:12.5px;line-height:1.5;color:#334155;"></div>
+      <button type="button" class="wiz-btn-next" style="width:100%;margin-top:10px;padding:10px;" onclick="closeSampleModal()">समजले, अर्ज सुरू करा ✓</button>
+    </div>
+  </div>
 <script>
 let CFG = { shop: "PARTH ONLINE SEVA", upi: "", razorpayEnabled: false, cards: [], villages: [] };
 let SEL = null, SUB = null, MODE = "no_pdf", CAT = "all";
@@ -580,8 +623,106 @@ const CATS = [
 
 let SVC_Q = "";
 let ORDER_SUBPAGE = "list";
+let WIZ_STEP = 1;
+const K_CUST_PROFS = "parth_cust_profiles_v1";
 const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "income", "aadhaar"]);
 const normSearchStr = (s) => String(s || "").replace(/[०-९]/g, (ch) => String("०१२३४५६७८९".indexOf(ch))).toLowerCase();
+function getServiceEta(id) {
+  if (["satbara", "aath_a", "pan", "npci", "abha", "ayushman", "rcdl"].includes(id)) return "⚡ १५-३० मि.";
+  if (["newpan", "farmercard", "aadhaar", "voterpvc", "newvoter", "eshram", "rationcard", "passport"].includes(id)) return "⏱️ १-२ दिवस";
+  return "⏱️ ३-७ दिवस";
+}
+function loadCustProfiles() {
+  try { return JSON.parse(localStorage.getItem(K_CUST_PROFS) || "{}"); } catch { return {}; }
+}
+function saveCustProfile(name, mob, aadhaar, lmob, addr) {
+  try {
+    if (!mob || mob.length !== 10) return;
+    const all = loadCustProfiles();
+    const prof = { name: name || "", mob, aadhaar: aadhaar || "", lmob: lmob || mob, addr: addr || "", ts: Date.now() };
+    all[mob] = prof;
+    all.__last__ = prof;
+    localStorage.setItem(K_CUST_PROFS, JSON.stringify(all));
+  } catch {}
+}
+function fillFieldsFromProfile(p) {
+  if (!p) return;
+  if (p.name && typeof cName !== "undefined") cName.value = p.name;
+  if (p.mob && typeof cMob !== "undefined") cMob.value = p.mob;
+  if (p.aadhaar && typeof cAadhaar !== "undefined") cAadhaar.value = p.aadhaar;
+  if (p.lmob && typeof cLinkedMob !== "undefined") cLinkedMob.value = p.lmob;
+  if (p.addr && typeof cAddr !== "undefined") cAddr.value = p.addr;
+}
+function onMobAutoFill(raw) {
+  const m = String(raw || "").replace(/\D/g, "").slice(-10);
+  if (m.length !== 10) return;
+  const p = loadCustProfiles()[m];
+  if (p) {
+    if (!cName.value.trim() && p.name) cName.value = p.name;
+    if (!cAadhaar.value.trim() && p.aadhaar) cAadhaar.value = p.aadhaar;
+    if (!cLinkedMob.value.trim() && p.lmob) cLinkedMob.value = p.lmob;
+    if (!cAddr.value.trim() && p.addr) cAddr.value = p.addr;
+    if (typeof custAutoFillBanner !== "undefined") {
+      custAutoFillBanner.style.display = "flex";
+      custAutoFillTxt.textContent = `✅ "${p.name}" यांची जुनी माहिती भरली!`;
+    }
+  }
+}
+function applySavedProfilePill() {
+  const p = loadCustProfiles().__last__;
+  if (!p) return;
+  fillFieldsFromProfile(p);
+  if (typeof custAutoFillBanner !== "undefined") custAutoFillBanner.style.display = "none";
+}
+function setWizardStep(step) {
+  WIZ_STEP = Math.max(1, Math.min(3, Number(step) || 1));
+  if (typeof wizStep1 !== "undefined") wizStep1.className = WIZ_STEP === 1 ? "" : "hid";
+  if (typeof wizStep2 !== "undefined") wizStep2.className = WIZ_STEP === 2 ? "" : "hid";
+  if (typeof wizStep3 !== "undefined") wizStep3.className = WIZ_STEP === 3 ? "" : "hid";
+  [1, 2, 3].forEach((n) => {
+    const el = typeof window !== "undefined" ? document.getElementById("step" + n + "Badge") : null;
+    if (!el) return;
+    el.className = "step-item" + (WIZ_STEP === n ? " act" : (WIZ_STEP > n ? " done" : ""));
+    el.style.background = "";
+  });
+  if (typeof noDocsNeededNote !== "undefined") {
+    const act = getActiveCard();
+    const hasSlots = MODE === "no_pdf" && Array.isArray(act?.docSlots) && act.docSlots.length > 0;
+    noDocsNeededNote.className = (MODE === "no_pdf" && !hasSlots) ? "" : "hid";
+  }
+  if (WIZ_STEP === 3 && typeof wizSummaryBox !== "undefined") {
+    const act = getActiveCard();
+    const nm = cName.value.trim() || "ग्राहक";
+    const mb = cMob.value.trim() || "-";
+    wizSummaryBox.textContent = `🧾 ${act?.lbl || "सेवा"} • 👤 ${nm} (${mb}) • 💰 देय रक्कम: ₹${act ? getPayableRate(act) : 0}`;
+  }
+  updateStickyBar();
+  try { window.scrollTo?.({ top: 0, behavior: "smooth" }); } catch {}
+}
+function nextWizardStep(target) {
+  if (typeof errBox !== "undefined") errBox.textContent = "";
+  if (target >= 2) {
+    const nm = cName.value.trim(), mb = cMob.value.replace(/\D/g, "").slice(-10);
+    if (!nm || mb.length !== 10) {
+      if (typeof errBox !== "undefined") errBox.textContent = "कृपया तुमचे पूर्ण नाव आणि १० अंकी WhatsApp नंबर भरा.";
+      return;
+    }
+  }
+  setWizardStep(target);
+}
+function openSampleModal() {
+  const act = getActiveCard();
+  if (!act || typeof samplePrevModal === "undefined") return;
+  const eta = getServiceEta(act.id);
+  samplePrevTitle.textContent = `👁️ ${act.lbl} — प्रक्रिया व नमुना`;
+  samplePrevBody.innerHTML = `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:9px;margin-bottom:8px;"><b>${eta} मध्ये काम पूर्ण:</b><br/>अर्ज व पेमेंट होताच तुमच्या WhatsApp वर टोकन व ट्रॅकिंग लिंक येईल.</div>`
+    + `<div style="background:#F8FAFC;border:1px dashed #94A3B8;border-radius:10px;padding:10px;margin-bottom:8px;"><b>📄 तयार होणारा दस्तऐवज नमुना:</b><ul style="margin:5px 0 0 16px;padding:0;"><li>ओरिजिनल / HD डिजिटल PDF आणि A4 प्रिंट रेडी फॉरमॅट</li><li>PVC कार्ड साठी ३०० DPI क्रॉप व बॅक-फ्रंट अचूक माप</li><li>QR / डिजिटल स्वाक्षरी पावती + २४/७ ट्रॅक डाउनलोड लिंक</li></ul></div>`
+    + `<div style="font-size:11.5px;color:#15803D;font-weight:800;">💰 एकूण शुल्क: ₹${getPayableRate(act)}${act.feeNote ? " (" + act.feeNote + ")" : ""}</div>`;
+  samplePrevModal.classList.add("open");
+}
+function closeSampleModal() {
+  if (typeof samplePrevModal !== "undefined") samplePrevModal.classList.remove("open");
+}
 function onSvcSearch(q) {
   SVC_Q = String(q || "");
   if (typeof svcSearchIn !== "undefined" && svcSearchIn.value !== SVC_Q) svcSearchIn.value = SVC_Q;
@@ -589,6 +730,10 @@ function onSvcSearch(q) {
   render();
 }
 function scrollToOrderForm() {
+  if (ORDER_SUBPAGE === "form" && WIZ_STEP < 3) {
+    nextWizardStep(WIZ_STEP + 1);
+    return;
+  }
   if (typeof payGateBox !== "undefined") {
     payGateBox?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   } else {
@@ -606,7 +751,14 @@ function openServicePage(pushHist = true) {
     formCard.className = "card";
     formCard.style.display = "block";
   }
-  updateStickyBar();
+  const lastP = loadCustProfiles().__last__;
+  if (lastP && typeof cName !== "undefined" && !cName.value.trim() && typeof custAutoFillBanner !== "undefined") {
+    custAutoFillBanner.style.display = "flex";
+    custAutoFillTxt.textContent = `✨ ${lastP.name} (${lastP.mob})`;
+  } else if (typeof custAutoFillBanner !== "undefined") {
+    custAutoFillBanner.style.display = "none";
+  }
+  setWizardStep(1);
   if (pushHist && typeof history !== "undefined" && history.pushState && SEL?.id) {
     const h = "#apply-" + SEL.id;
     if (location.hash !== h) {
@@ -643,6 +795,8 @@ function updateStickyBar() {
   const amt = getPayableRate(act);
   stickySvcName.textContent = `${act.ic || "📄"} ${act.lbl}`;
   stickySvcAmt.textContent = `एकूण शुल्क: ₹${amt}${COUPON.discount ? ` (सूट ₹${COUPON.discount})` : ""}`;
+  const jb = stickyJumpBar.querySelector(".sticky-jump-btn");
+  if (jb) jb.textContent = WIZ_STEP === 1 ? "पुढे: कागदपत्रे →" : (WIZ_STEP === 2 ? "पुढे: पेमेंट →" : "💳 पेमेंट करा ↓");
 }
 function setCat(c) { CAT = c; render(); }
 
@@ -871,7 +1025,7 @@ function render() {
     return hay.includes(sq);
   });
   cardsGrid.innerHTML = vis.length ? vis.map((c) =>
-    `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}', true)">${POPULAR_IDS.has(c.id) ? `<span class="pop-tag">🔥 लोकप्रिय</span>` : ""}<span class="ic">${c.ic}</span>${c.lbl}<span class="pr">₹${c.rate}</span></div>`
+    `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}', true)">${POPULAR_IDS.has(c.id) ? `<span class="pop-tag">🔥 लोकप्रिय</span>` : ""}<span class="ic">${c.ic}</span>${c.lbl}<br/><span class="pr">₹${c.rate}</span> <span class="eta-tag">${getServiceEta(c.id)}</span></div>`
   ).join("") : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${SVC_Q.replace(/</g, "")}" साठी कोणतीही सेवा आढळली नाही.</div>`;
   const act = getActiveCard();
   if (act) {
@@ -884,7 +1038,7 @@ function render() {
     const docsHtml = (act.docs && act.docs.length)
       ? `<div><b>📋 लागणारी कागदपत्रे:</b><ul>${act.docs.map((d) => `<li>${d}</li>`).join("")}</ul></div>`
       : "";
-    reqDocsBox.innerHTML = `<div class="fee">💰 एकूण खर्च: ₹${act.rate}${act.feeNote ? " — " + act.feeNote : ""}</div>${docsHtml}`;
+    reqDocsBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;"><div class="fee" style="margin:0;">💰 एकूण खर्च: ₹${act.rate}${act.feeNote ? " — " + act.feeNote : ""}</div><button type="button" class="cat" style="padding:3px 9px;font-size:11px;border-color:#0369A1;color:#0369A1;" onclick="openSampleModal()">👁️ नमुना / ${getServiceEta(act.id)}</button></div>${docsHtml}`;
     upiManualBox.className = "hid";
     renderPaySection();
     const id = act.id;
@@ -1027,6 +1181,7 @@ async function sendFinalOrder(extra = {}) {
   });
   const j = await res.json();
   if (j.ok) {
+    saveCustProfile(name, mob, cAadhaar.value.replace(/\D/g, ""), cLinkedMob.value.replace(/\D/g, "").slice(-10), cAddr.value.trim());
     formCard.style.display = "none";
     doneBox.style.display = "block";
     tkOut.textContent = "#" + j.token;
@@ -1044,19 +1199,27 @@ async function payAndSubmit() {
   const aad = cAadhaar.value.replace(/\D/g, "");
   const isLand = act && (act.id === "satbara" || act.id === "aath_a");
   const atts = getCurrentAttachments();
-  if (!name || mob.length !== 10 || (MODE === "pdf" && !atts.length)) {
-    errBox.textContent = MODE === "pdf" ? "नाव, १० अंकी WhatsApp नंबर व PDF/फोटो आवश्यक आहे." : "नाव व १० अंकी WhatsApp नंबर आवश्यक आहे.";
+  if (!name || mob.length !== 10) {
+    setWizardStep(1);
+    errBox.textContent = "नाव व १० अंकी WhatsApp नंबर आवश्यक आहे.";
+    return;
+  }
+  if (MODE === "pdf" && !atts.length) {
+    setWizardStep(2);
+    errBox.textContent = "कृपया तयार PDF किंवा कार्ड फोटो अपलोड करा.";
     return;
   }
   if (MODE === "no_pdf" && isLand) {
     const lf = getLandFields();
     if (!lf.taluka || !lf.village || !lf.query) {
+      setWizardStep(1);
       errBox.textContent = "कृपया तालुका, गाव आणि सर्व्हे / गट / खाते क्रमांक निवडा व भरा.";
       return;
     }
   }
   if (MODE === "no_pdf" && !isLand) {
     if (act.docIdReq && !cDocNo.value.trim()) {
+      setWizardStep(1);
       errBox.textContent = `⚠️ कृपया '${act.docIdLbl}' भरा!`;
       return;
     }
@@ -1064,15 +1227,18 @@ async function payAndSubmit() {
     const skPrefix = getSlotKey();
     for (let i = 0; i < slots.length; i++) {
       if (Array.isArray(slots[i].proofOpts) && !SLOT_PROOFS[skPrefix + "__" + i]) {
+        setWizardStep(2);
         errBox.textContent = `⚠️ कृपया '${slots[i].l}' साठी कोणता पुरावा जोडताय ते यादीतून निवडा!`;
         return;
       }
       if (String(slots[i].l || "").includes("*") && !SLOT_FILES[skPrefix + "__" + i]) {
+        setWizardStep(2);
         errBox.textContent = `⚠️ कृपया आवश्यक कागदपत्र अपलोड करा: ${slots[i].l}`;
         return;
       }
     }
     if (!act.hideAad && aad.length < 12 && !cDocNo.value.trim() && !atts.length) {
+      setWizardStep(1);
       errBox.textContent = "कृपया १२ अंकी आधार नंबर किंवा आवश्यक कागदपत्र निवडा.";
       return;
     }
