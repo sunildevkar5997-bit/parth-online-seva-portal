@@ -2330,6 +2330,12 @@ function computeOrderRateWithCoupon(card, sub, couponRaw, buyerMob = "", overrid
   return { baseRate, discount, finalRate, couponCode: discount > 0 ? code : "", refMob: discount > 0 ? refMob : "" };
 }
 
+function findDuplicateUtr(utrClean) {
+  const u = String(utrClean || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  if (u.length < 6) return null;
+  return ORDERS.find((o) => o && o.status !== "Rejected" && String(o.utr || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase() === u) || null;
+}
+
 function computeShopLiveStatus() {
   const mode = String(DB.meta.shopStatusMode || "auto");
   const pendingQueue = ORDERS.filter((o) => o.status !== "Done" && o.status !== "Rejected").length;
@@ -2473,6 +2479,7 @@ const server = http.createServer(async (req, res) => {
         address: DB.meta.address || SHOP_ADDR,
         mapUrl: DB.meta.mapUrl || SHOP_MAP_URL,
         banner: DB.meta.banner || SHOP_BANNER,
+        holidayNotice: DB.meta.holidayNotice || "",
         ...computeShopLiveStatus(),
         razorpayEnabled: rzp.enabled,
         razorpayKeyId: rzp.id,
@@ -2683,6 +2690,11 @@ const server = http.createServer(async (req, res) => {
         payMethod = "Razorpay";
       } else if (utrClean.length < 6 || !payProofUrl) {
         return sendJson(res, 400, { ok: false, error: "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI QR ने पेमेंट करून किमान ६-१२ अंकी UTR क्र. व पेमेंट यशस्वी स्क्रीनशॉट अपलोड करा." });
+      } else {
+        const dupOrd = findDuplicateUtr(utrClean);
+        if (dupOrd) {
+          return sendJson(res, 400, { ok: false, error: `⚠️ हा UTR क्रमांक आधीच वापरला गेला आहे (#${dupOrd.token})! कृपया नवीन पेमेंटचा अचूक UTR टाका.` });
+        }
       }
       const agCode = String(body.agentCode || "").trim().toUpperCase();
       const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
@@ -2746,6 +2758,11 @@ const server = http.createServer(async (req, res) => {
         payMethod = "Razorpay";
       } else if (utrClean.length < 6 || !payProofUrl) {
         return sendJson(res, 400, { ok: false, error: "⚠️ कृपया UPI UTR क्रमांक व पेमेंट स्क्रीनशॉट जोडा." });
+      } else {
+        const dupOrd = findDuplicateUtr(utrClean);
+        if (dupOrd) {
+          return sendJson(res, 400, { ok: false, error: `⚠️ हा UTR क्रमांक आधीच वापरला गेला आहे (#${dupOrd.token})! कृपया नवीन पेमेंटचा UTR टाका.` });
+        }
       }
       const agCode = String(body.agentCode || "").trim().toUpperCase();
       const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
@@ -2893,7 +2910,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 512 * 1024);
-      ["shop", "upi", "phone", "address", "mapUrl", "banner", "coupons", "shopStatusMode", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
+      ["shop", "upi", "phone", "address", "mapUrl", "banner", "holidayNotice", "coupons", "shopStatusMode", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
       if (typeof body.tgBotToken === "string" && body.tgBotToken.trim()) {

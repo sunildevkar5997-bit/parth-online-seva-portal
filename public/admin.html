@@ -84,6 +84,7 @@
           <h3 style="margin:0 0 10px;color:#1D4ED8;">🏪 दुकान माहिती व योजना बॅनर (Live Update)</h3>
           <label style="font-size:12px;font-weight:800;">दुकानाचे नाव</label><input id="mShop" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">📢 वरती दिसणारी योजना / सूचना पट्टी (Banner)</label><input id="mBanner" class="inp" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">🏖️ सुट्टी / तातडीची सूचना पट्टी (रिकामी ठेवल्यास दिसणार नाही)</label><input id="mHoliday" class="inp" placeholder="उदा. आज केंद्र बंद आहे / सर्व्हर देखभाल सुरू आहे" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">UPI ID</label><input id="mUpi" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">संपर्क / WhatsApp नंबर (१० अंक)</label><input id="mPhone" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">दुकानाचा पत्ता</label><input id="mAddr" class="inp" />
@@ -189,6 +190,7 @@ function applyMeta(m) {
       : "⚠️ तात्पुरता लोकल डेटाबेस — Render Environment मध्ये UPSTASH_REDIS_REST_URL व TOKEN (किंवा FIREBASE_DB_URL) जोडल्यास डेटा कधीच पुसला जाणार नाही.";
   }
   mShop.value = m.shop || ""; mBanner.value = m.banner || ""; mUpi.value = m.upi || "";
+  if (typeof mHoliday !== "undefined") mHoliday.value = m.holidayNotice || "";
   mPhone.value = m.phone || ""; mAddr.value = m.address || ""; mMap.value = m.mapUrl || ""; mCoupons.value = m.coupons || "";
   if (typeof mShopStatus !== "undefined") mShopStatus.value = m.shopStatusMode || "auto";
   loadAgentsList();
@@ -263,7 +265,7 @@ function onFulfillFile(inp) {
 
 async function saveMeta() {
   const payload = {
-    shop: mShop.value, banner: mBanner.value, upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
+    shop: mShop.value, banner: mBanner.value, holidayNotice: mHoliday?.value || "", upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
     coupons: mCoupons.value, shopStatusMode: mShopStatus?.value || "auto", razorpayKeyId: mRzpId.value, ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value,
     greenApiId: mGreenId.value, greenApiUrl: mGreenUrl.value, ntfyTopic: mNtfyTopic.value, tgChatId: mTgChatId.value
   };

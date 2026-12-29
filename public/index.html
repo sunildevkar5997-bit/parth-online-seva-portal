@@ -161,6 +161,8 @@
     <div id="schemeBanner" style="margin-top:8px;background:rgba(255,255,255,0.13);border:1px solid rgba(255,255,255,0.22);color:#FEF08A;border-radius:9px;padding:6px 9px;font-size:11.5px;font-weight:800;">📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • NPCI बँक चेक • ७/१२ गाव यादी • आधार पत्ता बदल</div>
   </div>
   <div id="shopLiveStatusBar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid #86EFAC;border-radius:11px;padding:7px 11px;margin-bottom:8px;font-size:12px;"></div>
+  <div id="holidayAlertBox" class="hid" style="background:#FEF2F2;border:1.5px solid #EF4444;color:#991B1B;border-radius:11px;padding:8px 11px;margin-bottom:8px;font-size:12px;font-weight:900;"></div>
+  <div id="deadlinesBar" class="hid" style="background:#FFFBEB;border:1px solid #F59E0B;color:#92400E;border-radius:10px;padding:6px 10px;margin-bottom:7px;font-size:11px;font-weight:800;"></div>
   <div id="qtoolsBar" class="qtools">
     <button type="button" class="qtool" style="background:#EEF2FF;border-color:#4F46E5;color:#3730A3;" onclick="openSchemeFinder()">🏛️ योजना पात्रता</button>
     <button type="button" class="qtool" style="background:#ECFDF5;border-color:#15803D;color:#166534;" onclick="openStudentTools()">🧰 फोटो KB / PDF टूल</button>
@@ -188,7 +190,8 @@
     <button type="button" class="trend-card" style="background:linear-gradient(135deg,#7C3AED,#6D28D9);" onclick="pick('income',true)">🏛️ सेतू दाखले</button>
   </div>
   <div class="svc-search-wrap">
-    <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" />
+    <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" style="padding-right:66px;" />
+    <button type="button" id="btnVoiceSearch" onclick="startPortalVoiceSearch()" title="बोलून शोधा" style="position:absolute;right:34px;top:50%;transform:translateY(-50%);border:none;background:#EFF6FF;color:#1D4ED8;border-radius:999px;width:25px;height:25px;font-size:13px;cursor:pointer;">🎤</button>
     <button type="button" id="svcSearchClr" class="svc-search-clr" onclick="onSvcSearch('')">✕</button>
   </div>
   <div id="catBar" class="cats"></div>
@@ -208,6 +211,7 @@
       <button type="button" id="step3Badge" class="step-item" style="border:none;cursor:pointer;background:transparent;" onclick="setWizardStep(3)">३. पेमेंट</button>
     </div>
     <div id="selCardTitle" style="font-weight:900;color:#1D4ED8;margin-bottom:8px;">निवडलेली सेवा</div>
+    <div id="comboSaverPill" class="hid" style="background:linear-gradient(135deg,#FEF3C7,#FDE68A);border:1.5px solid #F59E0B;border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:11.5px;font-weight:800;color:#92400E;display:flex;justify-content:space-between;align-items:center;gap:6px;"></div>
     <div id="wizStep1">
     <div id="subOptBox" class="hid"><div style="font-size:11px;font-weight:900;color:#1E40AF;margin-bottom:5px;">📌 कामाचा प्रकार / उप-सेवा निवडा:</div><div id="subOptBar" class="subs"></div></div>
     <div id="reqDocsBox" class="docs-box"></div>

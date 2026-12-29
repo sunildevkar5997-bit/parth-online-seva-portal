@@ -60,21 +60,76 @@
     }
   };
 
-  // Shop Live Queue & Open/Closed Strip
+  // Shop Live Queue & Open/Closed Strip + Holiday Notice + Deadlines
   window.renderShopLiveStatus = (d) => {
     const el = document.getElementById("shopLiveStatusBar");
-    if (!el || !d) return;
-    const open = d.shopOpen !== false;
-    const q = Number(d.pendingQueue) || 0;
-    const mins = Number(d.estWaitMins) || 10;
-    el.style.display = "flex";
-    el.style.background = open ? "#ECFDF5" : "#FEF3C7";
-    el.style.borderColor = open ? "#86EFAC" : "#F59E0B";
-    el.style.color = open ? "#166534" : "#92400E";
-    el.innerHTML = open
-      ? `<span>🟢 <b>केंद्र चालू आहे</b> • सध्या <b>${q}</b> अर्ज रांगेत (अंदाजे ${mins} मि.)</span><span>⚡ झटपट सेवा</span>`
-      : `<span>🌙 <b>केंद्र सध्या बंद आहे</b> — आत्ताच अर्ज पाठवा, सकाळी ९ वा. प्राधान्याने काम पूर्ण होईल!</span>`;
+    if (el && d) {
+      const open = d.shopOpen !== false;
+      const q = Number(d.pendingQueue) || 0;
+      const mins = Number(d.estWaitMins) || 10;
+      el.style.display = "flex";
+      el.style.background = open ? "#ECFDF5" : "#FEF3C7";
+      el.style.borderColor = open ? "#86EFAC" : "#F59E0B";
+      el.style.color = open ? "#166534" : "#92400E";
+      el.innerHTML = open
+        ? `<span>🟢 <b>केंद्र चालू आहे</b> • सध्या <b>${q}</b> अर्ज रांगेत (अंदाजे ${mins} मि.)</span><span>⚡ झटपट सेवा</span>`
+        : `<span>🌙 <b>केंद्र सध्या बंद आहे</b> — आत्ताच अर्ज पाठवा, सकाळी ९ वा. प्राधान्याने काम पूर्ण होईल!</span>`;
+    }
+    const hol = document.getElementById("holidayAlertBox");
+    if (hol) {
+      const hn = String(d?.holidayNotice || "").trim();
+      hol.textContent = hn ? `📢 महत्त्वाची सूचना: ${hn}` : "";
+      hol.className = hn ? "" : "hid";
+    }
+    const dl = document.getElementById("deadlinesBar");
+    if (dl) {
+      dl.innerHTML = `🗓️ <b>ताज्या मुदती:</b> लाडकी बहीण NPCI लिंक • Farmer ID (AgriStack) नोंदणी • ITR / GST व उत्पन्न दाखले सुरू!`;
+      dl.className = "";
+    }
   };
+
+  // Voice Search (mr-IN)
+  window.startPortalVoiceSearch = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      const inp = document.getElementById("svcSearchIn");
+      if (inp) { inp.focus(); inp.placeholder = "तुमच्या फोनमध्ये बोलून शोधण्यासाठी कीबोर्डवरील 🎤 दाबा"; }
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.lang = "mr-IN";
+      rec.interimResults = false;
+      const btn = document.getElementById("btnVoiceSearch");
+      if (btn) btn.textContent = "🔴";
+      rec.onresult = (ev) => {
+        const txt = String(ev.results?.[0]?.[0]?.transcript || "").trim();
+        if (txt && typeof onSvcSearch === "function") onSvcSearch(txt);
+      };
+      rec.onend = () => { if (btn) btn.textContent = "🎤"; };
+      rec.onerror = () => { if (btn) btn.textContent = "🎤"; };
+      rec.start();
+    } catch {}
+  };
+
+  // Smart Combo Saver Hook
+  const origOpenSvc = window.openServicePage;
+  if (typeof origOpenSvc === "function") {
+    window.openServicePage = function (...args) {
+      origOpenSvc.apply(this, args);
+      const pil = document.getElementById("comboSaverPill");
+      if (!pil || typeof SEL === "undefined" || !SEL) return;
+      if (["income", "domicile", "caste"].includes(SEL.id)) {
+        pil.className = "";
+        pil.innerHTML = `<span>💡 <b>कॉम्बो बचत:</b> उत्पन्न+रहिवासी+जात तिन्ही एकत्र <b>₹199</b> मध्ये (₹130 बचत!)</span><button type="button" class="cat act" style="padding:3px 8px;font-size:10.5px;" onclick="pick('combo_student',true)">पॅक पहा</button>`;
+      } else if (["farmercard", "satbara", "aath_a"].includes(SEL.id)) {
+        pil.className = "";
+        pil.innerHTML = `<span>💡 <b>शेतकरी कॉम्बो:</b> Farmer ID + ७/१२ + PM-KISAN एकत्र फक्त <b>₹99</b>!</span><button type="button" class="cat act" style="padding:3px 8px;font-size:10.5px;" onclick="pick('combo_farmer',true)">पॅक पहा</button>`;
+      } else {
+        pil.className = "hid";
+      }
+    };
+  }
 
   // Language Toggle (MR / EN)
   const LANG_MAP = {
@@ -588,6 +643,9 @@
       const list = typeof LAST_TRACK_ORDERS !== "undefined" ? LAST_TRACK_ORDERS : [];
       if (!out || !list.length) return;
       const cards = [...out.children];
+      const totPaid = list.filter((x) => x.status !== "Rejected").reduce((s, x) => s + (Number(x.rate) || 0), 0);
+      const doneCnt = list.filter((x) => x.status === "Done").length;
+      out.insertAdjacentHTML("afterbegin", `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:11.5px;font-weight:800;color:#1E3A8A;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><span>📒 ग्राहक पासबुक: <b>${list.length}</b> अर्ज (पूर्ण: <b>${doneCnt}</b>)</span><span>💰 एकूण जमा: <b>₹${totPaid}</b></span></div>`);
       list.forEach((o, idx) => {
         const card = cards[idx];
         if (!card) return;
