@@ -120,15 +120,15 @@
     html.dark-theme .pbnav-btn { color: #CBD5E1; }
     html.dark-theme .pbnav-btn.act { background: #1E293B; color: #FDE68A; }
     .sec-bar { background: #0b2543; color: #FFF; padding: 7px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.35px; margin: 12px 0 7px; text-transform: uppercase; }
-    .dyn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 8px; }
+    .dyn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+    .dyn-field { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
     .dyn-field.dyn-full { grid-column: 1 / -1; }
-    .dyn-field label { margin-top: 2px; font-size: 11.5px; line-height: 1.25; }
-    .geo-col-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 8px; }
+    .dyn-field label, .lbl-tools { margin-top: 2px; font-size: 11.5px; line-height: 1.25; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .lbl-btns { display: inline-flex; gap: 3px; flex-shrink: 0; }
+    .geo-col-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
     #noPdfFields #gatWrap { grid-column: 1 / -1; }
-    .mic-in-wrap { position: relative; display: flex; align-items: center; }
-    .mic-in-wrap input { padding-right: 64px; }
-    .mic-mini-btn { position: absolute; right: 6px; border: 1px solid #CBD5E1; background: #EFF6FF; color: #1D4ED8; border-radius: 7px; padding: 3px 6px; font-size: 12px; font-weight: 800; cursor: pointer; line-height: 1; }
-    .tr-mini-btn { position: absolute; right: 34px; border: 1px solid #CBD5E1; background: #FFFBEB; color: #B45309; border-radius: 7px; padding: 3px 5px; font-size: 10.5px; font-weight: 900; cursor: pointer; line-height: 1.1; }
+    .mic-mini-btn { border: 1px solid #CBD5E1; background: #EFF6FF; color: #1D4ED8; border-radius: 6px; padding: 2px 5px; font-size: 10.5px; font-weight: 800; cursor: pointer; line-height: 1.1; }
+    .tr-mini-btn { border: 1px solid #CBD5E1; background: #FFFBEB; color: #B45309; border-radius: 6px; padding: 2px 5px; font-size: 10px; font-weight: 900; cursor: pointer; line-height: 1.1; }
     .trk-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 7px 0; }
     .trk-step { text-align: center; padding: 4px 2px; border-radius: 7px; font-size: 10px; font-weight: 800; background: #E2E8F0; color: #475569; border: 1px solid #CBD5E1; }
     .trk-step.done { background: #DCFCE7; color: #15803D; border-color: #86EFAC; }
@@ -240,7 +240,7 @@
       <span id="custAutoFillTxt">✨ जुनी ग्राहक माहिती सापडली</span>
       <button type="button" class="cat" style="padding:4px 9px;font-size:11px;border-color:#2563EB;color:#1D4ED8;" onclick="applySavedProfilePill()">Auto-Fill करा</button>
     </div>
-    <label>तुमचे पूर्ण नाव *</label><div class="mic-in-wrap"><input id="cName" placeholder="उदा. दिगंबर नामदेव शेवाळे" oninput="autoSplitCustomerName(this.value)" /><button type="button" class="tr-mini-btn" title="मराठी ↔ English रूपांतर" onclick="toggleFieldScript('cName')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून नाव भरा" onclick="startFieldMic('cName')">🎤</button></div>
+    <label class="lbl-tools"><span>तुमचे पूर्ण नाव *</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" title="मराठी ↔ English रूपांतर" onclick="toggleFieldScript('cName')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून नाव भरा" onclick="startFieldMic('cName')">🎤</button></span></label><input id="cName" placeholder="उदा. दिगंबर नामदेव शेवाळे" oninput="autoSplitCustomerName(this.value)" />
     <label>WhatsApp नंबर (कार्ड/दाखला पाठवण्यासाठी) *</label><input id="cMob" type="tel" maxlength="10" placeholder="10 अंकी नंबर" oninput="onMobAutoFill(this.value)" />
 
     <div id="noPdfFields">
@@ -254,7 +254,7 @@
         <div class="geo-col-grid">
           <div><label>जिल्हा *</label><input id="cGatDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cGatTal.value)" /></div>
           <div><label>तालुका *</label><input id="cGatTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cGatDist.value,this.value)" /></div>
-          <div><label>गाव *</label><div class="mic-in-wrap"><input id="cGatVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /><button type="button" class="mic-mini-btn" title="बोलून गाव भरा" onclick="startFieldMic('cGatVil')">🎤</button></div></div>
+          <div><label class="lbl-tools"><span>गाव *</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cGatVil')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cGatVil')">🎤</button></span></label><input id="cGatVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /></div>
           <div><label id="gatLbl">सर्व्हे / गट क्रमांक *</label><input id="cGat" placeholder="उदा. ११४/२ किंवा ९५५" /></div>
         </div>
         <div style="display:flex;gap:5px;margin-top:6px;">
@@ -291,10 +291,10 @@
         <div class="geo-col-grid">
           <div><label>जिल्हा</label><input id="cAddrDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cAddrTal.value)" /></div>
           <div><label>तालुका</label><input id="cAddrTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cAddrDist.value,this.value)" /></div>
-          <div><label>गाव / शहर</label><div class="mic-in-wrap"><input id="cAddrVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /><button type="button" class="mic-mini-btn" title="बोलून गाव भरा" onclick="startFieldMic('cAddrVil')">🎤</button></div></div>
+          <div><label class="lbl-tools"><span>गाव / शहर</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cAddrVil')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cAddrVil')">🎤</button></span></label><input id="cAddrVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /></div>
           <div><label>Pin Code</label><input id="cAddrPin" type="tel" maxlength="6" placeholder="415409" /></div>
         </div>
-        <label style="margin-top:6px;">घर क्र. / गल्ली / संपूर्ण पत्ता</label><div class="mic-in-wrap"><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" /><button type="button" class="tr-mini-btn" title="मराठी ↔ English" onclick="toggleFieldScript('cAddr')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून पत्ता भरा" onclick="startFieldMic('cAddr')">🎤</button></div>
+        <label class="lbl-tools" style="margin-top:6px;"><span>घर क्र. / गल्ली / संपूर्ण पत्ता</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cAddr')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cAddr')">🎤</button></span></label><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" />
       </div>
       <datalist id="mhGeoDistList"></datalist>
       <datalist id="mhGeoTalList"></datalist>
@@ -2734,7 +2734,10 @@ function renderDynServiceFields(act) {
       const extraGatBtn = f.k === "gatNo"
         ? `<div style="display:flex;gap:5px;margin-top:5px;"><input id="df_gatExtraIn" placeholder="आणखी गट क्र. जोडा" style="margin:0;flex:1;padding:5px 7px;font-size:11.5px;" /><button type="button" class="cat" style="padding:4px 8px;font-size:10.5px;border-color:#15803D;color:#15803D;flex-shrink:0;" onclick="appendExtraGatNo('df_gatNo','df_gatExtraIn','gatNo')">+ गट</button></div>`
         : "";
-      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label>${hasMic ? `<div class="mic-in-wrap">${inTag}<button type="button" class="tr-mini-btn" title="मराठी ↔ English" onclick="toggleFieldScript('df_${f.k}','${f.k}')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून भरा" onclick="startFieldMic('df_${f.k}','${f.k}')">🎤</button></div>` : inTag}${extraGatBtn}</div>`;
+      const lblTools = hasMic
+        ? `<label class="lbl-tools"><span>${f.l}</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" title="मराठी ↔ English" onclick="toggleFieldScript('df_${f.k}','${f.k}')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून भरा" onclick="startFieldMic('df_${f.k}','${f.k}')">🎤</button></span></label>`
+        : `<label>${f.l}</label>`;
+      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}">${lblTools}${inTag}${extraGatBtn}</div>`;
     }).join("");
     return `<div class="sec-bar">${sec.title}</div><div class="dyn-grid">${fieldsHtml}</div>`;
   }).join("");
