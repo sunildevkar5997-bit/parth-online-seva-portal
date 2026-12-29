@@ -751,7 +751,10 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
   SUB = (Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null;
   initLandGeo();
   setMode(SUB?.mode || SEL?.defMode || "no_pdf");
-  if (typeof location !== "undefined" && location.pathname === "/track") setPortalPage("track");
+  if (typeof location !== "undefined" && location.pathname === "/track") {
+    const qParam = new URLSearchParams(location.search || "").get("q") || "";
+    setPortalPage("track", qParam);
+  }
 });
 
 function getCurrentAttachments() {
