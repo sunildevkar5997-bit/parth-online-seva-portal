@@ -3100,6 +3100,12 @@ const server = http.createServer(async (req, res) => {
           ord.status = String(it.status);
           if (it.statusNote != null) ord.statusNote = String(it.statusNote).trim();
           ord.statusUpdatedAt = Number(it.statusUpdatedAt) || Date.now();
+          if (it.details && typeof it.details === "object" && Object.keys(it.details).length && !Object.keys(ord.details || {}).length) {
+            ord.details = it.details;
+          }
+          changed++;
+        } else if (it.details && typeof it.details === "object" && Object.keys(it.details).length && !Object.keys(ord.details || {}).length) {
+          ord.details = it.details;
           changed++;
         }
       });
@@ -3110,8 +3116,29 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/admin/fulfill") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 20 * 1024 * 1024);
-      const ord = ORDERS.find((o) => o.id === body.id);
-      if (!ord) return sendJson(res, 404, { ok: false, error: "Order not found" });
+      let ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      if (!ord) {
+        if (!body.token && !body.mobile && !body.customerName) return sendJson(res, 404, { ok: false, error: "Order not found" });
+        ord = {
+          id: String(body.id || ("web_" + Date.now())),
+          token: String(body.token || "WEB").replace(/^#/, ""),
+          requestMode: body.requestMode === "pdf" ? "pdf" : "no_pdf",
+          cardType: String(body.cardType || ""),
+          subOptId: String(body.subOptId || ""),
+          cardLabel: String(body.cardLabel || "ऑनलाईन सेवा"),
+          rate: Number(body.rate) || 50,
+          customerName: String(body.customerName || "ग्राहक").trim(),
+          mobile: String(body.mobile || "").replace(/\D/g, "").slice(-10),
+          payMethod: String(body.payMethod || "UPI_QR"),
+          utr: String(body.utr || ""),
+          razorpayVerified: !!body.razorpayVerified,
+          details: (body.details && typeof body.details === "object") ? body.details : {},
+          status: "Done",
+          statusNote: "",
+          ts: Number(body.ts) || Date.now()
+        };
+        ORDERS.unshift(ord);
+      }
       if (body.dataUrl) {
         ord.readyFile = {
           name: String(body.fileName || `${ord.token}.pdf`),
@@ -3119,7 +3146,11 @@ const server = http.createServer(async (req, res) => {
           dataUrl: String(body.dataUrl)
         };
       }
+      if (body.details && typeof body.details === "object" && Object.keys(body.details).length && !Object.keys(ord.details || {}).length) {
+        ord.details = body.details;
+      }
       ord.status = "Done";
+      ord.statusUpdatedAt = Date.now();
       if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
       delete ord.dataUrl;
       delete ord.payProofUrl;

@@ -2351,23 +2351,27 @@ function collectDynServiceFields(act, allProofs) {
 
 function render() {
   shopTitle.textContent = "🪪 " + CFG.shop;
+  const _catLbl = (c) => (typeof window.getPortalCatLabel === "function" ? window.getPortalCatLabel(c) : c.lbl);
+  const _cardLbl = (c) => (typeof window.getPortalCardLabel === "function" ? window.getPortalCardLabel(c) : c.lbl);
+  const _etaLbl = (id) => (typeof window.getPortalEta === "function" ? window.getPortalEta(id) : getServiceEta(id));
+  const _popTxt = typeof window.getPortalPopTag === "function" ? window.getPortalPopTag() : "🔥 लोकप्रिय";
   catBar.innerHTML = CATS.map((c) =>
-    `<button type="button" class="cat ${CAT === c.id ? "act" : ""}" onclick="setCat('${c.id}')">${c.lbl}</button>`
+    `<button type="button" class="cat ${CAT === c.id ? "act" : ""}" onclick="setCat('${c.id}')">${_catLbl(c)}</button>`
   ).join("");
   const sq = normSearchStr(SVC_Q.trim());
   const vis = CFG.cards.filter((c) => {
     if (!sq && CAT !== "all" && c.cat !== CAT) return false;
     if (!sq) return true;
     const subTxt = Array.isArray(c.subOpts) ? c.subOpts.map((s) => `${s.lbl || ""} ${s.feeNote || ""}`).join(" ") : "";
-    const hay = normSearchStr(`${c.id || ""} ${c.lbl || ""} ${c.feeNote || ""} ${subTxt}`);
+    const hay = normSearchStr(`${c.id || ""} ${c.lbl || ""} ${_cardLbl(c)} ${c.feeNote || ""} ${subTxt}`);
     return hay.includes(sq);
   });
   cardsGrid.innerHTML = vis.length ? vis.map((c) =>
-    `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}', true)">${POPULAR_IDS.has(c.id) ? `<span class="pop-tag">🔥 लोकप्रिय</span>` : ""}<div class="ic-wrap"><span class="ic">${c.ic}</span></div><div class="tile-lbl">${c.lbl}</div><div class="tile-meta"><span class="pr">₹${c.rate}</span><span class="eta-tag">${getServiceEta(c.id)}</span></div></div>`
+    `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}', true)">${POPULAR_IDS.has(c.id) ? `<span class="pop-tag">${_popTxt}</span>` : ""}<div class="ic-wrap"><span class="ic">${c.ic}</span></div><div class="tile-lbl">${_cardLbl(c)}</div><div class="tile-meta"><span class="pr">₹${c.rate}</span><span class="eta-tag">${_etaLbl(c.id)}</span></div></div>`
   ).join("") : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${SVC_Q.replace(/</g, "")}" साठी कोणतीही सेवा आढळली नाही.</div>`;
   const act = getActiveCard();
   if (act) {
-    selCardTitle.textContent = `निवडलेली सेवा: ${act.ic} ${act.lbl} (₹${act.rate})`;
+    selCardTitle.textContent = `${window.__PORTAL_LANG === "en" ? "Selected Service" : "निवडलेली सेवा"}: ${act.ic} ${_cardLbl(act)} (₹${act.rate})`;
     const subs = Array.isArray(SEL.subOpts) ? SEL.subOpts : [];
     subOptBox.className = subs.length ? "" : "hid";
     subOptBar.innerHTML = subs.map((s) =>

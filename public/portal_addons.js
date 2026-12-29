@@ -95,8 +95,34 @@
       bOrder: "सेवा", bTrack: "ट्रॅक/PDF", bRev: "रिव्ह्यू/पत्ता", bWa: "WhatsApp"
     }
   };
+  const CAT_EN_MAP = {
+    all: "All Services", combo: "📦 Combo Packs", online: "🌐 Online / 7-12",
+    card: "🪪 Cards / PVC", cert: "🏛️ Setu Certificates", biz: "🏢 Business / ITR / Gazette"
+  };
+  const CARD_EN_MAP = {
+    farmercard: "Farmer ID", mahasarathi: "Maha ID / Sarathi", newpan: "PAN Card Services",
+    newvoter: "Voter ID Services", abha: "ABHA Health ID", satbara: "Digital 7/12",
+    aath_a: "Digital 8-A", npci: "NPCI Bank Check", aadhaar: "Aadhaar Services / Cut",
+    pan: "e-PAN Print / Info", ayushman: "Ayushman Card", eshram: "e-Shram Card",
+    voterpvc: "Voter ID Print", rationcard: "Ration Card Services", rcdl: "RC / DL Vehicle",
+    income: "Income Certificate", domicile: "Domicile Certificate", caste: "Caste Certificate",
+    ncl: "Non-Creamy Layer", idautocut: "ID Auto-Cut PVC", a4combo: "A4 Family Combo",
+    shopact: "Shop Act Licence", udyam: "Udyam MSME", fssai: "FSSAI Food Licence",
+    gst: "GST Services", itr: "ITR Tax Filing", gazette: "Gazette Name Change",
+    combo_farmer: "Farmer Combo Pack", combo_student: "Student Cert Pack", combo_family: "Family Smart Pack"
+  };
+  window.getPortalCatLabel = (c) => (PORTAL_LANG === "en" && CAT_EN_MAP[c?.id]) ? CAT_EN_MAP[c.id] : (c?.lbl || "");
+  window.getPortalCardLabel = (c) => (PORTAL_LANG === "en" && CARD_EN_MAP[c?.id]) ? CARD_EN_MAP[c.id] : (c?.lbl || "");
+  window.getPortalEta = (id) => {
+    const raw = typeof getServiceEta === "function" ? getServiceEta(id) : "";
+    if (PORTAL_LANG !== "en") return raw;
+    return raw.replace("१५-३० मि.", "15-30 Min").replace("१-२ दिवस", "1-2 Days").replace("३-७ दिवस", "3-7 Days");
+  };
+  window.getPortalPopTag = () => PORTAL_LANG === "en" ? "🔥 Popular" : "🔥 लोकप्रिय";
+
   window.applyPortalLang = (lang) => {
     PORTAL_LANG = lang === "en" ? "en" : "mr";
+    window.__PORTAL_LANG = PORTAL_LANG;
     try { localStorage.setItem(K_LANG, PORTAL_LANG); } catch {}
     const m = LANG_MAP[PORTAL_LANG];
     const lb = document.getElementById("btnLangToggle");
@@ -115,6 +141,7 @@
     const b2 = document.querySelector("#wizStep2 .wiz-btn-next"); if (b2) b2.textContent = m.btnNextPay;
     const spans = document.querySelectorAll("#portalBottomNav .pbnav-btn span:last-child");
     if (spans.length >= 4) { spans[0].textContent = m.bOrder; spans[1].textContent = m.bTrack; spans[2].textContent = m.bRev; spans[3].textContent = m.bWa; }
+    if (typeof render === "function" && typeof CFG !== "undefined" && Array.isArray(CFG.cards) && CFG.cards.length) render();
   };
   window.togglePortalLang = () => applyPortalLang(PORTAL_LANG === "en" ? "mr" : "en");
 
@@ -339,6 +366,7 @@
     } catch {}
     const totalPaid = getCartFinalAmt();
     const custNm = PORTAL_CART[0]?.customerName || "ग्राहक";
+    const custMb = String(PORTAL_CART[0]?.mobile || "").replace(/\D/g, "").slice(-10);
     PORTAL_CART = [];
     CART_PAY_PROOF = null;
     CART_COUPON = { code: "", discount: 0 };
@@ -350,6 +378,17 @@
       doneBox.style.display = "block";
       tkOut.textContent = tokens.map((t) => "#" + t).join(", ");
       if (typeof doneSvcMeta !== "undefined") doneSvcMeta.textContent = `🛒 एकत्र कार्ट (${tokens.length} सेवा) • 👤 ${custNm} • ₹${totalPaid}`;
+      if (typeof doneTicketQrCanvas !== "undefined" && typeof drawQrOnCanvas === "function") {
+        drawQrOnCanvas(doneTicketQrCanvas.getContext("2d"), `${location.origin}/track?q=${encodeURIComponent(tokens[0] || "")}`, 0, 0, 136);
+      }
+      const refCode = custMb.length === 10 ? ("REF" + custMb.slice(-6)) : "";
+      const refEl = document.getElementById("doneReferralStrip");
+      if (refEl && refCode) {
+        refEl.classList.remove("hid");
+        const rc = document.getElementById("doneRefCodeTxt");
+        if (rc) rc.textContent = refCode;
+        window.__LAST_REF_CODE = refCode;
+      }
     }
     if (typeof updateStickyBar === "function") updateStickyBar();
   }
