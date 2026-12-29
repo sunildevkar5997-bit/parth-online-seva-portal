@@ -86,6 +86,19 @@
         <div class="card" id="repSummaryCard">📊 हिशोब लोड होत आहे...</div>
         <div class="card" id="repAgentsCard">👥 एजंट कमिशन लोड होत आहे...</div>
         <div class="card" id="repVilCard">🏘️ गाव-निहाय कॅम्प सारांश लोड होत आहे...</div>
+        <div class="card" id="repLeadsCard">📞 मोफत कॉल-बॅक व कागदपत्र तपासणी लीड्स लोड होत आहेत...</div>
+        <div class="card">
+          <h3 style="margin:0 0 8px;color:#0b2543;">🏫 शाळा/कॅम्प बल्क CSV अपलोड व ✈️ Telegram क्लाउड बॅकअप</h3>
+          <div style="font-size:12px;color:#475569;margin-bottom:6px;">CSV फॉरमॅट (प्रत्येक ओळ): <code>नाव,मोबाईल,सेवा(income/farmercard),दर,जिल्हा,तालुका,गाव,गट क्र.,आधार</code></div>
+          <textarea id="bulkCsvIn" class="inp" rows="3" placeholder="सुनील देवकर,9503974005,farmercard,50,सांगली,वाळवा,काळमवाडी,114/2,570233821626"></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn btn-p" onclick="submitBulkCsvOrders()">📥 सर्व बल्क ऑर्डर्स जोडा</button>
+            <button type="button" class="btn btn-g" onclick="triggerTgBackup()">✈️ Telegram क्लाउड बॅकअप पाठवा</button>
+            <a class="btn" href="/card" target="_blank">🪪 डिजिटल कार्ड (/card)</a>
+            <a class="btn" href="/display" target="_blank">📺 लाईव्ह टीव्ही डिस्प्ले</a>
+          </div>
+          <div id="bulkActionOut" style="font-size:12px;font-weight:800;margin-top:6px;"></div>
+        </div>
       </div>
 
       <div id="paneCfg" class="hid">
@@ -299,6 +312,30 @@ async function loadReportsSummary() {
   repVilCard.innerHTML = `<h3 style="margin:0 0 8px;color:#0F766E;">🏘️ गाव-निहाय कॅम्प यादी (क्लिक करून फिल्टर करा)</h3><div class="chips">` +
     (vils.length ? vils.map(v => `<button type="button" class="btn" onclick="filterByVillage('${esc(v.village)}')">🏘️ ${esc(v.village)}${v.taluka ? " (" + esc(v.taluka) + ")" : ""}: <b>${v.done}/${v.total}</b></button>`).join("") : `<span style="font-size:12px;color:#64748B;">गाव तपशील उपलब्ध नाही.</span>`) +
     `</div>`;
+  const lj = await api("GET", "/api/admin/leads").catch(() => ({}));
+  const leads = Array.isArray(lj.leads) ? lj.leads : [];
+  repLeadsCard.innerHTML = `<h3 style="margin:0 0 8px;color:#9A3412;">📞 मोफत कॉल-बॅक व कागदपत्र तपासणी लीड्स (${leads.length})</h3>` +
+    (leads.length ? leads.slice(0, 20).map(l => `<div style="border-bottom:1px dashed #E2E8F0;padding:6px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;">
+      <span>👤 <b>${esc(l.name)}</b> (📞 ${esc(l.mobile)}) • ${esc(l.service)}${l.note ? ` — "${esc(l.note)}"` : ""}</span>
+      <span style="display:flex;gap:4px;"><a class="btn btn-g" href="tel:${esc(l.mobile)}" style="padding:4px 8px;">📞 कॉल</a><a class="btn" target="_blank" href="https://wa.me/91${esc(l.mobile)}?text=${encodeURIComponent(`नमस्कार ${l.name}, तुम्ही ${l.service} बद्दल विचारलेल्या माहितीसाठी आम्ही संपर्क करत आहोत. — ${mShop.value || 'PARTH ONLINE SEVA'}`)}" style="background:#DCFCE7;color:#15803D;padding:4px 8px;">💬 WA</a></span>
+    </div>`).join("") : `<div style="font-size:12px;color:#64748B;">सध्या कोणतीही कॉल-बॅक विनंती नाही.</div>`);
+}
+async function submitBulkCsvOrders() {
+  const lines = (document.getElementById("bulkCsvIn")?.value || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const rows = lines.map(ln => {
+    const [customerName, mobile, cardType, rate, district, taluka, village, gatNo, aadhaarNo] = ln.split(",").map(s => (s || "").trim());
+    return { customerName, mobile, cardType, rate: rate || undefined, district, taluka, village, gatNo, aadhaarNo };
+  }).filter(r => r.customerName);
+  const out = document.getElementById("bulkActionOut");
+  if (!rows.length) { if (out) { out.style.color = "#DC2626"; out.textContent = "कृपया वैध CSV ओळी टाका."; } return; }
+  const j = await api("POST", "/api/admin/bulk-orders", { rows });
+  if (out) { out.style.color = j.ok ? "#15803D" : "#DC2626"; out.textContent = j.ok ? `✅ ${j.count} बल्क ऑर्डर्स यशस्वीरीत्या जोडल्या!` : (j.error || "त्रुटी"); }
+  if (j.ok) loadOrders();
+}
+async function triggerTgBackup() {
+  const out = document.getElementById("bulkActionOut");
+  const j = await api("POST", "/api/admin/backup-telegram", {});
+  if (out) { out.style.color = j.ok ? "#15803D" : "#DC2626"; out.textContent = j.ok ? `✈️ ${j.count} ऑर्डर्सचा Telegram बॅकअप पाठवला!` : (j.error || "त्रुटी"); }
 }
 function filterByVillage(v) {
   showTab("orders");
@@ -471,7 +508,7 @@ function renderOrders() {
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
           <div style="font-weight:900;font-size:15px;">${o.isUrgent ? '<span style="background:#FEE2E2;color:#DC2626;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:4px;">🔴 URGENT</span>' : ""}#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate}) ${o.agentCode ? `<span style="background:#F3E8FF;color:#6B21A8;padding:2px 6px;border-radius:6px;font-size:11px;">👥 ${esc(o.agentCode)}</span>` : ""}</div>
-          <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.govtAppNo ? `• 🏛️ <b>${esc(o.govtAppNo)}</b> ` : ""}${o.hasSubmissionProof ? `<span style="color:#047857;font-weight:900;">• 🧾 पावती ✓</span>` : ""}${Number(o.dueAmt) > 0 ? `<span style="color:#DC2626;font-weight:900;"> • 📒 बाकी ₹${Number(o.dueAmt)}</span>` : ""}${o.visitSlot ? ` • ⏰ ${esc(o.visitSlot)}` : ""} • ${o.razorpayVerified ? '<span style="color:#15803D;font-weight:900;">✅ RZP Paid</span>' : (o.upiAutoVerified ? '<span style="color:#15803D;font-weight:900;">✅ UPI Bank Verified (' + esc(o.utr || '') + ')</span>' : (o.upiMismatchWarning ? '<span style="color:#DC2626;font-weight:900;">🚨 संशयित पेमेंट! फोनवर जमा नाही (UTR: ' + esc(o.utr || '-') + ')</span>' : (o.utr ? `• ⚠️ UTR तपासा: ${esc(o.utr)}` : "")))}</div>
+          <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.expectedReadyStr ? `• 📅 ${esc(o.expectedReadyStr)} ` : ""}${o.govtAppNo ? `• 🏛️ <b>${esc(o.govtAppNo)}</b> ` : ""}${o.correctionTicket ? `<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:6px;font-weight:900;">🛠️ दुरुस्ती: ${esc(o.correctionNote || "हवी")}</span>` : ""}${o.hasSubmissionProof ? `<span style="color:#047857;font-weight:900;">• 🧾 पावती ✓</span>` : ""}${Number(o.dueAmt) > 0 ? `<span style="color:#DC2626;font-weight:900;"> • 📒 बाकी ₹${Number(o.dueAmt)}</span>` : ""}${o.visitSlot ? ` • ⏰ ${esc(o.visitSlot)}` : ""} • ${o.razorpayVerified ? '<span style="color:#15803D;font-weight:900;">✅ RZP Paid</span>' : (o.upiAutoVerified ? '<span style="color:#15803D;font-weight:900;">✅ UPI Bank Verified (' + esc(o.utr || '') + ')</span>' : (o.upiMismatchWarning ? '<span style="color:#DC2626;font-weight:900;">🚨 संशयित पेमेंट! फोनवर जमा नाही (UTR: ' + esc(o.utr || '-') + ')</span>' : (o.utr ? `• ⚠️ UTR तपासा: ${esc(o.utr)}` : "")))}</div>
           ${o.statusNote ? `<div style="font-size:12px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
           ${o.internalNote ? `<div style="font-size:11.5px;color:#92400E;font-weight:800;">🔒 स्टाफ टीप: ${esc(o.internalNote)}</div>` : ""}
         </div>

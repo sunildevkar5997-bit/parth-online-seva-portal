@@ -1812,7 +1812,8 @@ const DB = {
   upiReceipts: [],
   vault: {},
   trackPins: {},
-  agentPayouts: []
+  agentPayouts: [],
+  leads: []
 };
 const ORDERS = DB.orders;
 const FEEDBACKS = DB.feedbacks;
@@ -1833,6 +1834,7 @@ function loadDb() {
       if (parsed.vault && typeof parsed.vault === "object") DB.vault = parsed.vault;
       if (parsed.trackPins && typeof parsed.trackPins === "object") DB.trackPins = parsed.trackPins;
       if (Array.isArray(parsed.agentPayouts)) DB.agentPayouts = parsed.agentPayouts;
+      if (Array.isArray(parsed.leads)) DB.leads = parsed.leads;
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
@@ -1953,6 +1955,7 @@ async function hydrateCloudDb() {
       if (m.vault && typeof m.vault === "object") DB.vault = m.vault;
       if (m.trackPins && typeof m.trackPins === "object") DB.trackPins = m.trackPins;
       if (Array.isArray(m.agentPayouts)) DB.agentPayouts = m.agentPayouts;
+      if (Array.isArray(m.leads)) DB.leads = m.leads;
       if (Array.isArray(m.feedbacks)) {
         DB.feedbacks.length = 0;
         DB.feedbacks.push(...m.feedbacks.slice(0, 100));
@@ -1964,11 +1967,27 @@ async function hydrateCloudDb() {
     }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
     } catch {}
   } catch (e) {
     console.error("Cloud DB hydrate warn:", e.message);
   }
+}
+
+function computeExpectedReadyStr(cardType, reqMode) {
+  const ct = String(cardType || "").toLowerCase();
+  let days = reqMode === "pdf" ? 0 : 3;
+  if (/satbara|aath_a|idautocut|a4combo|voterpvc|aadhaar|pan$/.test(ct)) days = 1;
+  else if (/farmercard|newpan|eshram|abha|ayushman|npci/.test(ct)) days = 2;
+  else if (/income|domicile|caste|ncl|rationcard|gazette|shopact/.test(ct)) days = 5;
+  const d = new Date();
+  let added = 0;
+  while (added < days) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0) added++;
+  }
+  const mons = ["जाने", "फेब्रु", "मार्च", "एप्रिल", "मे", "जून", "जुलै", "ऑग", "सप्टें", "ऑक्टो", "नोव्हें", "डिसें"];
+  return days === 0 ? "आज (१५-३० मि.)" : `${d.getDate()} ${mons[d.getMonth()]} (अंदाजे)`;
 }
 
 function saveDocsToVault(mob, atts) {
@@ -2003,14 +2022,14 @@ function buildCompactOrdersForCloud() {
 async function saveDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
   } catch (e) {
     console.error("DB save warn:", e.message);
   }
   if (getCloudDbKind() !== "local") {
     try {
       await Promise.all([
-        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }),
+        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), feedbacks: DB.feedbacks.slice(0, 100) }),
         cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
       ]);
     } catch (e) {
@@ -2612,8 +2631,33 @@ const server = http.createServer(async (req, res) => {
         phone: DB.meta.phone || SHOP_PHONE,
         nowServing,
         readyTokens,
+        promoRates: getEffectiveCards().slice(0, 12).map((c) => ({ lbl: c.lbl, rate: c.rate, ic: c.ic || "📄" })),
         ts: Date.now()
       });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/shop.vcf") {
+      const tel = String(DB.meta.phone || SHOP_PHONE).replace(/\D/g, "").slice(-10);
+      const vcf = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `FN:${DB.meta.shop || SHOP_NAME}`,
+        `ORG:${DB.meta.shop || SHOP_NAME}`,
+        tel ? `TEL;TYPE=CELL:+91${tel}` : "",
+        `ADR;TYPE=WORK:;;${(DB.meta.address || SHOP_ADDR || "").replace(/[\r\n]+/g, " ")};;;;`,
+        `URL:${getPortalBaseUrl(req) || "https://parth-online-seva-portal.onrender.com"}`,
+        "END:VCARD"
+      ].filter(Boolean).join("\r\n");
+      res.writeHead(200, { "Content-Type": "text/vcard; charset=utf-8", "Content-Disposition": 'attachment; filename="ParthOnlineSeva.vcf"' });
+      return res.end(vcf);
+    }
+
+    if (req.method === "GET" && (u.pathname === "/card" || u.pathname === "/card.html")) {
+      const sh = DB.meta.shop || SHOP_NAME, ph = DB.meta.phone || SHOP_PHONE, addr = DB.meta.address || SHOP_ADDR, upi = DB.meta.upi || SHOP_UPI, mp = DB.meta.mapUrl || SHOP_MAP_URL;
+      const topCards = getEffectiveCards().slice(0, 14).map((c) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #E2E8F0;font-size:13px;"><span>${c.ic || "📄"} ${c.lbl}</span><b style="color:#15803D;">₹${c.rate}</b></div>`).join("");
+      const html = `<!doctype html><html lang="mr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${sh} • Digital Card</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#F1F5F9;margin:0;padding:16px;color:#0F172A}.card{max-width:440px;margin:0 auto;background:#FFF;border-radius:18px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,.12);border:1px solid #CBD5E1}.hdr{background:linear-gradient(135deg,#0b2543,#174a78);color:#FFF;padding:20px;text-align:center;border-bottom:4px solid #ff6a00}.btn{display:block;text-align:center;padding:11px;border-radius:10px;font-weight:900;text-decoration:none;margin-top:8px;font-size:14px}</style></head><body><div class="card"><div class="hdr"><div style="font-size:21px;font-weight:900;">🏛️ ${sh}</div><div style="font-size:12px;opacity:.9;margin-top:4px;">महा-ई-सेवा केंद्र • CSC • ऑनलाइन अर्ज व प्रिंट</div>${addr ? `<div style="font-size:12px;margin-top:5px;color:#FDE68A;">📍 ${addr}</div>` : ""}</div><div style="padding:16px;"><a class="btn" style="background:#15803D;color:#FFF;" href="/">🌐 घरबसल्या ऑनलाईन अर्ज करा →</a><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><a class="btn" style="background:#1D4ED8;color:#FFF;" href="/api/shop.vcf">📇 नंबर सेव्ह (.vcf)</a><a class="btn" style="background:#DCFCE7;color:#15803D;" href="https://wa.me/91${String(ph).replace(/\D/g, "").slice(-10)}">💬 WhatsApp</a></div>${mp ? `<a class="btn" style="background:#FEF3C7;color:#92400E;" target="_blank" href="${mp}">🗺️ दुकानाचा रस्ता (Google Map)</a>` : ""}${upi ? `<div style="margin-top:10px;text-align:center;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px;font-size:12.5px;font-weight:800;">💳 पेमेंट UPI: <b style="color:#1D4ED8;">${upi}</b></div>` : ""}<div style="margin-top:14px;font-weight:900;font-size:14px;color:#0b2543;">📋 प्रमुख सेवा व दर:</div>${topCards}</div></div></body></html>`;
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": Buffer.byteLength(html) });
+      return res.end(html);
     }
 
     if (req.method === "GET" && (u.pathname === "/admin" || u.pathname === "/admin.html")) {
@@ -2792,6 +2836,9 @@ const server = http.createServer(async (req, res) => {
         deliveryStatus: o.deliveryStatus || "",
         visitSlot: o.visitSlot || "",
         deliveryMode: o.deliveryMode || "",
+        expectedReadyStr: o.expectedReadyStr || "",
+        correctionTicket: !!o.correctionTicket,
+        correctionNote: o.correctionNote || "",
         hasSubmissionProof: !!(o.submissionProof && o.submissionProof.dataUrl),
         submissionProofName: o.submissionProof?.name || "",
         submissionProofTs: o.submissionProof?.ts || 0,
@@ -2829,6 +2876,36 @@ const server = http.createServer(async (req, res) => {
       else DB.trackPins[mob] = newPin;
       await saveDb();
       return sendJson(res, 200, { ok: true, pinEnabled: !!DB.trackPins[mob] });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/track/correction-ticket") {
+      const body = await readJsonBody(req, 32 * 1024);
+      const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      if (!ord) return sendJson(res, 404, { ok: false, error: "अर्ज सापडला नाही." });
+      const msg = String(body.note || "").trim().slice(0, 240);
+      if (!msg) return sendJson(res, 400, { ok: false, error: "कृपया काय दुरुस्ती हवी ते लिहा." });
+      ord.correctionTicket = true;
+      ord.correctionNote = msg;
+      ord.correctionTs = Date.now();
+      await saveDb();
+      notifyOwnerText(`Correction #${ord.token}`, `🛠️ ग्राहकाची दुरुस्ती तिकीट! #${ord.token}\nनाव: ${ord.customerName} (${ord.mobile})\nसेवा: ${ord.cardLabel}\nतक्रार/दुरुस्ती: ${msg}`).catch(() => {});
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/leads/callback") {
+      const body = await readJsonBody(req, 16 * 1024);
+      const name = String(body.name || "").trim().slice(0, 80);
+      const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
+      const service = String(body.service || "सर्वसाधारण माहिती").trim().slice(0, 80);
+      const note = String(body.note || "").trim().slice(0, 200);
+      if (!name || mob.length !== 10) return sendJson(res, 400, { ok: false, error: "नाव व १० अंकी मोबाईल नंबर आवश्यक आहे." });
+      if (!Array.isArray(DB.leads)) DB.leads = [];
+      const lead = { id: "lead_" + Date.now(), name, mobile: mob, service, note, status: "New", ts: Date.now() };
+      DB.leads.unshift(lead);
+      DB.leads = DB.leads.slice(0, 100);
+      await saveDb();
+      notifyOwnerText(`Callback Lead: ${name}`, `📞 मोफत कॉल-बॅक / कागदपत्र तपासणी विनंती!\nनाव: ${name} (${mob})\nसेवा: ${service}${note ? `\nप्रश्न: ${note}` : ""}`).catch(() => {});
+      return sendJson(res, 200, { ok: true, id: lead.id });
     }
 
     if (req.method === "GET" && u.pathname === "/api/check-duplicate") {
@@ -3018,6 +3095,7 @@ const server = http.createServer(async (req, res) => {
         details: body.details && typeof body.details === "object" ? body.details : {},
         visitSlot: String(body.visitSlot || "").trim().slice(0, 60),
         deliveryMode: String(body.deliveryMode || "").trim().slice(0, 60),
+        expectedReadyStr: computeExpectedReadyStr(card.id, mode),
         status: "Pending",
         ts: Date.now()
       };
@@ -3100,6 +3178,7 @@ const server = http.createServer(async (req, res) => {
           details: it.details && typeof it.details === "object" ? it.details : {},
           visitSlot: String(body.visitSlot || it.visitSlot || "").trim().slice(0, 60),
           deliveryMode: String(body.deliveryMode || it.deliveryMode || "").trim().slice(0, 60),
+          expectedReadyStr: computeExpectedReadyStr(c.id, it.requestMode === "no_pdf" ? "no_pdf" : "pdf"),
           status: "Pending",
           ts: Date.now()
         });
@@ -3122,19 +3201,26 @@ const server = http.createServer(async (req, res) => {
       const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code && String(a.pin || "") === pin);
       if (!ag) return sendJson(res, 401, { ok: false, error: "अवैध एजंट कोड किंवा PIN!" });
       const mine = ORDERS.filter((o) => String(o.agentCode || "").toUpperCase() === code).slice(0, 60);
+      const payouts = (Array.isArray(DB.agentPayouts) ? DB.agentPayouts : []).filter((p) => p.code === code);
+      const paidOut = payouts.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      const commEarned = mine.filter((o) => o.status !== "Rejected").reduce((s, o) => s + (Number(o.agentComm) || Math.round((Number(o.rate) || 0) * ((Number(ag.commissionPct) || 10) / 100))), 0);
       const stats = {
         total: mine.length,
         pending: mine.filter((o) => o.status !== "Done" && o.status !== "Rejected").length,
         done: mine.filter((o) => o.status === "Done").length,
-        commission: mine.filter((o) => o.status !== "Rejected").reduce((s, o) => s + (Number(o.agentComm) || Math.round((Number(o.rate) || 0) * ((Number(ag.commissionPct) || 10) / 100))), 0)
+        commission: Math.round(commEarned),
+        paidOut: Math.round(paidOut),
+        pendingPayout: Math.max(0, Math.round(commEarned - paidOut))
       };
       return sendJson(res, 200, {
         ok: true,
         agent: { code: ag.code, name: ag.name, mobile: ag.mobile, commissionPct: ag.commissionPct || 10 },
+        shop: DB.meta.shop || SHOP_NAME,
         stats,
+        payouts: payouts.slice(0, 20),
         orders: mine.map((o) => ({
           id: o.id, token: o.token, cardLabel: o.cardLabel, rate: o.rate,
-          customerName: o.customerName, mobile: o.mobile, status: o.status,
+          customerName: o.customerName, mobile: o.mobile, status: o.status, statusNote: o.statusNote || "",
           agentComm: o.agentComm || 0, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl), ts: o.ts
         }))
       });
@@ -3159,7 +3245,6 @@ const server = http.createServer(async (req, res) => {
         DB.agents = (Array.isArray(DB.agents) ? DB.agents : []).filter((a) => String(a.code || "").toUpperCase() !== code);
         DB.agents.push({ code, name, mobile: String(body.mobile || "").trim(), pin, commissionPct: Math.max(1, Math.min(50, Number(body.commissionPct) || 10)) });
       }
-      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       return sendJson(res, 200, { ok: true, agents: DB.agents });
     }
@@ -3770,6 +3855,84 @@ const server = http.createServer(async (req, res) => {
       DB.agentPayouts.unshift(rec);
       await saveDb();
       return sendJson(res, 200, { ok: true, payout: rec });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/admin/leads") {
+      if (!requireShopPin(req, res)) return;
+      return sendJson(res, 200, { ok: true, leads: Array.isArray(DB.leads) ? DB.leads : [] });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/leads") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 16 * 1024);
+      const l = (Array.isArray(DB.leads) ? DB.leads : []).find((x) => x.id === body.id);
+      if (l && body.status) l.status = String(body.status);
+      await saveDb();
+      return sendJson(res, 200, { ok: true, leads: DB.leads || [] });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/bulk-orders") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 2 * 1024 * 1024);
+      const rows = Array.isArray(body.rows) ? body.rows.slice(0, 100) : [];
+      if (!rows.length) return sendJson(res, 400, { ok: false, error: "बल्क यादी रिकामी आहे." });
+      const created = [];
+      const cardsNow = getEffectiveCards();
+      rows.forEach((r, idx) => {
+        const name = String(r.customerName || r.name || "").trim();
+        if (!name) return;
+        const card = cardsNow.find((c) => c.id === r.cardType || c.lbl === r.cardType) || cardsNow.find((c) => c.id === body.defaultCardType) || cardsNow[0];
+        const mob = String(r.mobile || "").replace(/\D/g, "").slice(-10);
+        const token = "WEB-" + String(100 + ((ORDERS.length + idx) % 900));
+        const ord = {
+          id: "web_" + Date.now() + "_b" + idx,
+          token,
+          requestMode: "no_pdf",
+          cardType: card?.id || "income",
+          subOptId: "",
+          cardLabel: String(r.cardLabel || card?.lbl || "ऑनलाईन सेवा"),
+          rate: Math.max(0, Number(r.rate ?? card?.rate ?? 50)),
+          customerName: name,
+          mobile: mob,
+          payMethod: "CAMP_BULK",
+          utr: "CAMP",
+          razorpayVerified: true,
+          fileName: "Bulk Camp Import",
+          expectedReadyStr: computeExpectedReadyStr(card?.id || "income", "no_pdf"),
+          details: {
+            aadhaarNo: String(r.aadhaarNo || "").replace(/\D/g, ""),
+            district: String(r.district || "").trim(),
+            taluka: String(r.taluka || "").trim(),
+            village: String(r.village || "").trim(),
+            gatNo: String(r.gatNo || "").trim(),
+            docNo: String(r.gatNo || "").trim()
+          },
+          status: "Pending",
+          statusNote: "कॅम्प / शाळा बल्क यादीतून नोंदवली आहे",
+          ts: Date.now()
+        };
+        ORDERS.unshift(ord);
+        created.push({ id: ord.id, token: ord.token, customerName: ord.customerName });
+      });
+      await saveDb();
+      return sendJson(res, 200, { ok: true, count: created.length, created });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/backup-telegram") {
+      if (!requireShopPin(req, res)) return;
+      const wa = getWaCreds();
+      const summary = {
+        ts: new Date().toISOString(),
+        shop: DB.meta.shop || SHOP_NAME,
+        ratesCount: Object.keys(DB.rates || {}).length,
+        ordersCount: ORDERS.length,
+        agentsCount: (DB.agents || []).length,
+        vaultMobiles: Object.keys(DB.vault || {}).length,
+        recentOrders: ORDERS.slice(0, 40).map((o) => ({ token: o.token, name: o.customerName, mob: o.mobile, svc: o.cardLabel, rate: o.rate, st: o.status, ts: o.ts }))
+      };
+      if (!wa.tgBotToken || !wa.tgChatId) return sendJson(res, 400, { ok: false, error: "प्रथम सेटिंग्जमध्ये Telegram Bot Token व Chat ID सेव्ह करा.", summary });
+      await notifyOwnerText("Parth Cloud Backup", `💾 *Parth Online Seva — Cloud Backup Snapshot*\n🕒 ${summary.ts}\n📦 Orders: ${summary.ordersCount} | 👥 Agents: ${summary.agentsCount} | 🗄️ Vault Users: ${summary.vaultMobiles}\n\`\`\`json\n${JSON.stringify(summary.recentOrders.slice(0, 8), null, 2).slice(0, 2800)}\n\`\`\``);
+      return sendJson(res, 200, { ok: true, count: summary.ordersCount });
     }
 
     sendJson(res, 404, { ok: false, error: "Not found" });

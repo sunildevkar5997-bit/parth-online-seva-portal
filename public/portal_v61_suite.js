@@ -431,8 +431,13 @@
             ${upiPay ? `<a class="cat" style="background:#EA580C;color:#FFF;border-color:#EA580C;text-decoration:none;padding:4px 9px;font-size:11px;" href="${upiPay}">💳 ₹${Number(o.dueAmt)} UPI भरा</a>` : ""}
           </div>`);
         }
-        if (o.visitSlot || o.deliveryMode) {
-          extraHtml.push(`<div style="margin-top:4px;font-size:11px;font-weight:800;color:#475569;">📦 डिलिव्हरी: ${esc(o.deliveryMode || "WhatsApp/पोर्टल")}${o.visitSlot ? ` • ⏰ स्लॉट: ${esc(o.visitSlot)}` : ""}</div>`);
+        if (o.visitSlot || o.deliveryMode || o.expectedReadyStr) {
+          extraHtml.push(`<div style="margin-top:4px;font-size:11px;font-weight:800;color:#475569;">${o.expectedReadyStr ? `📅 अपेक्षित तयार: <b style="color:#15803D;">${esc(o.expectedReadyStr)}</b> • ` : ""}📦 ${esc(o.deliveryMode || "WhatsApp/पोर्टल")}${o.visitSlot ? ` • ⏰ ${esc(o.visitSlot)}` : ""}</div>`);
+        }
+        if (o.correctionTicket) {
+          extraHtml.push(`<div style="margin-top:5px;padding:6px 8px;border-radius:8px;background:#FEF3C7;border:1px solid #F59E0B;font-size:11px;font-weight:800;color:#92400E;">🛠️ दुरुस्ती तिकीट नोंदवले: ${esc(o.correctionNote || "तपासणी सुरू")}</div>`);
+        } else if (o.status === "Done") {
+          extraHtml.push(`<div style="margin-top:5px;"><button type="button" class="cat" style="background:#FFFBEB;border-color:#F59E0B;color:#92400E;font-size:11px;padding:4px 8px;" onclick="sendCorrectionTicket('${esc(o.id)}','${esc(o.token)}')">🛠️ दुरुस्ती हवी (Correction Ticket)</button></div>`);
         }
         if (extraHtml.length) card.insertAdjacentHTML("beforeend", extraHtml.join(""));
       });
@@ -453,7 +458,102 @@
   }
 
   // ==========================================================
-  // 5. INJECT UI BLOCKS CLEANLY ON DOMContentLoaded
+  // 5. CORRECTION TICKET, CALLBACK LEADS, STATUS HUB & PRO TOOLS
+  // ==========================================================
+  window.sendCorrectionTicket = async (id, token) => {
+    const note = window.prompt(`#${token} मध्ये नेमकी काय दुरुस्ती हवी आहे? (उदा. नावात चूक / स्पष्ट प्रिंट):`);
+    if (!note || !note.trim()) return;
+    const j = await fetch("/api/track/correction-ticket", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, token, note: note.trim() })
+    }).then((r) => r.json());
+    if (j.ok && typeof runTrackSearch === "function") runTrackSearch();
+  };
+
+  window.submitCallbackLead = async () => {
+    const name = (document.getElementById("cbNameIn")?.value || "").trim();
+    const mobile = (document.getElementById("cbMobIn")?.value || "").replace(/\D/g, "").slice(-10);
+    const service = document.getElementById("cbSvcIn")?.value || "माहिती हवी";
+    const note = (document.getElementById("cbNoteIn")?.value || "").trim();
+    const out = document.getElementById("cbLeadOut");
+    const j = await fetch("/api/leads/callback", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, mobile, service, note })
+    }).then((r) => r.json());
+    if (out) {
+      out.style.color = j.ok ? "#15803D" : "#DC2626";
+      out.textContent = j.ok ? "✅ तुमची विनंती पोहोचली! आमचे केंद्र लवकरच तुम्हाला कॉल करेल." : (j.error || "त्रुटी");
+    }
+    if (j.ok && document.getElementById("cbNoteIn")) document.getElementById("cbNoteIn").value = "";
+  };
+
+  window.runMaskedAadhaarPortal = async () => {
+    const f = document.getElementById("toolMaskFile")?.files?.[0];
+    const out = document.getElementById("toolMaskOut");
+    if (!f) { if (out) out.textContent = "आधार कार्ड फोटो निवडा."; return; }
+    const dataUrl = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(f); });
+    const img = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.src = dataUrl; });
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
+    const yBand = Number(document.getElementById("toolMaskBand")?.value || 72) / 100;
+    ctx.fillStyle = "#0F172A";
+    ctx.fillRect(Math.round(c.width * 0.25), Math.round(c.height * yBand), Math.round(c.width * 0.34), Math.round(c.height * 0.11));
+    ctx.fillStyle = "#FFF"; ctx.font = `bold ${Math.max(12, Math.round(c.width * 0.025))}px sans-serif`;
+    ctx.fillText("XXXX XXXX", Math.round(c.width * 0.27), Math.round(c.height * (yBand + 0.07)));
+    const url = c.toDataURL("image/jpeg", 0.92);
+    if (out) out.innerHTML = `<img src="${url}" style="max-width:100%;max-height:170px;border-radius:8px;border:1px solid #CBD5E1;" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Masked_Aadhaar_${Date.now()}.jpg">⬇️ Masked Aadhaar डाउनलोड</a>`;
+  };
+
+  window.runStampedPhotoPortal = async () => {
+    const f = document.getElementById("toolStampPicFile")?.files?.[0];
+    const nm = (document.getElementById("toolStampName")?.value || "").trim().toUpperCase();
+    const dt = (document.getElementById("toolStampDate")?.value || new Date().toLocaleDateString("en-GB").replace(/\//g, "-")).trim();
+    const bg = document.getElementById("toolStampBg")?.value || "";
+    const out = document.getElementById("toolStampPicOut");
+    if (!f) { if (out) out.textContent = "कृपया पासपोर्ट फोटो निवडा."; return; }
+    const dataUrl = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(f); });
+    const img = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.src = dataUrl; });
+    const c = document.createElement("canvas"); c.width = 413; c.height = 531;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = bg || "#FFFFFF"; ctx.fillRect(0, 0, 413, 531);
+    const hasFooter = !!(nm || dt);
+    const picH = hasFooter ? 430 : 531;
+    const sc = Math.max(413 / img.width, picH / img.height);
+    ctx.drawImage(img, (413 - img.width * sc) / 2, (picH - img.height * sc) / 2, img.width * sc, img.height * sc);
+    if (hasFooter) {
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 430, 413, 101);
+      ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 2; ctx.strokeRect(1, 430, 411, 100);
+      ctx.fillStyle = "#0F172A"; ctx.textAlign = "center";
+      if (nm) { ctx.font = "bold 24px sans-serif"; ctx.fillText(nm.slice(0, 26), 206, 468); }
+      if (dt) { ctx.font = "bold 22px sans-serif"; ctx.fillText(`DOP: ${dt}`, 206, nm ? 506 : 486); }
+    }
+    const url = c.toDataURL("image/jpeg", 0.90);
+    if (out) out.innerHTML = `<img src="${url}" style="max-width:120px;border-radius:8px;border:1px solid #CBD5E1;" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Photo_NameDate_${Date.now()}.jpg">⬇️ भर्ती फोटो डाउनलोड</a>`;
+  };
+
+  window.calcPortalLandAge = () => {
+    const guntha = parseFloat(document.getElementById("toolGunthaIn")?.value || "0") || 0;
+    const dob = document.getElementById("toolAgeDobIn")?.value || "";
+    const out = document.getElementById("toolCalcOut");
+    const parts = [];
+    if (guntha > 0) {
+      const acre = (guntha / 40).toFixed(3);
+      const sqFt = Math.round(guntha * 1089);
+      const hecR = Math.floor(guntha / 100) + " हे. " + Math.round(guntha % 100) + " आर";
+      parts.push(`🌾 <b>${guntha} गुंठे</b> = <b>${acre} एकर</b> • <b>${hecR}</b> • <b>${sqFt} चौ.फूट</b>`);
+    }
+    if (dob) {
+      const b = new Date(dob), now = new Date();
+      let y = now.getFullYear() - b.getFullYear(), m = now.getMonth() - b.getMonth(), d = now.getDate() - b.getDate();
+      if (d < 0) { m--; d += 30; }
+      if (m < 0) { y--; m += 12; }
+      if (!isNaN(y)) parts.push(`🎂 अचूक वय: <b>${y} वर्षे, ${m} महिने, ${d} दिवस</b>`);
+    }
+    if (out) out.innerHTML = parts.join("<br/>") || "गुंठे किंवा जन्मतारीख टाका.";
+  };
+
+  // ==========================================================
+  // 6. INJECT UI BLOCKS CLEANLY ON DOMContentLoaded
   // ==========================================================
   window.addEventListener("DOMContentLoaded", () => {
     const mobIn = document.getElementById("cMob");
@@ -490,6 +590,82 @@
           <div class="dyn-field"><label>दुकानात येण्याची वेळ (असल्यास)</label><select id="selVisitSlot"><option value="">ऑनलाईन (येण्याची गरज नाही)</option><option value="सकाळी १० ते १">सकाळी १० ते १</option><option value="दुपारी २ ते ५">दुपारी २ ते ५</option><option value="संध्याकाळी ५ ते ८">संध्याकाळी ५ ते ८</option></select></div>
         </div>
       </div>`);
+    }
+    const qt = document.getElementById("qtoolsBar");
+    if (qt && !document.getElementById("btnQtoolCallback")) {
+      qt.insertAdjacentHTML("beforeend", `<button id="btnQtoolCallback" type="button" class="qtool" style="background:#FFF7ED;border-color:#EA580C;color:#9A3412;" onclick="document.getElementById('cbLeadModalBg')?.classList.add('open')">📞 मोफत सल्ला / कॉल-बॅक</button><button type="button" class="qtool" style="background:#FAF5FF;border-color:#9333EA;color:#6B21A8;" onclick="document.getElementById('statusHubModalBg')?.classList.add('open')">🔍 स्टेटस तपासा</button><a class="qtool" style="text-decoration:none;background:#ECFDF5;border-color:#059669;color:#065F46;" href="/card" target="_blank">🪪 डिजिटल व्हिजिटिंग कार्ड</a>`);
+    }
+    const toolsCard = document.querySelector("#toolsModalBg .sample-modal-card");
+    if (toolsCard && !document.getElementById("toolMaskFile")) {
+      toolsCard.insertAdjacentHTML("beforeend", `
+        <div style="background:#FFF7ED;border:1px solid #FDBA74;border-radius:11px;padding:10px;margin-top:10px;">
+          <div style="font-weight:900;font-size:13px;color:#9A3412;margin-bottom:4px;">🪪 ३) Masked Aadhaar (सुरक्षित पहिले ८ अंक लपवा)</div>
+          <input id="toolMaskFile" type="file" accept="image/*" style="padding:6px;font-size:12px;" />
+          <select id="toolMaskBand" style="padding:6px;font-size:12px;margin-top:4px;"><option value="72">आधार क्रमांक खालच्या बाजूला (साधारण ७२%)</option><option value="44">आधार मधल्या भागात (४४%)</option><option value="80">PVC कार्ड खालच्या बाजूला (८०%)</option></select>
+          <button type="button" class="btn" style="margin-top:6px;padding:8px;font-size:12px;background:#EA580C;color:#FFF;" onclick="runMaskedAadhaarPortal()">⬛ Masked Aadhaar बनवा</button>
+          <div id="toolMaskOut" style="text-align:center;margin-top:6px;"></div>
+        </div>
+        <div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:11px;padding:10px;margin-top:10px;">
+          <div style="font-weight:900;font-size:13px;color:#1D4ED8;margin-bottom:4px;">📷 ४) भर्ती फोटोवर नाव + तारीख (Name & Date Stamp)</div>
+          <input id="toolStampPicFile" type="file" accept="image/*" style="padding:6px;font-size:12px;" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;">
+            <input id="toolStampName" placeholder="फोटोवर नाव (ENG)" style="padding:6px;font-size:12px;" />
+            <input id="toolStampDate" placeholder="तारीख (DD-MM-YYYY)" style="padding:6px;font-size:12px;" />
+          </div>
+          <select id="toolStampBg" style="padding:6px;font-size:12px;margin-top:4px;"><option value="#FFFFFF">पांढरा बॅकग्राउंड</option><option value="#DBEAFE">फिकट निळा बॅकग्राउंड</option></select>
+          <button type="button" class="btn" style="margin-top:6px;padding:8px;font-size:12px;background:#1D4ED8;color:#FFF;" onclick="runStampedPhotoPortal()">✨ नाव+तारीख फोटो बनवा</button>
+          <div id="toolStampPicOut" style="text-align:center;margin-top:6px;"></div>
+        </div>
+        <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:11px;padding:10px;margin-top:10px;">
+          <div style="font-weight:900;font-size:13px;color:#0b2543;margin-bottom:4px;">🌾 ५) जमीन गुंठे/एकर व वय कॅल्क्युलेटर</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+            <input id="toolGunthaIn" type="number" placeholder="एकूण गुंठे (उदा. 40)" style="padding:6px;font-size:12px;" />
+            <input id="toolAgeDobIn" type="date" style="padding:6px;font-size:12px;" />
+          </div>
+          <button type="button" class="btn" style="margin-top:6px;padding:8px;font-size:12px;background:#0b2543;color:#FFF;" onclick="calcPortalLandAge()">🔢 हिशोब करा</button>
+          <div id="toolCalcOut" style="font-size:12px;margin-top:6px;color:#0F172A;"></div>
+        </div>
+      `);
+    }
+    if (!document.getElementById("cbLeadModalBg")) {
+      document.body.insertAdjacentHTML("beforeend", `
+        <div id="cbLeadModalBg" class="sample-modal-bg" onclick="if(event.target===this)this.classList.remove('open')">
+          <div class="sample-modal-card" style="max-width:440px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:15px;color:#9A3412;">📞 मोफत सल्ला / कागदपत्र तपासणी विनंती</strong>
+              <button type="button" class="back-btn" style="padding:4px 9px;" onclick="document.getElementById('cbLeadModalBg').classList.remove('open')">✕</button>
+            </div>
+            <p style="font-size:12px;color:#475569;margin:0 0 8px;">अर्जाची फी, लागणारे कागदपत्र किंवा पात्रता तपासून घेण्यासाठी नंबर द्या — आमचे केंद्र तुम्हाला कॉल करेल.</p>
+            <input id="cbNameIn" placeholder="तुमचे पूर्ण नाव *" style="margin-bottom:6px;" />
+            <input id="cbMobIn" type="tel" maxlength="10" placeholder="१० अंकी मोबाईल नंबर *" style="margin-bottom:6px;" />
+            <input id="cbSvcIn" placeholder="कोणत्या सेवेबद्दल विचारायचे आहे? (उदा. Farmer ID / दाखला)" style="margin-bottom:6px;" />
+            <input id="cbNoteIn" placeholder="तुमचा प्रश्न (ऐच्छिक)" style="margin-bottom:8px;" />
+            <button type="button" class="btn btn-pay" style="margin:0;" onclick="submitCallbackLead()">📞 मोफत कॉल विनंती पाठवा</button>
+            <div id="cbLeadOut" style="font-size:12px;font-weight:800;margin-top:6px;"></div>
+          </div>
+        </div>
+        <div id="statusHubModalBg" class="sample-modal-bg" onclick="if(event.target===this)this.classList.remove('open')">
+          <div class="sample-modal-card" style="max-width:460px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:15px;color:#6B21A8;">🔍 मोफत सरकारी स्टेटस तपासा</strong>
+              <button type="button" class="back-btn" style="padding:4px 9px;" onclick="document.getElementById('statusHubModalBg').classList.remove('open')">✕</button>
+            </div>
+            <div style="display:grid;gap:7px;font-size:12.5px;">
+              <a class="cat" target="_blank" href="https://pmkisan.gov.in/BeneficiaryStatus_New.aspx" style="text-decoration:none;padding:9px;display:flex;justify-content:space-between;"><span>🌾 PM-KISAN हप्ता स्टेटस</span><b>तपासा ↗</b></a>
+              <a class="cat" target="_blank" href="https://eportal.incometax.gov.in/iec/foservices/#/pre-login/link-aadhaar-status" style="text-decoration:none;padding:9px;display:flex;justify-content:space-between;"><span>🪪 PAN-आधार लिंक स्टेटस</span><b>तपासा ↗</b></a>
+              <a class="cat" target="_blank" href="https://myaadhaar.uidai.gov.in/" style="text-decoration:none;padding:9px;display:flex;justify-content:space-between;"><span>🏦 बँक NPCI / आधार सीडिंग</span><b>तपासा ↗</b></a>
+              <a class="cat" target="_blank" href="https://echallan.parivahan.gov.in/index/accused-challan" style="text-decoration:none;padding:9px;display:flex;justify-content:space-between;"><span>🚨 गाडीचा ई-चलान दंड तपासा</span><b>तपासा ↗</b></a>
+            </div>
+            <div style="margin-top:10px;padding:9px;border-radius:10px;background:#ECFDF5;border:1px solid #86EFAC;font-size:12px;font-weight:800;color:#166534;">
+              ⚠️ काही अडचण / लिंक नसेल तर घरबसल्या दुरुस्त करून घ्या!
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                <button type="button" class="cat act" onclick="document.getElementById('statusHubModalBg').classList.remove('open');jumpService('npci','seed')">🏦 NPCI लिंक ऑर्डर →</button>
+                <button type="button" class="cat act" onclick="document.getElementById('statusHubModalBg').classList.remove('open');jumpService('farmercard','new')">🌾 Farmer ID ऑर्डर →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `);
     }
   });
 })();

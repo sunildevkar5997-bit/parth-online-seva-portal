@@ -61,8 +61,10 @@
       <div class="kpi"><b id="akTot">0</b><span>एकूण अर्ज</span></div>
       <div class="kpi"><b id="akPend" style="color:#D97706;">0</b><span>प्रलंबित</span></div>
       <div class="kpi"><b id="akDone" style="color:#15803D;">0</b><span>पूर्ण अर्ज</span></div>
-      <div class="kpi"><b id="akComm" style="color:#7C3AED;">₹0</b><span>तुमचे कमिशन</span></div>
+      <div class="kpi"><b id="akComm" style="color:#7C3AED;">₹0</b><span>कमिशन (मिळाले / बाकी)</span></div>
     </div>
+
+    <div class="card" id="agPayoutsBox" style="background:#FAF5FF;border-color:#DDD6FE;"></div>
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -72,11 +74,31 @@
       <div id="agOrdersOut" style="margin-top:8px;"></div>
     </div>
   </div>
+  <input id="agResubInp" type="file" accept="application/pdf,image/*" class="hid" onchange="onAgResubFile(this)" />
 
 <script>
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
 let AG_CODE = sessionStorage.getItem("parth_ag_code") || "";
 let AG_PIN = sessionStorage.getItem("parth_ag_pin") || "";
+let AG_RESUB_ID = "";
+
+function pickAgResub(id) { AG_RESUB_ID = id; document.getElementById("agResubInp").click(); }
+function onAgResubFile(inp) {
+  const f = inp.files && inp.files[0]; inp.value = "";
+  if (!f || !AG_RESUB_ID) return;
+  const fr = new FileReader();
+  fr.onload = async () => {
+    const note = prompt("दुरुस्ती टीप लिहा:", "पार्टनरने सुधारित कागदपत्र पुन्हा अपलोड केले") || "सुधारित कागदपत्र अपलोड केले";
+    const r = await fetch("/api/track/resubmit", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: AG_RESUB_ID, note, attachments: [{ name: f.name, mime: f.type || "image/jpeg", dataUrl: fr.result }] })
+    }).then(x => x.json());
+    AG_RESUB_ID = "";
+    alert(r.ok ? "✅ सुधारित कागदपत्र मुख्य केंद्राकडे पाठवले!" : (r.error || "त्रुटी"));
+    if (r.ok) agLogin(true);
+  };
+  fr.readAsDataURL(f);
+}
 
 async function agLogin(silent) {
   const code = (silent ? AG_CODE : agCodeIn.value).trim().toUpperCase();
@@ -99,13 +121,20 @@ async function agLogin(silent) {
   akTot.textContent = j.stats?.total || 0;
   akPend.textContent = j.stats?.pending || 0;
   akDone.textContent = j.stats?.done || 0;
-  akComm.textContent = `₹${j.stats?.commission || 0}`;
+  akComm.textContent = `₹${j.stats?.commission || 0} (जमा ₹${j.stats?.paidOut || 0} / बाकी ₹${j.stats?.pendingPayout || 0})`;
+  const pays = Array.isArray(j.payouts) ? j.payouts : [];
+  agPayoutsBox.innerHTML = `<div style="font-weight:900;font-size:13px;color:#6B21A8;margin-bottom:4px;">💳 कमिशन पेआउट हिशोब • जमा: ₹${j.stats?.paidOut || 0} • बाकी: <b style="color:#DC2626;">₹${j.stats?.pendingPayout || 0}</b></div>` +
+    (pays.length ? pays.map(p => `<div style="font-size:12px;border-top:1px dashed #DDD6FE;padding:3px 0;">✅ ₹${p.amount} — ${esc(p.note)} (${new Date(p.ts).toLocaleDateString("en-IN")})</div>`).join("") : `<div style="font-size:12px;color:#64748B;">अद्याप कोणतेही पेआउट नोंद नाही.</div>`);
   const ords = Array.isArray(j.orders) ? j.orders : [];
   agOrdersOut.innerHTML = ords.length ? ords.map(o => `
     <div class="ord" style="border-left-color:${o.status === "Done" ? "#15803D" : (o.status === "Reverted" ? "#EA580C" : "#D97706")};">
       <div style="font-weight:900;font-size:14px;">#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate})</div>
       <div style="font-size:12px;margin-top:2px;">👤 ${esc(o.customerName)} (${esc(o.mobile)}) • स्थिती: <b>${esc(o.status)}</b> • कमिशन: <b style="color:#7C3AED;">₹${o.agentComm || 0}</b></div>
-      ${o.hasReadyPdf ? `<a class="btn btn-g" style="margin-top:6px;padding:6px 10px;font-size:12px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(o.token)}">⬇️ तयार PDF डाउनलोड</a>` : ""}
+      ${o.statusNote ? `<div style="font-size:11.5px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+        ${o.hasReadyPdf ? `<a class="btn btn-g" style="padding:6px 10px;font-size:12px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(o.token)}">⬇️ तयार PDF डाउनलोड</a>` : ""}
+        ${o.status === "Reverted" ? `<button type="button" class="btn btn-o" style="padding:6px 10px;font-size:12px;" onclick="pickAgResub('${esc(o.id)}')">📤 पुन्हा कागदपत्र जोडा</button>` : ""}
+      </div>
     </div>
   `).join("") : `<div style="color:#64748B;font-size:13px;padding:10px 0;">अद्याप या कोडवरून कोणताही अर्ज नाही.</div>`;
 }

@@ -33,9 +33,13 @@
       <div class="shop" id="dShop">🪪 PARTH ONLINE SEVA</div>
       <div style="font-size:13px;color:#CBD5E1;font-weight:700;">लाईव्ह टोकन व काम स्थिती डिस्प्ले</div>
     </div>
-    <div class="clock" id="dClock">--:--</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button id="btnTvVoice" type="button" onclick="toggleTvVoice()" style="border:1px solid #86EFAC;background:#15803D;color:#FFF;padding:7px 12px;border-radius:999px;font-weight:900;cursor:pointer;">🔊 आवाज: चालू</button>
+      <div class="clock" id="dClock">--:--</div>
+    </div>
   </header>
   <div class="banner" id="dBanner">📢 कृपया तुमचा टोकन क्रमांक तपासून तयार झाल्यावर काउंटरवरून कागदपत्रे घ्या!</div>
+  <div class="banner" id="dRatesTicker" style="background:#0F172A;color:#86EFAC;font-size:15px;padding:7px 16px;">📄 आमच्या केंद्रावरील जलद सेवा व दर: लोड होत आहे...</div>
   <main>
     <section class="col col-ready">
       <h2><span>✅ तयार टोकन (घेऊन जा)</span><span id="cntReady" style="background:#16A34A;padding:2px 10px;border-radius:999px;font-size:15px;">0</span></h2>
@@ -48,12 +52,32 @@
   </main>
   <footer id="dFooter">🌐 घरबसल्या ऑनलाईन अर्ज व ट्रॅकिंगसाठी आमच्या पोर्टलचा वापर करा</footer>
   <script>
+    let TV_VOICE = true, ANNOUNCED = new Set(), PROMO_RATES = [], PROMO_IDX = 0;
+    function toggleTvVoice() {
+      TV_VOICE = !TV_VOICE;
+      document.getElementById("btnTvVoice").textContent = TV_VOICE ? "🔊 आवाज: चालू" : "🔇 आवाज: बंद";
+      document.getElementById("btnTvVoice").style.background = TV_VOICE ? "#15803D" : "#475569";
+    }
+    function speakReadyToken(tok) {
+      if (!TV_VOICE || !("speechSynthesis" in window)) return;
+      try {
+        const u = new SpeechSynthesisUtterance(`टोकन क्रमांक ${String(tok).replace(/WEB-/i, "वेब ")}, तयार आहे. कृपया काउंटरवरून घेऊन जा.`);
+        u.lang = "mr-IN"; u.rate = 0.92;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
     function tickClock() {
       const d = new Date();
       document.getElementById("dClock").textContent = d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
     tickClock();
     setInterval(tickClock, 1000);
+    setInterval(() => {
+      if (!PROMO_RATES.length) return;
+      const it = PROMO_RATES[PROMO_IDX % PROMO_RATES.length];
+      PROMO_IDX++;
+      document.getElementById("dRatesTicker").textContent = `✨ सेवा व दर: ${it.ic || "📄"} ${it.lbl} — फक्त ₹${it.rate}  |  📲 घरबसल्या अर्जासाठी /card पहा`;
+    }, 3500);
     const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
     async function pullDisplay() {
       try {
@@ -61,9 +85,17 @@
         if (!j || !j.ok) return;
         document.getElementById("dShop").textContent = "🪪 " + (j.shop || "PARTH ONLINE SEVA");
         if (j.banner) document.getElementById("dBanner").textContent = j.banner;
+        if (Array.isArray(j.promoRates)) PROMO_RATES = j.promoRates;
         document.getElementById("dFooter").textContent = `🌐 ऑनलाइन पोर्टल: ${location.origin}${j.phone ? " • 📞 संपर्क: " + j.phone : ""}`;
         const ready = Array.isArray(j.readyTokens) ? j.readyTokens : [];
         const proc = Array.isArray(j.nowServing) ? j.nowServing : [];
+        const initLoad = ANNOUNCED.size === 0;
+        ready.forEach((x) => {
+          if (!ANNOUNCED.has(x.token)) {
+            ANNOUNCED.add(x.token);
+            if (!initLoad) speakReadyToken(x.token);
+          }
+        });
         document.getElementById("cntReady").textContent = String(ready.length);
         document.getElementById("cntProc").textContent = String(proc.length);
         document.getElementById("readyGrid").innerHTML = ready.length
