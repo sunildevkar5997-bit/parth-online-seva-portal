@@ -253,10 +253,11 @@
       <div id="gatWrap" class="hid">
         <div class="sec-bar">🌾 शेतकरी / ७/१२ गट तपशील</div>
         <div class="geo-col-grid">
+          <div class="dyn-field"><label>राज्य *</label><select id="cGatState"></select></div>
           <div class="dyn-field"><label>जिल्हा *</label><input id="cGatDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cGatTal.value)" /></div>
           <div class="dyn-field"><label>तालुका *</label><input id="cGatTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cGatDist.value,this.value)" /></div>
           <div class="dyn-field"><label class="lbl-tools"><span>गाव *</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cGatVil')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cGatVil')">🎤</button></span></label><input id="cGatVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /></div>
-          <div class="dyn-field"><label id="gatLbl">सर्व्हे / गट क्रमांक *</label><input id="cGat" placeholder="उदा. ११४/२ किंवा ९५५" /></div>
+          <div class="dyn-field dyn-full"><label id="gatLbl">सर्व्हे / गट क्रमांक *</label><input id="cGat" placeholder="उदा. ११४/२ किंवा ९५५" /></div>
         </div>
         <div style="display:flex;gap:5px;margin-top:6px;">
           <input id="cGatExtraIn" placeholder="आणखी गट क्र. जोडा (उदा. 955)" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" />
@@ -266,13 +267,14 @@
       <div id="landBox" class="land-box hid">
         <div id="landSecBar" class="sec-bar">📜 महाभूलेख तपशील (७/१२ व ८-अ)</div>
         <div class="dyn-grid">
-          <div class="dyn-field"><label>राज्य *</label><select id="lState" onchange="onLandStateChg()"><option value="महाराष्ट्र">महाराष्ट्र</option><option value="इतर राज्य">इतर राज्य</option></select></div>
-          <div class="dyn-field"><label>विभाग *</label><select id="lDiv" onchange="onLandDivChg()"></select></div>
-          <div id="lCustomStateWrap" class="dyn-field dyn-full hid"><label>राज्याचे नाव *</label><input id="lStateCust" placeholder="राज्याचे नाव टाका" oninput="updateLandPreview()" /></div>
-          <div class="dyn-field"><label>जिल्हा *</label><select id="lDist" onchange="onLandDistChg()"></select></div>
-          <div class="dyn-field"><label>तालुका *</label><select id="lTal" onchange="onLandTalChg()"></select></div>
+          <div class="dyn-field"><label>राज्य *</label><select id="lState" onchange="onLandStateChg()"><option value="महाराष्ट्र">महाराष्ट्र</option></select></div>
+          <div id="lDivWrap" class="dyn-field"><label>विभाग *</label><select id="lDiv" onchange="onLandDivChg()"></select></div>
+          <div id="lDistWrap" class="dyn-field"><label>जिल्हा *</label><select id="lDist" onchange="onLandDistChg()"></select></div>
+          <div id="lTalWrap" class="dyn-field"><label>तालुका *</label><select id="lTal" onchange="onLandTalChg()"></select></div>
+          <div id="lOtherDistWrap" class="dyn-field hid"><label>जिल्हा नाव *</label><input id="lOtherDist" placeholder="उदा. बेळगाव / सूरत" oninput="updateLandPreview()" /></div>
+          <div id="lOtherTalWrap" class="dyn-field hid"><label>तालुका नाव *</label><input id="lOtherTal" placeholder="तालुक्याचे नाव लिहा *" oninput="updateLandPreview()" /></div>
           <div id="lCustomTalWrap" class="dyn-field dyn-full hid"><label>तालुक्याचे नाव लिहा *</label><input id="lTalCust" placeholder="तालुक्याचे नाव लिहा *" oninput="updateLandPreview()" /></div>
-          <div class="dyn-field"><label>गाव निवडा (यादी)</label><select id="lVilSel" class="hid" onchange="onPickVilSel(this)"></select></div>
+          <div id="lVilSelWrap" class="dyn-field"><label>गाव निवडा (यादी)</label><select id="lVilSel" class="hid" onchange="onPickVilSel(this)"></select></div>
           <div class="dyn-field"><label class="lbl-tools"><span>किंवा गावाचे नाव लिहा *</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('lVil');updateLandPreview();">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('lVil')">🎤</button></span></label><input id="lVil" placeholder="उदा. काळमवाडी" oninput="updateLandPreview()" /></div>
           <div class="dyn-field dyn-full">
             <label>शोध प्रकार निवडा *</label>
@@ -294,10 +296,11 @@
       </div>
       <div id="addrWrap">
         <div class="geo-col-grid">
-          <div><label>जिल्हा</label><input id="cAddrDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cAddrTal.value)" /></div>
-          <div><label>तालुका</label><input id="cAddrTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cAddrDist.value,this.value)" /></div>
-          <div><label class="lbl-tools"><span>गाव / शहर</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cAddrVil')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cAddrVil')">🎤</button></span></label><input id="cAddrVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /></div>
-          <div><label>Pin Code</label><input id="cAddrPin" type="tel" maxlength="6" placeholder="415409" /></div>
+          <div class="dyn-field"><label>Pin Code</label><input id="cAddrPin" type="tel" maxlength="6" placeholder="415409" /></div>
+          <div class="dyn-field"><label>राज्य</label><select id="cAddrState"></select></div>
+          <div class="dyn-field"><label>जिल्हा</label><input id="cAddrDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cAddrTal.value)" /></div>
+          <div class="dyn-field"><label>तालुका</label><input id="cAddrTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cAddrDist.value,this.value)" /></div>
+          <div class="dyn-field dyn-full"><label class="lbl-tools"><span>गाव / शहर</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cAddrVil')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cAddrVil')">🎤</button></span></label><input id="cAddrVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /></div>
         </div>
         <label class="lbl-tools" style="margin-top:6px;"><span>घर क्र. / गल्ली / संपूर्ण पत्ता</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cAddr')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cAddr')">🎤</button></span></label><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" />
       </div>
@@ -794,8 +797,69 @@ let MH_GEO = { "पुणे विभाग": { "सांगली": ["वा�
 let MH_VILS = {};
 let LAND_SB = "सर्व्हे / गट क्र.";
 
+const INDIA_STATES = [
+  "महाराष्ट्र", "कर्नाटक", "गुजरात", "गोवा", "तेलंगणा", "मध्य प्रदेश", "आंध्र प्रदेश",
+  "तामिळनाडू", "केरळ", "राजस्थान", "उत्तर प्रदेश", "बिहार", "झारखंड", "छत्तीसगड",
+  "ओडिशा", "पश्चिम बंगाल", "पंजाब", "हरियाणा", "उत्तराखंड", "हिमाचल प्रदेश",
+  "आसाम", "अरुणाचल प्रदेश", "मणिपूर", "मेघालय", "मिझोरम", "नागालँड", "सिक्कीम", "त्रिपुरा",
+  "दिल्ली (NCT)", "चंदीगड", "पुद्दुचेरी", "जम्मू आणि काश्मीर", "लडाख",
+  "अंदमान आणि निकोबार", "दादरा नगर हवेली व दमण दीव", "लक्षद्वीप"
+];
+const EN_TO_MR_DIST = {
+  sangli:"सांगली", kolhapur:"कोल्हापूर", satara:"सातारा", pune:"पुणे", solapur:"सोलापूर",
+  mumbai:"मुंबई शहर", "mumbai suburban":"मुंबई उपनगर", thane:"ठाणे", palghar:"पालघर", raigad:"रायगड",
+  ratnagiri:"रत्नागिरी", sindhudurg:"सिंधुदुर्ग", nashik:"नाशिक", dhule:"धुळे", nandurbar:"नंदुरबार",
+  jalgaon:"जळगाव", ahmednagar:"अहमदनगर", ahilyanagar:"अहमदनगर", aurangabad:"छत्रपती संभाजीनगर",
+  "chhatrapati sambhajinagar":"छत्रपती संभाजीनगर", jalna:"जालना", beed:"बीड", osmanabad:"धाराशिव",
+  dharashiv:"धाराशिव", latur:"लातूर", nanded:"नांदेड", parbhani:"परभणी", hingoli:"हिंगोली",
+  akola:"अकोला", amravati:"अमरावती", buldhana:"बुलढाणा", washim:"वाशिम", yavatmal:"यवतमाळ",
+  nagpur:"नागपूर", wardha:"वर्धा", bhandara:"भंडारा", gondia:"गोंदिया", chandrapur:"चंद्रपूर", gadchiroli:"गडचिरोली"
+};
 function normTal(s) {
-  return String(s || "").split("(")[0].trim().replace(/\s+/g, "").replace(/ू/g, "ु").replace(/ी/g, "ि").replace(/ई/g, "इ").replace(/े/g, "ा").replace(/ळ्/g, "ळ").replace(/ड/g, "ल").replace(/ळ/g, "ल");
+  return String(s || "").split("(")[0].trim()
+    .replace(/[\s\u0902\u0903\u094d\u093e-\u094c\u0951-\u0954]/g, "")
+    .replace(/ळ/g, "ल").replace(/द/g, "ड").replace(/श|ष/g, "स").replace(/ख/g, "क").replace(/घ/g, "ग")
+    .replace(/(.)\1+/g, "$1");
+}
+function getAllMhDistricts() {
+  const out = [];
+  for (const div of Object.keys(MH_GEO || {})) {
+    Object.keys(MH_GEO[div] || {}).forEach((d) => { if (!out.includes(d)) out.push(d); });
+  }
+  return out;
+}
+function getMhTalukasByDist(dist) {
+  if (!dist) return [];
+  for (const div of Object.keys(MH_GEO || {})) {
+    if (Array.isArray(MH_GEO[div]?.[dist])) return MH_GEO[div][dist];
+  }
+  return [];
+}
+function matchMhDistrict(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const all = getAllMhDistricts();
+  if (all.includes(s)) return s;
+  const enHit = EN_TO_MR_DIST[s.toLowerCase()];
+  if (enHit && all.includes(enHit)) return enHit;
+  return all.find((d) => d.toLowerCase() === s.toLowerCase()) || "";
+}
+function matchMhTaluka(dist, raw) {
+  const tals = getMhTalukasByDist(dist);
+  const s = String(raw || "").trim();
+  if (!s || !tals.length) return "";
+  if (tals.includes(s)) return s;
+  const ns = normTal(s);
+  if (ns) {
+    const ntHit = tals.find((t) => normTal(t) === ns);
+    if (ntHit) return ntHit;
+  }
+  if (/^[a-zA-Z\s-]+$/.test(s) && typeof translitEnToMr === "function") {
+    const mr = normTal(translitEnToMr(s));
+    const tHit = tals.find((t) => normTal(t) === mr || normTal(t).startsWith(mr.slice(0, 3)));
+    if (tHit) return tHit;
+  }
+  return "";
 }
 function findTalVillages(dist, tal) {
   const dm = MH_VILS[dist];
@@ -861,23 +925,39 @@ function updateGeoTalDatalist(distVal) {
   dlTal.innerHTML = uniq.map((t) => `<option value="${escAttr(t)}"></option>`).join("");
   updateGeoVilDatalist(distVal, "");
 }
+function populateAllIndiaStates() {
+  const optHtml = INDIA_STATES.map((st) => `<option value="${escAttr(st)}">${escAttr(st)}</option>`).join("");
+  ["lState", "cGatState", "cAddrState"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value || "महाराष्ट्र";
+    el.innerHTML = optHtml;
+    el.value = INDIA_STATES.includes(prev) ? prev : "महाराष्ट्र";
+  });
+}
 function initLandGeo() {
+  populateAllIndiaStates();
   const divs = Object.keys(MH_GEO);
   lDiv.innerHTML = divs.map((d) => `<option value="${d}">${d}</option>`).join("");
   if (MH_GEO["पुणे विभाग"]) lDiv.value = "पुणे विभाग";
-  const allDists = [];
-  for (const div of divs) {
-    Object.keys(MH_GEO[div] || {}).forEach((d) => { if (!allDists.includes(d)) allDists.push(d); });
-  }
+  const allDists = getAllMhDistricts();
   const dlDist = document.getElementById("mhGeoDistList");
   if (dlDist) dlDist.innerHTML = allDists.map((d) => `<option value="${escAttr(d)}"></option>`).join("");
   updateGeoTalDatalist("सांगली");
   onLandDivChg();
+  if (typeof dynServiceFieldsWrap !== "undefined" && typeof getActiveCard === "function") {
+    try { renderDynServiceFields(getActiveCard()); } catch {}
+  }
 }
 function onLandStateChg() {
   const isMh = lState.value === "महाराष्ट्र";
+  if (typeof lDivWrap !== "undefined") lDivWrap.className = isMh ? "dyn-field" : "dyn-field hid";
+  if (typeof lDistWrap !== "undefined") lDistWrap.className = isMh ? "dyn-field" : "dyn-field hid";
+  if (typeof lTalWrap !== "undefined") lTalWrap.className = isMh ? "dyn-field" : "dyn-field hid";
+  if (typeof lVilSelWrap !== "undefined") lVilSelWrap.className = isMh ? "dyn-field" : "dyn-field hid";
+  if (typeof lOtherDistWrap !== "undefined") lOtherDistWrap.className = isMh ? "dyn-field hid" : "dyn-field";
+  if (typeof lOtherTalWrap !== "undefined") lOtherTalWrap.className = isMh ? "dyn-field hid" : "dyn-field";
   lDiv.disabled = !isMh; lDist.disabled = !isMh; lTal.disabled = !isMh;
-  lCustomStateWrap.className = isMh ? "hid" : "";
   populateLandVillages();
   updateLandPreview();
 }
@@ -893,7 +973,7 @@ function onLandDistChg() {
   onLandTalChg();
 }
 function onLandTalChg() {
-  lCustomTalWrap.className = lTal.value === "__custom__" ? "" : "hid";
+  if (typeof lCustomTalWrap !== "undefined") lCustomTalWrap.className = (lState.value === "महाराष्ट्र" && lTal.value === "__custom__") ? "dyn-field dyn-full" : "dyn-field dyn-full hid";
   lVil.value = "";
   populateLandVillages();
   updateLandPreview();
@@ -902,16 +982,18 @@ function setLandSearch(sb) {
   LAND_SB = sb;
   sbGat.className = "tab" + (sb === "सर्व्हे / गट क्र." ? " act" : "");
   sbKhata.className = "tab" + (sb === "खाते क्रमांक" ? " act" : "");
-  lQueryLbl.textContent = sb === "खाते क्रमांक" ? "६) ८-अ खाते क्रमांक किंवा पहिले नाव *" : "६) सर्व्हे क्र. / गट क्रमांक टाका *";
+  lQueryLbl.textContent = sb === "खाते क्रमांक" ? "८-अ खाते क्रमांक किंवा पहिले नाव *" : "सर्व्हे क्र. / गट क्रमांक टाका *";
   lQuery.placeholder = sb === "खाते क्रमांक" ? "उदा. खाते क्र. 412 किंवा नाव" : "उदा. 114/2 किंवा 955, 979";
   updateLandPreview();
 }
 function getLandFields() {
-  const st = lState.value === "महाराष्ट्र" ? "महाराष्ट्र" : (lStateCust.value.trim() || "इतर राज्य");
-  const tal = lTal.value === "__custom__" ? lTalCust.value.trim() : lTal.value;
+  const st = lState.value || "महाराष्ट्र";
+  const isMh = st === "महाराष्ट्र";
+  const tal = isMh ? (lTal.value === "__custom__" ? lTalCust.value.trim() : lTal.value) : (typeof lOtherTal !== "undefined" ? lOtherTal.value.trim() : "");
+  const dist = isMh ? lDist.value : (typeof lOtherDist !== "undefined" ? lOtherDist.value.trim() : "");
   return {
-    state: st, division: st === "महाराष्ट्र" ? lDiv.value : "",
-    district: st === "महाराष्ट्र" ? lDist.value : "",
+    state: st, division: isMh ? lDiv.value : "",
+    district: dist,
     taluka: tal, village: lVil.value.trim(), searchBy: LAND_SB, query: lQuery.value.trim()
   };
 }
@@ -1798,13 +1880,25 @@ const fArea = (k, l, ph = "", req = false) => ({ k, l, t: "textarea", ph, req, f
 const fChk = (k, l) => ({ k, l, t: "checkbox", full: true });
 const fGeoCols = (opts = {}) => {
   const r = opts.req !== false;
-  const list = [
-    fTxt("district", opts.distLbl || (r ? "जिल्हा *" : "जिल्हा"), "उदा. सांगली", r),
-    fTxt("taluka", opts.talLbl || (r ? "तालुका *" : "तालुका"), "उदा. वाळवा", r),
-    fTxt("village", opts.vilLbl || (r ? "गाव / शहर *" : "गाव / शहर"), "उदा. काळमवाडी", r)
-  ];
-  if (opts.gat) list.push(fTxt("gatNo", opts.gatLbl || (r ? "सर्व्हे / गट क्रमांक *" : "सर्व्हे / गट क्रमांक"), opts.gatPh || "उदा. 114/2 किंवा 955", r));
-  if (opts.pin) list.push(fTel("pincode", opts.pinLbl || (opts.pinReq === false ? "Pin Code" : "Pin Code *"), "415409", 6, opts.pinReq !== false));
+  const list = [];
+  if (opts.pin && !opts.gat) {
+    list.push(
+      fTel("pincode", opts.pinLbl || (opts.pinReq === false ? "Pin Code" : "Pin Code *"), "415409", 6, opts.pinReq !== false),
+      fSel("state", opts.stateLbl || (r ? "राज्य *" : "राज्य"), INDIA_STATES, r),
+      fTxt("district", opts.distLbl || (r ? "जिल्हा *" : "जिल्हा"), "उदा. सांगली", r),
+      fTxt("taluka", opts.talLbl || (r ? "तालुका *" : "तालुका"), "उदा. वाळवा", r),
+      fTxt("village", opts.vilLbl || (r ? "गाव / शहर *" : "गाव / शहर"), "उदा. काळमवाडी", r, true)
+    );
+  } else {
+    list.push(
+      fSel("state", opts.stateLbl || (r ? "राज्य *" : "राज्य"), INDIA_STATES, r),
+      fTxt("district", opts.distLbl || (r ? "जिल्हा *" : "जिल्हा"), "उदा. सांगली", r),
+      fTxt("taluka", opts.talLbl || (r ? "तालुका *" : "तालुका"), "उदा. वाळवा", r),
+      fTxt("village", opts.vilLbl || (r ? "गाव / शहर *" : "गाव / शहर"), "उदा. काळमवाडी", r)
+    );
+  }
+  if (opts.gat) list.push(fTxt("gatNo", opts.gatLbl || (r ? "सर्व्हे / गट क्रमांक *" : "सर्व्हे / गट क्रमांक"), opts.gatPh || "उदा. 114/2 किंवा 955", r, true));
+  if (opts.pin && opts.gat) list.push(fTel("pincode", opts.pinLbl || (opts.pinReq === false ? "Pin Code" : "Pin Code *"), "415409", 6, opts.pinReq !== false, true));
   if (opts.addr !== false) list.push(fArea("address", opts.addrLbl || (opts.addrReq ? "घर क्र. / गल्ली / संपूर्ण पत्ता *" : "घर क्र. / गल्ली / सविस्तर पत्ता"), opts.addrPh || "घर क्र., वार्ड, गल्ली किंवा सविस्तर पत्ता", !!opts.addrReq));
   return list;
 };
@@ -1843,16 +1937,17 @@ const PAN_REG_SECTIONS = (modeKind) => {
           "Voter ID Card (मतदार कार्ड)",
           "Marriage Certificate (लग्न दाखला)"
         ], true),
-        fSel("dispatchState", "Dispatch State *", ["Maharashtra", "Karnataka", "Gujarat", "Goa", "Telangana", "Madhya Pradesh", "Other State"], true),
+        fSel("dispatchState", "Dispatch State *", INDIA_STATES, true),
         fEmail("email", "Email ID (e-PAN मिळण्यासाठी) *", true),
         fTel("aadhaarNo", "Aadhaar Number (१२ अंकी) *", "1234 5678 9012", 14, true),
-        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी)", "10 अंकी नंबर", 10, false),
-        fTel("pincode", "Pin Code (As Per Aadhaar) *", "415409", 6, true, true)
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी)", "10 अंकी नंबर", 10, false)
       ]
     },
     {
       title: "ADDRESS DETAILS (आधारप्रमाणे पत्ता — स्वतंत्र रकाने)",
       fields: [
+        fTel("pincode", "Pin Code (As Per Aadhaar) *", "415409", 6, true),
+        fSel("state", "राज्य (State) *", INDIA_STATES, true),
         fTxt("cityDist", "जिल्हा (District) *", "उदा. सांगली", true),
         fTxt("area", "तालुका (Taluka) *", "उदा. वाळवा", true),
         fTxt("building", "गाव / इमारतीचे नाव (Village) *", "उदा. काळमवाडी", true),
@@ -1987,10 +2082,11 @@ const FORM_SCHEMAS = {
         fields: [
           fTxt("resAddrEng", "Full Address (English) *", "Enter residential address", true),
           fTxt("resAddrMr", "पत्ता (मराठी भाषेत)", "राहता पत्ता मराठीत", false),
+          fTel("resPin", "Pin Code *", "415409", 6, true),
+          fSel("resState", "State (राज्य) *", INDIA_STATES, true),
           fTxt("resDist", "District (जिल्हा) *", "उदा. सांगली", true),
           fTxt("resTal", "Taluka (तालुका) *", "उदा. वाळवा / मिरज", true),
-          fTxt("resVillage", "Village / City (गाव / शहर) *", "उदा. काळमवाडी", true),
-          fTel("resPin", "Pin Code *", "415409", 6, true)
+          fTxt("resVillage", "Village / City (गाव / शहर) *", "उदा. काळमवाडी", true, true)
         ]
       },
       {
@@ -1999,10 +2095,11 @@ const FORM_SCHEMAS = {
           fChk("sameAsRes", "Residence same as shop address (रहिवासी पत्ताच दुकानाचा पत्ता आहे)"),
           fTxt("shopAddrEng", "Shop Full Address (English) *", "Enter shop address", true),
           fTxt("shopAddrMr", "दुकानाचा पत्ता (मराठी भाषेत)", "दुकानाचा पत्ता मराठीत", false),
+          fTel("shopPin", "Shop Pin Code *", "415409", 6, true),
+          fSel("shopState", "Shop State (राज्य) *", INDIA_STATES, true),
           fTxt("shopDist", "Shop District (जिल्हा) *", "उदा. सांगली", true),
           fTxt("shopTal", "Shop Taluka (तालुका) *", "उदा. वाळवा / मिरज", true),
-          fTxt("shopVillage", "Shop Village / City (गाव / शहर) *", "उदा. काळमवाडी", true),
-          fTel("shopPin", "Shop Pin Code *", "415409", 6, true)
+          fTxt("shopVillage", "Shop Village / City (गाव / शहर) *", "उदा. काळमवाडी", true, true)
         ]
       },
       {
@@ -2199,9 +2296,10 @@ const FORM_SCHEMAS = {
         fSel("corrItems", "काय दुरुस्ती / बदल करायचा? *", ["नाव दुरुस्ती", "पत्ता / मतदारसंघ बदल", "जन्मतारीख / वय", "फोटो बदल", "नातेवाईक नाव"], true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "OTP मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
+        fSel("state", "राज्य", INDIA_STATES, false),
         fTxt("district", "जिल्हा", "उदा. सांगली", false),
         fTxt("taluka", "तालुका", "उदा. वाळवा", false),
-        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false, true),
+        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false),
         fArea("address", "दुरुस्त करायचा अचूक तपशील / नवीन पत्ता *", "नवीन पत्ता किंवा बरोबर स्पेलिंग लिहा", true)
       ]
     }]
@@ -2215,9 +2313,10 @@ const FORM_SCHEMAS = {
         fDate("dob", "जन्मतारीख / वय *", true),
         fTel("aadhaarNo", "आधार क्र. (असल्यास)", "1234 5678 9012", 14, false),
         fTxt("assembly", "विधानसभा मतदारसंघ *", "उदा. इस्लामपूर", true),
+        fSel("state", "राज्य *", INDIA_STATES, true),
         fTxt("district", "जिल्हा *", "उदा. सांगली", true),
         fTxt("taluka", "तालुका *", "उदा. वाळवा", true),
-        fTxt("village", "गावाचे नाव *", "उदा. काळमवाडी", true, true)
+        fTxt("village", "गावाचे नाव *", "उदा. काळमवाडी", true)
       ]
     }]
   },
@@ -2242,9 +2341,10 @@ const FORM_SCHEMAS = {
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
         fDate("dob", "जन्मतारीख", false),
         fSel("gender", "Gender", ["Male", "Female", "Other"], false),
+        fSel("state", "राज्य", INDIA_STATES, false),
         fTxt("district", "जिल्हा", "उदा. सांगली", false),
         fTxt("taluka", "तालुका", "उदा. वाळवा", false),
-        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false, true)
+        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false)
       ]
     }]
   },
@@ -2305,10 +2405,11 @@ const FORM_SCHEMAS = {
         fTxt("fatherName", "C/O नाव (वडील / पती) *", "Care Of Name", true, true),
         fTxt("houseNo", "House / Flat / घर क्र. *", "घर क्र.", true),
         fTxt("street", "रस्ता / गल्ली / पोस्ट ऑफिस *", "रस्ता / वार्ड", true),
+        fTel("pincode", "नवीन पत्ता Pin Code *", "415409", 6, true),
+        fSel("state", "राज्य *", INDIA_STATES, true),
         fTxt("district", "जिल्हा *", "उदा. सांगली", true),
         fTxt("taluka", "तालुका *", "उदा. वाळवा", true),
-        fTxt("village", "गाव / शहर *", "उदा. काळमवाडी", true),
-        fTel("pincode", "नवीन पत्ता Pin Code *", "415409", 6, true)
+        fTxt("village", "गाव / शहर *", "उदा. काळमवाडी", true, true)
       ]
     }]
   },
@@ -2355,9 +2456,10 @@ const FORM_SCHEMAS = {
         fSel("relType", "कुटुंबप्रमुखाशी नाते *", ["मुलगा / मुलगी (Child)", "पत्नी (Wife)", "सून / इतर (Other)"], true),
         fTel("aadhaarNo", "नवीन सदस्याचा आधार क्र. *", "1234 5678 9012", 14, true),
         fTxt("fpsNo", "स्वस्त धान्य दुकान क्र. (FPS No.)", "उदा. 270123 / दुकानदार नाव"),
+        fSel("state", "राज्य", INDIA_STATES, false),
         fTxt("district", "जिल्हा", "उदा. सांगली", false),
         fTxt("taluka", "तालुका", "उदा. वाळवा", false),
-        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false, true)
+        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false)
       ]
     }]
   },
@@ -2697,13 +2799,69 @@ function onDynFieldInput(k, val) {
   }
   if (k === "sameAsRes") {
     if (val) {
-      ["Eng", "Mr", "Dist", "Tal", "Village", "Pin"].forEach((sfx) => {
+      ["Eng", "Mr", "State", "Dist", "Tal", "Village", "Pin"].forEach((sfx) => {
         DYN_VALS["shop" + (sfx === "Eng" ? "AddrEng" : sfx === "Mr" ? "AddrMr" : sfx)] =
           DYN_VALS["res" + (sfx === "Eng" ? "AddrEng" : sfx === "Mr" ? "AddrMr" : sfx)] || "";
       });
       renderDynServiceFields(getActiveCard());
     }
   }
+}
+const GEO_GRP_FOR_KEY = {
+  state: ["state", "district", "taluka", "village"],
+  district: ["state", "district", "taluka", "village"],
+  taluka: ["state", "district", "taluka", "village"],
+  village: ["state", "district", "taluka", "village"],
+  cityDist: ["state", "cityDist", "area", "building"],
+  area: ["state", "cityDist", "area", "building"],
+  building: ["state", "cityDist", "area", "building"],
+  resState: ["resState", "resDist", "resTal", "resVillage"],
+  resDist: ["resState", "resDist", "resTal", "resVillage"],
+  resTal: ["resState", "resDist", "resTal", "resVillage"],
+  resVillage: ["resState", "resDist", "resTal", "resVillage"],
+  shopState: ["shopState", "shopDist", "shopTal", "shopVillage"],
+  shopDist: ["shopState", "shopDist", "shopTal", "shopVillage"],
+  shopTal: ["shopState", "shopDist", "shopTal", "shopVillage"],
+  shopVillage: ["shopState", "shopDist", "shopTal", "shopVillage"],
+  birthDistrict: ["__mh__", "birthDistrict", "birthTaluka", "birthVillage"],
+  birthTaluka: ["__mh__", "birthDistrict", "birthTaluka", "birthVillage"],
+  birthVillage: ["__mh__", "birthDistrict", "birthTaluka", "birthVillage"],
+  nativeDistrict: ["__mh__", "nativeDistrict", "nativeTaluka", "nativeVillage"],
+  nativeTaluka: ["__mh__", "nativeDistrict", "nativeTaluka", "nativeVillage"],
+  nativeVillage: ["__mh__", "nativeDistrict", "nativeTaluka", "nativeVillage"]
+};
+function getGeoGroupState(k) {
+  const grp = GEO_GRP_FOR_KEY[k] || ["state", "district", "taluka", "village"];
+  if (grp[0] === "__mh__") return "महाराष्ट्र";
+  return DYN_VALS[grp[0]] || "महाराष्ट्र";
+}
+function onGeoDynSelect(k, v) {
+  const grp = GEO_GRP_FOR_KEY[k] || ["state", "district", "taluka", "village"];
+  if (v === "__custom__") {
+    DYN_VALS[k + "__cust"] = true;
+    DYN_VALS[k] = "";
+    renderDynServiceFields(getActiveCard());
+    setTimeout(() => document.getElementById("df_" + k)?.focus?.(), 20);
+    return;
+  }
+  DYN_VALS[k + "__cust"] = false;
+  onDynFieldInput(k, v);
+  if (k === grp[0]) {
+    DYN_VALS[grp[1]] = ""; DYN_VALS[grp[2]] = ""; DYN_VALS[grp[3]] = "";
+    DYN_VALS[grp[1] + "__cust"] = false; DYN_VALS[grp[2] + "__cust"] = false; DYN_VALS[grp[3] + "__cust"] = false;
+  } else if (k === grp[1]) {
+    DYN_VALS[grp[2]] = ""; DYN_VALS[grp[3]] = "";
+    DYN_VALS[grp[2] + "__cust"] = false; DYN_VALS[grp[3] + "__cust"] = false;
+  } else if (k === grp[2]) {
+    DYN_VALS[grp[3]] = "";
+    DYN_VALS[grp[3] + "__cust"] = false;
+  }
+  renderDynServiceFields(getActiveCard());
+}
+function resetGeoCustomMode(k) {
+  DYN_VALS[k + "__cust"] = false;
+  DYN_VALS[k] = "";
+  renderDynServiceFields(getActiveCard());
 }
 function setDynRadio(k, optVal, btn) {
   DYN_VALS[k] = optVal;
@@ -2720,12 +2878,43 @@ function renderDynServiceFields(act) {
   if (!sch || !Array.isArray(sch.sections)) { wrap.innerHTML = ""; return; }
   wrap.innerHTML = sch.sections.map((sec) => {
     const fieldsHtml = sec.fields.map((f) => {
+      const isStateKey = /^(state|resState|shopState|dispatchState)$/i.test(f.k);
+      if (isStateKey && !DYN_VALS[f.k]) DYN_VALS[f.k] = "महाराष्ट्र";
       const val = DYN_VALS[f.k] != null ? DYN_VALS[f.k] : (f.k === "empTotal" || f.k === "empMale" || f.k === "empFemale" ? "0" : "");
       if (f.t === "checkbox") {
         return `<div class="dyn-field dyn-full"><label class="dyn-chk-row"><input id="df_${f.k}" type="checkbox" ${val ? "checked" : ""} onchange="onDynFieldInput('${f.k}', this.checked)" /><span>${f.l}</span></label></div>`;
       }
       if (f.t === "radio") {
         return `<div class="dyn-field dyn-full"><label>${f.l}</label><div class="dyn-radio-row" id="df_${f.k}">${(f.opts || []).map((op) => `<button type="button" class="dyn-radio-pill ${val === op ? "act" : ""}" onclick="setDynRadio('${f.k}','${escAttr(op)}',this)">${op}</button>`).join("")}</div></div>`;
+      }
+      if (isStateKey) {
+        return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><select id="df_${f.k}" onchange="onGeoDynSelect('${f.k}', this.value)">${(f.opts || INDIA_STATES).map((op) => `<option value="${escAttr(op)}" ${val === op ? "selected" : ""}>${op}</option>`).join("")}</select></div>`;
+      }
+      const grp = GEO_GRP_FOR_KEY[f.k];
+      if (grp) {
+        const stVal = getGeoGroupState(f.k);
+        const mhDists = getAllMhDistricts();
+        const isDistK = f.k === grp[1];
+        const isTalK = f.k === grp[2];
+        const isVilK = f.k === grp[3];
+        const distVal = DYN_VALS[grp[1]] || "";
+        const talVal = DYN_VALS[grp[2]] || "";
+        if (isDistK && stVal === "महाराष्ट्र" && mhDists.length && !DYN_VALS[f.k + "__cust"]) {
+          return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><select id="df_${f.k}" onchange="onGeoDynSelect('${f.k}', this.value)"><option value="">-- जिल्हा निवडा (${mhDists.length}) --</option>${mhDists.map((d) => `<option value="${escAttr(d)}" ${val === d ? "selected" : ""}>${escAttr(d)}</option>`).join("")}<option value="__custom__">✍️ इतर जिल्हा (स्वतः लिहा)</option></select></div>`;
+        }
+        if (isTalK && stVal === "महाराष्ट्र") {
+          const tals = getMhTalukasByDist(distVal);
+          if (tals.length && !DYN_VALS[f.k + "__cust"]) {
+            return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><select id="df_${f.k}" onchange="onGeoDynSelect('${f.k}', this.value)"><option value="">-- तालुका निवडा (${tals.length}) --</option>${tals.map((t) => `<option value="${escAttr(t)}" ${val === t ? "selected" : ""}>${escAttr(t)}</option>`).join("")}<option value="__custom__">✍️ इतर तालुका (स्वतः लिहा)</option></select></div>`;
+          }
+        }
+        if (isVilK && stVal === "महाराष्ट्र") {
+          const vils = findTalVillages(distVal, talVal);
+          if (vils.length && !DYN_VALS[f.k + "__cust"]) {
+            const hasExtraOpt = val && !vils.includes(val) ? `<option value="${escAttr(val)}" selected>${escAttr(val)}</option>` : "";
+            return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><select id="df_${f.k}" onchange="onGeoDynSelect('${f.k}', this.value)"><option value="">-- गाव निवडा (${vils.length} गावे) --</option>${hasExtraOpt}${vils.map((v) => `<option value="${escAttr(v)}" ${val === v ? "selected" : ""}>${escAttr(v)}</option>`).join("")}<option value="__custom__">✍️ यादीत नाही — स्वतः लिहा</option></select></div>`;
+          }
+        }
       }
       if (f.t === "select") {
         return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><select id="df_${f.k}" onchange="onDynFieldInput('${f.k}', this.value)"><option value="">-- निवडा --</option>${(f.opts || []).map((op) => `<option value="${escAttr(op)}" ${val === op ? "selected" : ""}>${op}</option>`).join("")}</select></div>`;
@@ -2742,12 +2931,15 @@ function renderDynServiceFields(act) {
           : (/^(village|resVillage|shopVillage|birthVillage|nativeVillage|building)$/i.test(f.k) ? ' list="mhGeoVilList"' : ""));
       const ucStyle = isUpperDynKey(f.k) ? ' style="text-transform:uppercase;"' : "";
       const hasMic = /^(fatherName|village|taluka|district|birthVillage|nativeVillage|resVillage|shopVillage|houseNo|street|oldName|newName)$/i.test(f.k);
+      const backBtn = (DYN_VALS[f.k + "__cust"] && getGeoGroupState(f.k) === "महाराष्ट्र")
+        ? `<button type="button" class="tr-mini-btn" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="resetGeoCustomMode('${f.k}')">📋 यादी</button>`
+        : "";
       const inTag = `<input id="df_${f.k}" type="${tp}" ${ml}${dl}${ucStyle} placeholder="${escAttr(f.ph || "")}" value="${escAttr(val)}" oninput="onDynFieldInput('${f.k}', this.value)" />`;
       const extraGatBtn = f.k === "gatNo"
         ? `<div style="display:flex;gap:5px;margin-top:5px;"><input id="df_gatExtraIn" placeholder="आणखी गट क्र. जोडा" style="margin:0;flex:1;padding:5px 7px;font-size:11.5px;" /><button type="button" class="cat" style="padding:4px 8px;font-size:10.5px;border-color:#15803D;color:#15803D;flex-shrink:0;" onclick="appendExtraGatNo('df_gatNo','df_gatExtraIn','gatNo')">+ गट</button></div>`
         : "";
-      const lblTools = hasMic
-        ? `<label class="lbl-tools"><span>${f.l}</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" title="मराठी ↔ English" onclick="toggleFieldScript('df_${f.k}','${f.k}')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून भरा" onclick="startFieldMic('df_${f.k}','${f.k}')">🎤</button></span></label>`
+      const lblTools = (hasMic || backBtn)
+        ? `<label class="lbl-tools"><span>${f.l}</span><span class="lbl-btns">${backBtn}${hasMic ? `<button type="button" class="tr-mini-btn" title="मराठी ↔ English" onclick="toggleFieldScript('df_${f.k}','${f.k}')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून भरा" onclick="startFieldMic('df_${f.k}','${f.k}')">🎤</button>` : ""}</span></label>`
         : `<label>${f.l}</label>`;
       return `<div class="dyn-field ${f.full ? "dyn-full" : ""}">${lblTools}${inTag}${extraGatBtn}</div>`;
     }).join("");
@@ -2804,11 +2996,12 @@ function collectDynServiceFields(act, allProofs) {
     });
   }
   const fullFather = [valMap.fatherFirst, valMap.fatherMiddle, valMap.fatherLast].filter(Boolean).join(" ").trim() || valMap.fatherName || "";
+  const state = valMap.state || valMap.shopState || valMap.resState || valMap.dispatchState || "महाराष्ट्र";
   const district = valMap.district || valMap.cityDist || valMap.shopDist || valMap.resDist || "";
   const taluka = valMap.taluka || valMap.area || valMap.shopTal || valMap.resTal || "";
   const village = valMap.village || valMap.building || valMap.shopVillage || valMap.resVillage || "";
   const pincode = valMap.pincode || valMap.shopPin || valMap.resPin || "";
-  const addrParts = [valMap.houseNo, valMap.street, valMap.address || valMap.shopAddrEng, village, taluka ? "ता. " + taluka : "", district ? "जि. " + district : "", pincode].filter(Boolean);
+  const addrParts = [valMap.houseNo, valMap.street, valMap.address || valMap.shopAddrEng, village, taluka ? "ता. " + taluka : "", district ? "जि. " + district : "", state && state !== "महाराष्ट्र" ? state : "", pincode].filter(Boolean);
   const fullAddr = [...new Set(addrParts)].join(", ");
   const docIdentifier = valMap.docNo || valMap.panNo || valMap.oldName || valMap.shopNameEng || "";
   return {
@@ -2818,6 +3011,7 @@ function collectDynServiceFields(act, allProofs) {
     dob: valMap.dob || "",
     dobProof: allProofs || valMap.dobProofType || "",
     fatherName: fullFather,
+    state,
     district,
     taluka,
     village,
@@ -2829,19 +3023,20 @@ function collectDynServiceFields(act, allProofs) {
 }
 function collectStaticFallbackDetails(act, mob, allProofs) {
   const isFarmer = act && act.id === "farmercard";
+  const state = (isFarmer ? (typeof cGatState !== "undefined" ? cGatState.value : "") : (typeof cAddrState !== "undefined" ? cAddrState.value : "")) || "महाराष्ट्र";
   const district = (isFarmer ? cGatDist?.value : cAddrDist?.value || "").trim();
   const taluka = (isFarmer ? cGatTal?.value : cAddrTal?.value || "").trim();
   const village = (isFarmer ? cGatVil?.value : cAddrVil?.value || "").trim();
   const pincode = (isFarmer ? "" : cAddrPin?.value || "").trim();
   const rawAddr = (cAddr?.value || "").trim();
-  const fullAddr = [...new Set([rawAddr, village, taluka ? "ता. " + taluka : "", district ? "जि. " + district : "", pincode].filter(Boolean))].join(", ");
+  const fullAddr = [...new Set([rawAddr, village, taluka ? "ता. " + taluka : "", district ? "जि. " + district : "", state !== "महाराष्ट्र" ? state : "", pincode].filter(Boolean))].join(", ");
   return {
     aadhaarNo: cAadhaar.value.replace(/\D/g, ""),
     linkedMobile: cLinkedMob.value.replace(/\D/g, "").slice(-10) || mob,
     docNo: cDocNo.value.trim(), dob: cDob.value.trim(),
     dobProof: allProofs,
     fatherName: cRel.value.trim(),
-    district, taluka, village, pincode,
+    state, district, taluka, village, pincode,
     gatNo: cGat.value.trim(),
     address: fullAddr
   };
@@ -3315,19 +3510,32 @@ document.addEventListener("input", (e) => {
     _pinLooked = m[1];
     fetch(`/api/pincode?pin=${m[1]}`).then((r) => r.json()).then((p) => {
       if (!p.ok) return;
-      if (p.district) updateGeoTalDatalist(p.district);
-      if (typeof cAddrDist !== "undefined" && !cAddrDist.value && p.district) cAddrDist.value = p.district;
-      if (typeof cAddrTal !== "undefined" && !cAddrTal.value && p.taluka) cAddrTal.value = p.taluka;
-      if (typeof cAddrVil !== "undefined" && !cAddrVil.value && p.post) cAddrVil.value = p.post;
-      if (typeof cGatDist !== "undefined" && !cGatDist.value && p.district) cGatDist.value = p.district;
-      if (typeof cGatTal !== "undefined" && !cGatTal.value && p.taluka) cGatTal.value = p.taluka;
-      if (typeof cGatVil !== "undefined" && !cGatVil.value && p.post) cGatVil.value = p.post;
-      document.querySelectorAll("[id^='df_']").forEach((el) => {
-        const k = el.id.slice(3);
-        if (/^(taluka|area|resTal|shopTal)$/i.test(k) && !el.value && p.taluka) { el.value = p.taluka; onDynFieldInput(k, p.taluka); }
-        else if (/^(district|cityDist|resDist|shopDist)$/i.test(k) && !el.value && p.district) { el.value = p.district; onDynFieldInput(k, p.district); }
-        else if (/^(village|resVillage|shopVillage|building)$/i.test(k) && !el.value && p.post) { el.value = p.post; onDynFieldInput(k, p.post); }
+      const pinMrDist = matchMhDistrict(p.district) || p.district || "";
+      const pinMrTal = matchMhTaluka(pinMrDist, p.taluka) || p.taluka || "";
+      const pinMrVil = p.post || "";
+      if (pinMrDist) updateGeoTalDatalist(pinMrDist);
+      if (typeof cAddrDist !== "undefined" && !cAddrDist.value && pinMrDist) cAddrDist.value = pinMrDist;
+      if (typeof cAddrTal !== "undefined" && !cAddrTal.value && pinMrTal) cAddrTal.value = pinMrTal;
+      if (typeof cAddrVil !== "undefined" && !cAddrVil.value && pinMrVil) cAddrVil.value = pinMrVil;
+      if (typeof cGatDist !== "undefined" && !cGatDist.value && pinMrDist) cGatDist.value = pinMrDist;
+      if (typeof cGatTal !== "undefined" && !cGatTal.value && pinMrTal) cGatTal.value = pinMrTal;
+      if (typeof cGatVil !== "undefined" && !cGatVil.value && pinMrVil) cGatVil.value = pinMrVil;
+      let anyDynGeoUpdated = false;
+      [["district", pinMrDist], ["cityDist", pinMrDist], ["resDist", pinMrDist], ["shopDist", pinMrDist],
+       ["taluka", pinMrTal], ["area", pinMrTal], ["resTal", pinMrTal], ["shopTal", pinMrTal]].forEach(([k, v]) => {
+        if (v && document.getElementById("df_" + k) && !DYN_VALS[k]) {
+          DYN_VALS[k] = v; DYN_VALS[k + "__cust"] = false; anyDynGeoUpdated = true;
+        }
       });
+      if (pinMrVil && document.getElementById("df_village") && !DYN_VALS.village) {
+        const mrV = (typeof translitEnToMr === "function" && /^[a-zA-Z\s-]+$/.test(pinMrVil)) ? translitEnToMr(pinMrVil) : pinMrVil;
+        const vList = findTalVillages(pinMrDist, pinMrTal);
+        const exactV = vList.find((x) => normTal(x) === normTal(mrV)) || "";
+        DYN_VALS.village = exactV || pinMrVil;
+        if (!exactV) DYN_VALS.village__cust = true;
+        anyDynGeoUpdated = true;
+      }
+      if (anyDynGeoUpdated && typeof renderDynServiceFields === "function") renderDynServiceFields(getActiveCard());
     }).catch(() => {});
   }
 });
