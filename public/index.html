@@ -36,7 +36,10 @@
     .step-item.act { background: #0b2543; color: #FFF; }
     .sticky-jump { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; box-sizing: border-box; z-index: 40; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-top: 2px solid #E2E8F0; box-shadow: 0 -4px 16px rgba(15,23,42,0.1); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .sticky-jump-btn { flex: 0 0 auto; border: none; border-radius: 10px; background: linear-gradient(135deg, #ff6a00, #ea580c); color: #FFF; padding: 9px 13px; font-size: 12.5px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 10px rgba(234,88,12,0.28); }
-    .wa-float { position: fixed; right: 12px; bottom: 68px; z-index: 41; background: linear-gradient(135deg, #15803D, #22C55E); color: #FFF; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; text-decoration: none; box-shadow: 0 4px 14px rgba(21,128,61,0.35); display: none; align-items: center; gap: 5px; }
+    .wa-float { position: fixed; right: 12px; bottom: 68px; z-index: 41; background: linear-gradient(135deg, #15803D, #22C55E); color: #FFF; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; text-decoration: none; box-shadow: 0 4px 14px rgba(21,128,61,0.35); display: none; align-items: center; gap: 5px; transition: bottom 0.15s ease; }
+    .form-top-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #E2E8F0; }
+    .back-btn { border: 1.5px solid #CBD5E1; background: #F8FAFC; color: #0b2543; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .back-btn:active { background: #E2E8F0; }
     .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
     .tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 2px solid #CBD5E1; background: #F8FAFC; font-weight: 800; font-size: 12px; cursor: pointer; }
     .tab.act { border-color: #0b2543; background: #0b2543; color: #FFF; }
@@ -80,7 +83,7 @@
     </div>
     <div id="schemeBanner" style="margin-top:8px;background:rgba(255,255,255,0.13);border:1px solid rgba(255,255,255,0.22);color:#FEF08A;border-radius:9px;padding:6px 9px;font-size:11.5px;font-weight:800;">📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • NPCI बँक चेक • ७/१२ गाव यादी • आधार पत्ता बदल</div>
   </div>
-  <div class="qtools">
+  <div id="qtoolsBar" class="qtools">
     <button type="button" class="qtool" onclick="jumpService('newpan','find')">🔍 Mobile→PAN शोध</button>
     <button type="button" class="qtool" onclick="jumpService('newvoter','mob')">📱 Voter मो. लिंक</button>
     <button type="button" class="qtool" onclick="jumpService('npci','seed')">🏦 NPCI बँक सीडिंग</button>
@@ -89,15 +92,21 @@
     <button type="button" class="qtool" onclick="jumpService('npci','ifsc')">🏛️ IFSC चेक</button>
     <button type="button" class="qtool" onclick="jumpService('gst','det')">🧾 GST तपशील</button>
   </div>
-  <p class="sub">सेवा निवडा → कागदपत्रे व खर्च पहा → कागदपत्र अपलोड/सही करा → पेमेंट करून ऑर्डर पाठवा!</p>
+  <p id="homeSubHint" class="sub">सेवा निवडा → कागदपत्रे व खर्च पहा → कागदपत्र अपलोड/सही करा → पेमेंट करून ऑर्डर पाठवा!</p>
   <div id="orderPageWrap">
+  <div id="svcListPage">
   <div class="svc-search-wrap">
-    <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, ७/१२, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" />
+    <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" />
     <button type="button" id="svcSearchClr" class="svc-search-clr" onclick="onSvcSearch('')">✕</button>
   </div>
   <div id="catBar" class="cats"></div>
   <div id="cardsGrid" class="grid"></div>
-  <div id="formCard" class="card">
+  </div>
+  <div id="formCard" class="card hid">
+    <div class="form-top-nav">
+      <button type="button" id="btnBackToServices" class="back-btn" onclick="showServiceListPage(true)">← सर्व सेवा (मागे जा)</button>
+      <span style="font-size:11px;font-weight:800;color:#64748B;">पायरी २ / ३</span>
+    </div>
     <div id="stepBar" class="step-bar">
       <div id="step1Badge" class="step-item done">✓ १. सेवा निवडा</div>
       <div id="step2Badge" class="step-item act">२. तपशील / कागदपत्र</div>
@@ -200,6 +209,7 @@
     <p>तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
     <button type="button" onclick="setPortalPage('track', tkOut.textContent.replace('#',''))" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 ऑर्डर स्टेटस / पावती / डाउनलोड</button>
     <button type="button" onclick="sharePortalReferral()" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-weight:900;cursor:pointer;">📲 मित्राला पोर्टल शेअर करा</button>
+    <button type="button" onclick="showServiceListPage(true)" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#0b2543;color:#FFF;font-weight:900;cursor:pointer;">📝 नवीन सेवा निवडा</button>
   </div>
   </div>
 
@@ -217,12 +227,12 @@
     <div id="shopAddrTxt" style="font-weight:800;">🏪 PARTH ONLINE SEVA • महा-ई-सेवा केंद्र</div>
     <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
   </div>
-  <div id="stickyJumpBar" class="sticky-jump">
+  <div id="stickyJumpBar" class="sticky-jump" style="display:none;">
     <div style="min-width:0;flex:1;">
       <div id="stickySvcName" style="font-size:12px;font-weight:900;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">निवडलेली सेवा</div>
       <div id="stickySvcAmt" style="font-size:11px;font-weight:800;color:#15803D;">एकूण शुल्क: ₹50</div>
     </div>
-    <button type="button" class="sticky-jump-btn" onclick="scrollToOrderForm()">⬇️ अर्जाकडे जा</button>
+    <button type="button" class="sticky-jump-btn" onclick="scrollToOrderForm()">💳 पेमेंटकडे जा</button>
   </div>
   <a id="waFloatBtn" class="wa-float" target="_blank" href="#">💬 WhatsApp मदत</a>
 <script>
@@ -569,7 +579,9 @@ const CATS = [
 ];
 
 let SVC_Q = "";
+let ORDER_SUBPAGE = "list";
 const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "income", "aadhaar"]);
+const normSearchStr = (s) => String(s || "").replace(/[०-९]/g, (ch) => String("०१२३४५६७८९".indexOf(ch))).toLowerCase();
 function onSvcSearch(q) {
   SVC_Q = String(q || "");
   if (typeof svcSearchIn !== "undefined" && svcSearchIn.value !== SVC_Q) svcSearchIn.value = SVC_Q;
@@ -577,19 +589,58 @@ function onSvcSearch(q) {
   render();
 }
 function scrollToOrderForm() {
-  formCard?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  if (typeof payGateBox !== "undefined") {
+    payGateBox?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  } else {
+    formCard?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
+}
+function openServicePage(pushHist = true) {
+  ORDER_SUBPAGE = "form";
+  if (typeof errBox !== "undefined") errBox.textContent = "";
+  if (typeof qtoolsBar !== "undefined") qtoolsBar.className = "qtools hid";
+  if (typeof homeSubHint !== "undefined") homeSubHint.className = "sub hid";
+  if (typeof svcListPage !== "undefined") svcListPage.className = "hid";
+  if (typeof doneBox !== "undefined") doneBox.style.display = "none";
+  if (typeof formCard !== "undefined") {
+    formCard.className = "card";
+    formCard.style.display = "block";
+  }
+  updateStickyBar();
+  if (pushHist && typeof history !== "undefined" && history.pushState && SEL?.id) {
+    const h = "#apply-" + SEL.id;
+    if (location.hash !== h) {
+      try { history.pushState({ page: "form", id: SEL.id }, "", h); } catch {}
+    }
+  }
+  try { window.scrollTo?.({ top: 0, behavior: "smooth" }); } catch {}
+}
+function showServiceListPage(clearHash = true) {
+  ORDER_SUBPAGE = "list";
+  if (typeof qtoolsBar !== "undefined") qtoolsBar.className = "qtools";
+  if (typeof homeSubHint !== "undefined") homeSubHint.className = "sub";
+  if (typeof svcListPage !== "undefined") svcListPage.className = "";
+  if (typeof formCard !== "undefined") formCard.className = "card hid";
+  if (typeof doneBox !== "undefined") doneBox.style.display = "none";
+  if (clearHash && typeof history !== "undefined" && history.replaceState && String(location.hash || "").startsWith("#apply-")) {
+    try { history.replaceState({ page: "list" }, "", location.pathname + location.search); } catch {}
+  }
+  updateStickyBar();
+  try { window.scrollTo?.({ top: 0, behavior: "smooth" }); } catch {}
 }
 function updateStickyBar() {
   if (typeof stickyJumpBar === "undefined") return;
   const onOrderPg = typeof orderPageWrap !== "undefined" && !orderPageWrap.classList.contains("hid");
   const isDone = typeof doneBox !== "undefined" && doneBox.style.display === "block";
+  const onForm = ORDER_SUBPAGE === "form";
   const act = getActiveCard();
-  if (!onOrderPg || isDone || !act) {
-    stickyJumpBar.style.display = "none";
-    return;
+  const showBar = onOrderPg && onForm && !isDone && !!act;
+  stickyJumpBar.style.display = showBar ? "flex" : "none";
+  if (typeof waFloatBtn !== "undefined") {
+    waFloatBtn.style.bottom = showBar ? "68px" : "16px";
   }
+  if (!showBar) return;
   const amt = getPayableRate(act);
-  stickyJumpBar.style.display = "flex";
   stickySvcName.textContent = `${act.ic || "📄"} ${act.lbl}`;
   stickySvcAmt.textContent = `एकूण शुल्क: ₹${amt}${COUPON.discount ? ` (सूट ₹${COUPON.discount})` : ""}`;
 }
@@ -628,21 +679,25 @@ function setPortalPage(pg, preQ = "") {
   const isTrk = pg === "track";
   orderPageWrap.className = isTrk ? "hid" : "";
   trackPageWrap.className = isTrk ? "card" : "card hid";
+  if (typeof qtoolsBar !== "undefined") qtoolsBar.className = (!isTrk && ORDER_SUBPAGE === "list") ? "qtools" : "qtools hid";
+  if (typeof homeSubHint !== "undefined") homeSubHint.className = (!isTrk && ORDER_SUBPAGE === "list") ? "sub" : "sub hid";
   navOrderBtn.style.background = isTrk ? "rgba(255,255,255,0.14)" : "#ff6a00";
   navOrderBtn.style.borderColor = isTrk ? "rgba(255,255,255,0.4)" : "#ff6a00";
   navTrackBtn.style.background = isTrk ? "#ff6a00" : "rgba(255,255,255,0.14)";
   navTrackBtn.style.borderColor = isTrk ? "#ff6a00" : "rgba(255,255,255,0.4)";
   if (isTrk && preQ) { trackQIn.value = preQ; runTrackSearch(); }
-  updateStickyBar();
+  if (!isTrk && !preQ) showServiceListPage(true);
+  else updateStickyBar();
 }
 
 function jumpService(cardId, subId) {
-  setPortalPage("order");
+  ORDER_SUBPAGE = "form";
+  setPortalPage("order", "keep");
   CAT = "all";
   SEL = CFG.cards.find((x) => x.id === cardId) || CFG.cards[0];
   SUB = subId && Array.isArray(SEL?.subOpts) ? (SEL.subOpts.find((s) => s.sid === subId) || SEL.subOpts[0]) : ((Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null);
   setMode(SUB?.mode || SEL?.defMode || "no_pdf");
-  formCard?.scrollIntoView?.({ behavior: "smooth" });
+  openServicePage(true);
 }
 
 async function runTrackSearch() {
@@ -807,12 +862,12 @@ function render() {
   catBar.innerHTML = CATS.map((c) =>
     `<button type="button" class="cat ${CAT === c.id ? "act" : ""}" onclick="setCat('${c.id}')">${c.lbl}</button>`
   ).join("");
-  const sq = SVC_Q.trim().toLowerCase();
+  const sq = normSearchStr(SVC_Q.trim());
   const vis = CFG.cards.filter((c) => {
     if (!sq && CAT !== "all" && c.cat !== CAT) return false;
     if (!sq) return true;
     const subTxt = Array.isArray(c.subOpts) ? c.subOpts.map((s) => `${s.lbl || ""} ${s.feeNote || ""}`).join(" ") : "";
-    const hay = `${c.id || ""} ${c.lbl || ""} ${c.feeNote || ""} ${subTxt}`.toLowerCase();
+    const hay = normSearchStr(`${c.id || ""} ${c.lbl || ""} ${c.feeNote || ""} ${subTxt}`);
     return hay.includes(sq);
   });
   cardsGrid.innerHTML = vis.length ? vis.map((c) =>
@@ -860,13 +915,11 @@ function render() {
   }
 }
 
-function pick(id, shouldScroll = false) {
+function pick(id, openNext = false) {
   SEL = CFG.cards.find((x) => x.id === id) || CFG.cards[0];
   SUB = (Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null;
   setMode(SUB?.mode || SEL?.defMode || "no_pdf");
-  if (shouldScroll && typeof formCard !== "undefined") {
-    setTimeout(() => formCard?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 60);
-  }
+  if (openNext) openServicePage(true);
 }
 
 function pickSub(sid) {
@@ -898,15 +951,33 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
     links.push(`<button type="button" onclick="sharePortalReferral()" style="padding:5px 10px;border-radius:8px;background:#F3E8FF;color:#6D28D9;border:none;font-weight:800;cursor:pointer;">📲 मित्राला शेअर करा</button>`);
     shopLinksRow.innerHTML = links.join("");
   }
-  SEL = CFG.cards.find((c) => c.id === "newpan") || CFG.cards[0];
+  const deepId = (typeof location !== "undefined" && String(location.hash || "").startsWith("#apply-"))
+    ? String(location.hash).slice(7).trim()
+    : "";
+  SEL = (deepId && CFG.cards.find((c) => c.id === deepId)) || CFG.cards.find((c) => c.id === "newpan") || CFG.cards[0];
   SUB = (Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null;
   initLandGeo();
   setMode(SUB?.mode || SEL?.defMode || "no_pdf");
   if (typeof location !== "undefined" && location.pathname === "/track") {
     const qParam = new URLSearchParams(location.search || "").get("q") || "";
     setPortalPage("track", qParam);
+  } else if (deepId) {
+    openServicePage(false);
+  } else {
+    showServiceListPage(false);
   }
 });
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    const h = String(location.hash || "");
+    if (h.startsWith("#apply-")) {
+      const id = h.slice(7).trim();
+      const found = CFG.cards.find((c) => c.id === id);
+      if (found) { SEL = found; SUB = (Array.isArray(SEL.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null; setMode(SUB?.mode || SEL.defMode || "no_pdf"); openServicePage(false); return; }
+    }
+    if (location.pathname !== "/track") showServiceListPage(false);
+  });
+}
 
 function getCurrentAttachments() {
   if (MODE === "pdf") return SINGLE_PDF ? [SINGLE_PDF] : [];
