@@ -2697,12 +2697,21 @@ const server = http.createServer(async (req, res) => {
         }
         ord.utr = cleanReUtr;
       }
+      if (body.correctedDetails && typeof body.correctedDetails === "object") {
+        if (!ord.details || typeof ord.details !== "object") ord.details = {};
+        const cd = body.correctedDetails;
+        ["district", "taluka", "village", "gatNo", "pincode", "aadhaarNo", "fatherName", "dob", "address"].forEach((k) => {
+          if (typeof cd[k] === "string" && cd[k].trim()) ord.details[k] = cd[k].trim();
+        });
+        if (typeof cd.gatNo === "string" && cd.gatNo.trim()) ord.details.docNo = cd.gatNo.trim();
+        if (typeof cd.customerName === "string" && cd.customerName.trim()) ord.customerName = cd.customerName.trim();
+      }
       const noteTxt = String(body.note || "").trim();
       ord.status = "Pending";
       ord.resubmittedAt = Date.now();
-      ord.statusNote = noteTxt ? `पुन्हा अपलोड: ${noteTxt}` : "ग्राहकाने दुरुस्त कागदपत्र पुन्हा अपलोड केले आहे";
+      ord.statusNote = noteTxt ? `पुन्हा अपलोड / दुरुस्ती: ${noteTxt}` : "ग्राहकाने दुरुस्त माहिती / कागदपत्र पुन्हा पाठवले आहे";
       await saveDb();
-      notifyOwnerText(`Resubmit #${ord.token}`, `🔁 ग्राहकाने पुन्हा कागदपत्र पाठवले! #${ord.token}\nनाव: ${ord.customerName} (${ord.mobile})\nसेवा: ${ord.cardLabel}\nटीप: ${ord.statusNote}`).catch(() => {});
+      notifyOwnerText(`Resubmit #${ord.token}`, `🔁 ग्राहकाने पुन्हा कागदपत्र/माहिती पाठवली! #${ord.token}\nनाव: ${ord.customerName} (${ord.mobile})\nसेवा: ${ord.cardLabel}\nटीप: ${ord.statusNote}`).catch(() => {});
       return sendJson(res, 200, { ok: true, resubmittedAt: ord.resubmittedAt });
     }
 
@@ -3043,7 +3052,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/pending-orders") {
       if (!requireShopPin(req, res)) return;
-      return sendJson(res, 200, { ok: true, orders: ORDERS.filter((o) => o.status !== "Done").slice(0, 30) });
+      return sendJson(res, 200, { ok: true, orders: ORDERS.filter((o) => o.status !== "Done").slice(0, 60) });
     }
 
     if (req.method === "GET" && u.pathname === "/api/admin/orders") {
@@ -3487,6 +3496,64 @@ const server = http.createServer(async (req, res) => {
       await saveDb();
       notifyOwnerText(`Extra Paid #${ord.token}`, `💰 अतिरिक्त फी जमा! #${ord.token}\nनाव: ${ord.customerName}\nरक्कम: +₹${amt}`).catch(() => {});
       return sendJson(res, 200, { ok: true, paid: amt, totalRate: ord.rate });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/create-order") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 1024 * 1024);
+      const cardsNow = getEffectiveCards();
+      const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
+      const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
+      const name = String(body.customerName || "").trim();
+      if (!name) return sendJson(res, 400, { ok: false, error: "ग्राहकाचे नाव आवश्यक आहे" });
+      const token = "WEB-" + String(100 + (ORDERS.length % 900));
+      const order = {
+        id: "web_" + Date.now(),
+        token,
+        requestMode: "no_pdf",
+        cardType: card?.id || body.cardType || "income",
+        subOptId: String(body.subOptId || ""),
+        cardLabel: String(body.cardLabel || card?.lbl || "ऑनलाईन सेवा"),
+        rate: Math.max(0, Number(body.rate ?? card?.rate ?? 50)),
+        customerName: name,
+        mobile: mob,
+        payMethod: "COUNTER",
+        utr: "COUNTER",
+        razorpayVerified: true,
+        fileName: "Counter / WhatsApp Order",
+        details: (body.details && typeof body.details === "object") ? body.details : {},
+        assignedStaff: String(body.assignedStaff || ""),
+        internalNote: String(body.internalNote || ""),
+        isUrgent: !!body.isUrgent,
+        status: "Pending",
+        statusNote: "काउंटरवरून ऑर्डर नोंदवली आहे",
+        ts: Date.now()
+      };
+      ORDERS.unshift(order);
+      await saveDb();
+      const base = getPortalBaseUrl(req);
+      const trackUrl = base ? `${base}/track?q=${encodeURIComponent(token)}` : `/track?q=${encodeURIComponent(token)}`;
+      if (mob.length === 10) {
+        sendCustomerWa(mob, `नमस्कार ${name}, *${DB.meta.shop || SHOP_NAME}* कडे तुमची *${order.cardLabel}* ऑर्डर (#${token}, ₹${order.rate}) नोंदवली आहे ✅.\n🔍 स्टेटस व तयार PDF लिंक:\n${trackUrl}`).catch(() => {});
+      }
+      return sendJson(res, 200, { ok: true, id: order.id, token, trackUrl });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/update-order") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 512 * 1024);
+      const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही" });
+      if (typeof body.customerName === "string" && body.customerName.trim()) ord.customerName = body.customerName.trim();
+      if (typeof body.mobile === "string") ord.mobile = body.mobile.replace(/\D/g, "").slice(-10) || ord.mobile;
+      if (body.rate != null && !isNaN(Number(body.rate))) ord.rate = Math.max(0, Number(body.rate));
+      if (typeof body.internalNote === "string") ord.internalNote = body.internalNote.trim();
+      if (typeof body.isUrgent === "boolean") ord.isUrgent = body.isUrgent;
+      if (body.details && typeof body.details === "object") {
+        ord.details = Object.assign({}, ord.details || {}, body.details);
+      }
+      await saveDb();
+      return sendJson(res, 200, { ok: true, id: ord.id, token: ord.token });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/order-extra-meta") {

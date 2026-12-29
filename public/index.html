@@ -126,8 +126,13 @@
     .geo-col-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 8px; }
     #noPdfFields #gatWrap { grid-column: 1 / -1; }
     .mic-in-wrap { position: relative; display: flex; align-items: center; }
-    .mic-in-wrap input { padding-right: 34px; }
+    .mic-in-wrap input { padding-right: 64px; }
     .mic-mini-btn { position: absolute; right: 6px; border: 1px solid #CBD5E1; background: #EFF6FF; color: #1D4ED8; border-radius: 7px; padding: 3px 6px; font-size: 12px; font-weight: 800; cursor: pointer; line-height: 1; }
+    .tr-mini-btn { position: absolute; right: 34px; border: 1px solid #CBD5E1; background: #FFFBEB; color: #B45309; border-radius: 7px; padding: 3px 5px; font-size: 10.5px; font-weight: 900; cursor: pointer; line-height: 1.1; }
+    .trk-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 7px 0; }
+    .trk-step { text-align: center; padding: 4px 2px; border-radius: 7px; font-size: 10px; font-weight: 800; background: #E2E8F0; color: #475569; border: 1px solid #CBD5E1; }
+    .trk-step.done { background: #DCFCE7; color: #15803D; border-color: #86EFAC; }
+    .trk-step.cur { background: #DBEAFE; color: #1D4ED8; border-color: #60A5FA; }
     .slot-thumb { width: 38px; height: 38px; object-fit: cover; border-radius: 7px; border: 1px solid #94A3B8; flex-shrink: 0; }
     .rev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; margin-top: 6px; }
     .rev-kv { background: #FFF; border: 1px solid #E2E8F0; border-radius: 7px; padding: 4px 7px; font-size: 11px; }
@@ -235,7 +240,7 @@
       <span id="custAutoFillTxt">✨ जुनी ग्राहक माहिती सापडली</span>
       <button type="button" class="cat" style="padding:4px 9px;font-size:11px;border-color:#2563EB;color:#1D4ED8;" onclick="applySavedProfilePill()">Auto-Fill करा</button>
     </div>
-    <label>तुमचे पूर्ण नाव *</label><div class="mic-in-wrap"><input id="cName" placeholder="उदा. दिगंबर नामदेव शेवाळे" oninput="autoSplitCustomerName(this.value)" /><button type="button" class="mic-mini-btn" title="बोलून नाव भरा" onclick="startFieldMic('cName')">🎤</button></div>
+    <label>तुमचे पूर्ण नाव *</label><div class="mic-in-wrap"><input id="cName" placeholder="उदा. दिगंबर नामदेव शेवाळे" oninput="autoSplitCustomerName(this.value)" /><button type="button" class="tr-mini-btn" title="मराठी ↔ English रूपांतर" onclick="toggleFieldScript('cName')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून नाव भरा" onclick="startFieldMic('cName')">🎤</button></div>
     <label>WhatsApp नंबर (कार्ड/दाखला पाठवण्यासाठी) *</label><input id="cMob" type="tel" maxlength="10" placeholder="10 अंकी नंबर" oninput="onMobAutoFill(this.value)" />
 
     <div id="noPdfFields">
@@ -289,7 +294,7 @@
           <div><label>गाव / शहर</label><div class="mic-in-wrap"><input id="cAddrVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /><button type="button" class="mic-mini-btn" title="बोलून गाव भरा" onclick="startFieldMic('cAddrVil')">🎤</button></div></div>
           <div><label>Pin Code</label><input id="cAddrPin" type="tel" maxlength="6" placeholder="415409" /></div>
         </div>
-        <label style="margin-top:6px;">घर क्र. / गल्ली / संपूर्ण पत्ता</label><div class="mic-in-wrap"><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" /><button type="button" class="mic-mini-btn" title="बोलून पत्ता भरा" onclick="startFieldMic('cAddr')">🎤</button></div>
+        <label style="margin-top:6px;">घर क्र. / गल्ली / संपूर्ण पत्ता</label><div class="mic-in-wrap"><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" /><button type="button" class="tr-mini-btn" title="मराठी ↔ English" onclick="toggleFieldScript('cAddr')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून पत्ता भरा" onclick="startFieldMic('cAddr')">🎤</button></div>
       </div>
       <datalist id="mhGeoDistList"></datalist>
       <datalist id="mhGeoTalList"></datalist>
@@ -1276,13 +1281,26 @@ async function runTrackSearch() {
     const mapLbl = { Done: "✅ मंजूर / तयार (Ready)", Accepted: "👍 स्वीकारले (Accepted)", Processing: "⚙️ प्रक्रिया सुरू", Reverted: "🔁 दुरुस्ती / कागदपत्र हवे (Reverted)", Rejected: "❌ नाकारले (Rejected)" };
     const col = mapCol[o.status] || "#D97706";
     const stLbl = mapLbl[o.status] || "⏳ प्रलंबित (Pending)";
+    const s1 = "done";
+    const s2 = o.status === "Done" ? "done" : ((o.status === "Accepted" || o.status === "Processing" || o.govtAppNo) ? "cur" : "");
+    const s3 = o.status === "Done" ? "done" : "";
+    const s4 = (o.deliveryStatus === "handed_over" || o.deliveryStatus === "dispatched") ? "done" : (o.deliveryStatus === "ready_shop" ? "cur" : "");
+    const curDet = o.details || {};
+    const shareWaTxt = encodeURIComponent(`📄 *${CFG.shop || "PARTH ONLINE SEVA"}* — अर्ज स्टेटस\nटोकन: #${o.token}\nसेवा: ${o.cardLabel}\nस्थिती: ${stLbl}\nट्रॅक लिंक: ${location.origin}/track?q=${encodeURIComponent(o.token)}`);
     return `<div style="border:1px solid #CBD5E1;border-left:4px solid ${col};border-radius:10px;padding:10px;margin-bottom:8px;background:#F8FAFC;">
       <div style="font-weight:900;font-size:14px;">#${o.token} • ${o.cardLabel} (₹${o.rate})</div>
       <div style="font-size:12px;margin-top:3px;">👤 ${o.customerName} • <b style="color:${col};">${stLbl}</b></div>
+      <div class="trk-steps">
+        <div class="trk-step ${s1}">१. अर्ज जमा ✓</div>
+        <div class="trk-step ${s2}">२. प्रक्रिया ${s2 === "done" ? "✓" : (s2 === "cur" ? "⚙" : "")}</div>
+        <div class="trk-step ${s3}">३. पूर्ण PDF ${s3 === "done" ? "✓" : ""}</div>
+        <div class="trk-step ${s4}">४. डिलिव्हरी ${s4 === "done" ? "✓" : ""}</div>
+      </div>
       ${o.statusNote ? `<div style="font-size:12px;color:#1E3A8A;margin-top:3px;">💬 ${o.statusNote}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="cat" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="downloadPortalReceipt(${idx})">🧾 पावती डाउनलोड</button>
         <button type="button" class="cat" style="background:#ECFDF5;border-color:#6EE7B7;color:#047857;" onclick="downloadTrackBillA4(${idx})">📄 पक्के A4 बिल</button>
+        <a class="cat" target="_blank" style="background:#DCFCE7;border-color:#86EFAC;color:#15803D;text-decoration:none;display:inline-flex;align-items:center;" href="https://wa.me/?text=${shareWaTxt}">📲 स्टेटस शेअर</a>
         ${o.cardType ? `<button type="button" class="cat" style="background:#FFF7ED;border-color:#FDBA74;color:#C2410C;" onclick="jumpService('${String(o.cardType).replace(/'/g, "")}')">🔄 पुन्हा ऑर्डर</button>` : ""}
       </div>
       ${o.status === "Rejected" ? `<div style="margin-top:8px;padding:10px;border-radius:10px;background:#FEE2E2;border:1.5px solid #EF4444;color:#991B1B;font-size:12px;">
@@ -1291,11 +1309,19 @@ async function runTrackSearch() {
         <div style="margin-top:5px;color:#7F1D1D;">कृपया योग्य पेमेंट / स्पष्ट कागदपत्रांसह खालील बटणावरून पुन्हा अर्ज करा किंवा केंद्राशी संपर्क साधा.</div>
       </div>` : ""}
       ${o.status === "Reverted" ? `<div style="margin-top:8px;padding:9px;border-radius:10px;background:#FFF7ED;border:1.5px dashed #F97316;">
-        <div style="font-size:12px;font-weight:900;color:#C2410C;margin-bottom:5px;">🔁 दुरुस्ती / या सेवेसाठी लागणारी कागदपत्रे पुन्हा अपलोड करा:</div>
+        <div style="font-size:12px;font-weight:900;color:#C2410C;margin-bottom:5px;">🔁 दुरुस्ती / चुकलेली माहिती व कागदपत्रे पुन्हा पाठवा:</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px;">
+          <input id="trkReDetName_${idx}" value="${escAttr(o.customerName || "")}" placeholder="दुरुस्त पूर्ण नाव" style="margin:0;padding:6px;font-size:11.5px;" />
+          <input id="trkReDetAad_${idx}" value="${escAttr(curDet.aadhaarNo || "")}" placeholder="आधार क्र." style="margin:0;padding:6px;font-size:11.5px;" />
+          <input id="trkReDetDist_${idx}" value="${escAttr(curDet.district || "")}" placeholder="जिल्हा" style="margin:0;padding:6px;font-size:11.5px;" />
+          <input id="trkReDetTal_${idx}" value="${escAttr(curDet.taluka || "")}" placeholder="तालुका" style="margin:0;padding:6px;font-size:11.5px;" />
+          <input id="trkReDetVil_${idx}" value="${escAttr(curDet.village || "")}" placeholder="गाव / शहर" style="margin:0;padding:6px;font-size:11.5px;" />
+          <input id="trkReDetGat_${idx}" value="${escAttr(curDet.gatNo || curDet.docNo || "")}" placeholder="सर्व्हे / गट / नंबर" style="margin:0;padding:6px;font-size:11.5px;" />
+        </div>
         <div id="trkReSlots_${idx}" style="margin-bottom:6px;">${renderTrackReuploadSlotsHtml(idx, o)}</div>
         <input id="trkReUtr_${idx}" placeholder="नवीन UTR क्रमांक (पेमेंट त्रुटी असल्यास)" style="padding:7px;font-size:12px;margin-bottom:5px;" />
-        <input id="trkReNote_${idx}" placeholder="टीप (ऐच्छिक)" style="padding:7px;font-size:12px;margin-bottom:6px;" />
-        <button type="button" id="trkReBtn_${idx}" class="btn" style="margin:0;padding:8px;font-size:12.5px;background:#EA580C;color:#FFF;" onclick="resubmitTrackOrder(${idx})">📤 दुरुस्त कागदपत्र पुन्हा पाठवा</button>
+        <input id="trkReNote_${idx}" placeholder="दुरुस्ती टीप (ऐच्छिक)" style="padding:7px;font-size:12px;margin-bottom:6px;" />
+        <button type="button" id="trkReBtn_${idx}" class="btn" style="margin:0;padding:8px;font-size:12.5px;background:#EA580C;color:#FFF;" onclick="resubmitTrackOrder(${idx})">📤 दुरुस्त माहिती व कागदपत्र पुन्हा पाठवा</button>
         <div id="trkReMsg_${idx}" style="font-size:11.5px;font-weight:800;margin-top:4px;color:#15803D;"></div>
       </div>` : ""}
       ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(q)}">⬇️ तयार PDF डाउनलोड करा (${o.readyFileName || "Card.pdf"})</a>` : ""}
@@ -1433,8 +1459,17 @@ async function resubmitTrackOrder(idx) {
   });
   const utr = (utrInp?.value || "").trim();
   const note = (noteInp?.value || "").trim();
-  if (!files.length && !utr && !note) {
-    if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = "कृपया वरून हवे ते कागदपत्र निवडा किंवा नवीन UTR लिहा."; }
+  const correctedDetails = {
+    customerName: (document.getElementById("trkReDetName_" + idx)?.value || "").trim(),
+    aadhaarNo: (document.getElementById("trkReDetAad_" + idx)?.value || "").replace(/\D/g, ""),
+    district: (document.getElementById("trkReDetDist_" + idx)?.value || "").trim(),
+    taluka: (document.getElementById("trkReDetTal_" + idx)?.value || "").trim(),
+    village: (document.getElementById("trkReDetVil_" + idx)?.value || "").trim(),
+    gatNo: (document.getElementById("trkReDetGat_" + idx)?.value || "").trim()
+  };
+  const hasCorrDet = Object.values(correctedDetails).some(Boolean);
+  if (!files.length && !utr && !note && !hasCorrDet) {
+    if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = "कृपया दुरुस्त माहिती भरा किंवा हवे ते कागदपत्र निवडा."; }
     return;
   }
   if (btnEl) btnEl.disabled = true;
@@ -1447,6 +1482,7 @@ async function resubmitTrackOrder(idx) {
       q: trackQIn.value.trim() || o.token,
       utr,
       note,
+      correctedDetails,
       files: files.slice(0, 8),
       ...(files[0] || {})
     })
@@ -2507,6 +2543,62 @@ function getFormSchema(act) {
   if (FORM_SCHEMAS[act.id]) return FORM_SCHEMAS[act.id];
   return null;
 }
+function translitMrToEn(s) {
+  const C = { क:"k",ख:"kh",ग:"g",घ:"gh",च:"ch",छ:"chh",ज:"j",झ:"jh",ट:"t",ठ:"th",ड:"d",ढ:"dh",ण:"n",त:"t",थ:"th",द:"d",ध:"dh",न:"n",प:"p",फ:"ph",ब:"b",भ:"bh",म:"m",य:"y",र:"r",ल:"l",व:"v",श:"sh",ष:"sh",स:"s",ह:"h",ळ:"l",क्ष:"ksh",ज्ञ:"dny" };
+  const V = { अ:"a",आ:"aa",इ:"i",ई:"ee",उ:"u",ऊ:"oo",ए:"e",ऐ:"ai",ओ:"o",औ:"au",अं:"am" };
+  const M = { "ा":"a","ि":"i","ी":"ee","ु":"u","ू":"oo","े":"e","ै":"ai","ो":"o","ौ":"au","ं":"n","ः":"h","्":"" };
+  let out = ""; const chars = [...String(s || "")];
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i], nx = chars[i + 1] || "";
+    if (ch === "क" && nx === "्" && chars[i + 2] === "ष") { out += "ksh" + (M[chars[i + 3]] != null ? "" : "a"); i += 2; continue; }
+    if (ch === "ज" && nx === "्" && chars[i + 2] === "ञ") { out += "dny" + (M[chars[i + 3]] != null ? "" : "a"); i += 2; continue; }
+    if (C[ch]) {
+      if (nx === "्") { out += C[ch]; i++; }
+      else if (M[nx] != null) { out += C[ch] + M[nx]; i++; }
+      else { out += C[ch] + ((nx && !/\s/.test(nx) && (C[nx] || V[nx])) ? "a" : ""); }
+    } else if (V[ch]) out += V[ch];
+    else if (M[ch] != null) out += M[ch];
+    else out += ch;
+  }
+  return out.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+function translitEnToMr(s) {
+  return String(s || "").split(/(\s+)/).map((tok) => {
+    if (!/[a-zA-Z]/.test(tok)) return tok;
+    const t = tok.toLowerCase();
+    const pairs = [["ksh","क्ष"],["dny","ज्ञ"],["chh","छ"],["kh","ख"],["gh","घ"],["ch","च"],["jh","झ"],["th","थ"],["dh","ध"],["ph","फ"],["bh","भ"],["sh","श"],["aa","ा"],["ee","ी"],["oo","ू"],["ai","ै"],["au","ौ"]];
+    const singles = { k:"क",g:"ग",c:"च",j:"ज",t:"त",d:"द",n:"न",p:"प",f:"फ",b:"ब",m:"म",y:"य",r:"र",l:"ल",v:"व",w:"व",s:"स",h:"ह",a:"अ",i:"इ",u:"उ",e:"ए",o:"ओ" };
+    const matras = { a:"",i:"ि",u:"ु",e:"े",o:"ो" };
+    let r = "", idx = 0, prevC = false;
+    while (idx < t.length) {
+      let matched = false;
+      for (const [k, v] of pairs) {
+        if (t.startsWith(k, idx)) {
+          if (k.length === 2 && ["aa","ee","oo","ai","au"].includes(k)) { r += prevC ? v : ({ aa:"आ",ee:"ई",oo:"ऊ",ai:"ऐ",au:"औ" }[k]); prevC = false; }
+          else { if (prevC) r += ""; r += v; prevC = true; }
+          idx += k.length; matched = true; break;
+        }
+      }
+      if (matched) continue;
+      const ch = t[idx++];
+      if (prevC && matras[ch] != null) { r += matras[ch]; prevC = false; }
+      else if (singles[ch]) { r += singles[ch]; prevC = !["a","i","u","e","o"].includes(ch); }
+      else { r += ch; prevC = false; }
+    }
+    return r;
+  }).join("");
+}
+function toggleFieldScript(elId, dynKey) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const v = String(el.value || "").trim();
+  if (!v) return;
+  const hasMr = /[\u0900-\u097F]/.test(v);
+  const nv = hasMr ? translitMrToEn(v) : translitEnToMr(v);
+  el.value = nv;
+  if (dynKey) onDynFieldInput(dynKey, nv);
+  else el.dispatchEvent(new Event("input", { bubbles: true }));
+}
 function appendExtraGatNo(mainId, extraId, dynKey) {
   const mEl = document.getElementById(mainId);
   const exEl = document.getElementById(extraId);
@@ -2642,7 +2734,7 @@ function renderDynServiceFields(act) {
       const extraGatBtn = f.k === "gatNo"
         ? `<div style="display:flex;gap:5px;margin-top:5px;"><input id="df_gatExtraIn" placeholder="आणखी गट क्र. जोडा" style="margin:0;flex:1;padding:5px 7px;font-size:11.5px;" /><button type="button" class="cat" style="padding:4px 8px;font-size:10.5px;border-color:#15803D;color:#15803D;flex-shrink:0;" onclick="appendExtraGatNo('df_gatNo','df_gatExtraIn','gatNo')">+ गट</button></div>`
         : "";
-      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label>${hasMic ? `<div class="mic-in-wrap">${inTag}<button type="button" class="mic-mini-btn" title="बोलून भरा" onclick="startFieldMic('df_${f.k}','${f.k}')">🎤</button></div>` : inTag}${extraGatBtn}</div>`;
+      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label>${hasMic ? `<div class="mic-in-wrap">${inTag}<button type="button" class="tr-mini-btn" title="मराठी ↔ English" onclick="toggleFieldScript('df_${f.k}','${f.k}')">A↔अ</button><button type="button" class="mic-mini-btn" title="बोलून भरा" onclick="startFieldMic('df_${f.k}','${f.k}')">🎤</button></div>` : inTag}${extraGatBtn}</div>`;
     }).join("");
     return `<div class="sec-bar">${sec.title}</div><div class="dyn-grid">${fieldsHtml}</div>`;
   }).join("");
