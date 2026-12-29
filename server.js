@@ -1808,6 +1808,7 @@ const DB = {
   feedbacks: [],
   agents: [],
   refCredits: {},
+  loyaltyPoints: {},
   upiReceipts: []
 };
 const ORDERS = DB.orders;
@@ -1824,6 +1825,7 @@ function loadDb() {
       if (parsed.customSubOpts && typeof parsed.customSubOpts === "object") DB.customSubOpts = parsed.customSubOpts;
       if (Array.isArray(parsed.agents)) DB.agents = parsed.agents;
       if (parsed.refCredits && typeof parsed.refCredits === "object") DB.refCredits = parsed.refCredits;
+      if (parsed.loyaltyPoints && typeof parsed.loyaltyPoints === "object") DB.loyaltyPoints = parsed.loyaltyPoints;
       if (Array.isArray(parsed.upiReceipts)) DB.upiReceipts = parsed.upiReceipts.slice(0, 80);
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
@@ -1940,6 +1942,7 @@ async function hydrateCloudDb() {
       if (m.customSubOpts && typeof m.customSubOpts === "object") DB.customSubOpts = m.customSubOpts;
       if (Array.isArray(m.agents)) DB.agents = m.agents;
       if (m.refCredits && typeof m.refCredits === "object") DB.refCredits = m.refCredits;
+      if (m.loyaltyPoints && typeof m.loyaltyPoints === "object") DB.loyaltyPoints = m.loyaltyPoints;
       if (Array.isArray(m.upiReceipts)) DB.upiReceipts = m.upiReceipts.slice(0, 80);
       if (Array.isArray(m.feedbacks)) {
         DB.feedbacks.length = 0;
@@ -1952,7 +1955,7 @@ async function hydrateCloudDb() {
     }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, upiReceipts: DB.upiReceipts.slice(0, 80), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
     } catch {}
   } catch (e) {
     console.error("Cloud DB hydrate warn:", e.message);
@@ -1979,7 +1982,7 @@ async function saveDb() {
   if (getCloudDbKind() !== "local") {
     try {
       await Promise.all([
-        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, upiReceipts: DB.upiReceipts.slice(0, 80), feedbacks: DB.feedbacks.slice(0, 100) }),
+        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), feedbacks: DB.feedbacks.slice(0, 100) }),
         cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
       ]);
     } catch (e) {
@@ -2321,22 +2324,39 @@ function findReferrerByCode(code) {
   return ord ? String(ord.mobile || "") : m[1];
 }
 
-function computeOrderRateWithCoupon(card, sub, couponRaw, buyerMob = "", overrideBase = null) {
+function computeOrderRateWithCoupon(card, sub, couponRaw, buyerMob = "", overrideBase = null, useLoyalty = false) {
   const baseRate = overrideBase != null ? (Number(overrideBase) || 0) : (Number((sub && sub.rate != null) ? sub.rate : card.rate) || 0);
   const code = String(couponRaw || "").trim().toUpperCase();
   const coupons = parseCouponsMap();
   let rawDisc = code && coupons[code] ? coupons[code] : 0;
   let refMob = "";
+  const cleanBuyer = String(buyerMob || "").replace(/\D/g, "").slice(-10);
   if (!rawDisc && /^REF\d{6}$/.test(code)) {
-    const cleanBuyer = String(buyerMob || "").replace(/\D/g, "").slice(-10);
     if (!cleanBuyer || !cleanBuyer.endsWith(code.slice(3))) {
       refMob = findReferrerByCode(code);
       if (refMob && baseRate >= 25) rawDisc = 15;
     }
   }
   const discount = rawDisc > 0 ? Math.min(Math.max(0, baseRate - 1), rawDisc) : 0;
-  const finalRate = Math.max(1, baseRate - discount);
-  return { baseRate, discount, finalRate, couponCode: discount > 0 ? code : "", refMob: discount > 0 ? refMob : "" };
+  let afterCoup = Math.max(1, baseRate - discount);
+  let loyaltyUsed = 0;
+  if (useLoyalty && cleanBuyer.length === 10 && DB.loyaltyPoints && (Number(DB.loyaltyPoints[cleanBuyer]) || 0) >= 5) {
+    const avail = Number(DB.loyaltyPoints[cleanBuyer]) || 0;
+    const maxCap = Math.max(0, Math.min(afterCoup - 1, Math.floor(baseRate * 0.4)));
+    loyaltyUsed = Math.min(avail, maxCap);
+    afterCoup = Math.max(1, afterCoup - loyaltyUsed);
+  }
+  return { baseRate, discount, loyaltyUsed, finalRate: afterCoup, couponCode: discount > 0 ? code : "", refMob: discount > 0 ? refMob : "" };
+}
+function creditOrderLoyalty(ord) {
+  if (!ord || ord.status !== "Done" || ord._loyaltyCredited) return 0;
+  const mob = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+  if (mob.length !== 10) return 0;
+  if (!DB.loyaltyPoints || typeof DB.loyaltyPoints !== "object") DB.loyaltyPoints = {};
+  const earn = Math.min(25, Math.max(5, Math.round((Number(ord.rate) || 50) * 0.05)));
+  DB.loyaltyPoints[mob] = Math.min(500, (Number(DB.loyaltyPoints[mob]) || 0) + earn);
+  ord._loyaltyCredited = true;
+  return earn;
 }
 
 function findDuplicateUtr(utrClean) {
@@ -2633,6 +2653,7 @@ const server = http.createServer(async (req, res) => {
         const ord = ORDERS.find((o) => String(o.token || "") === fb.token);
         if (ord) ord.ratedStars = stars;
       }
+      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       const ratingCount = FEEDBACKS.length;
       const ratingAvg = Number((FEEDBACKS.reduce((s, f) => s + (Number(f.stars) || 5), 0) / ratingCount).toFixed(1));
@@ -2705,6 +2726,9 @@ const server = http.createServer(async (req, res) => {
         rate: o.rate,
         discount: o.discount || 0,
         couponCode: o.couponCode || "",
+        extraFeeReq: Number(o.extraFeeReq || 0),
+        extraFeeNote: o.extraFeeNote || "",
+        extraFeePaid: Number(o.extraFeePaid || 0),
         payMethod: o.payMethod || (o.razorpayVerified ? "Razorpay" : "UPI_QR"),
         utr: o.utr || "",
         razorpayVerified: !!o.razorpayVerified,
@@ -2717,7 +2741,15 @@ const server = http.createServer(async (req, res) => {
         hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl),
         readyFileName: o.readyFile?.name || ""
       }));
-      return sendJson(res, 200, { ok: true, orders: matches });
+      const mobForLoy = digits.length === 10 ? digits : String(matches[0]?.mobile || "").replace(/\D/g, "").slice(-10);
+      const loyaltyBonus = (mobForLoy.length === 10 && DB.loyaltyPoints) ? (Number(DB.loyaltyPoints[mobForLoy]) || 0) : 0;
+      return sendJson(res, 200, { ok: true, orders: matches, loyaltyBonus });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/loyalty") {
+      const m10 = String(u.searchParams.get("mobile") || "").replace(/\D/g, "").slice(-10);
+      const points = (m10.length === 10 && DB.loyaltyPoints) ? (Number(DB.loyaltyPoints[m10]) || 0) : 0;
+      return sendJson(res, 200, { ok: true, points });
     }
 
     if (req.method === "POST" && u.pathname === "/api/validate-coupon") {
@@ -2757,7 +2789,11 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req, 64 * 1024);
       const cardsNow = getEffectiveCards();
       let amt = 0;
-      if (Array.isArray(body.cartItems) && body.cartItems.length) {
+      if (body.extraOrderId) {
+        const eo = ORDERS.find((x) => x.id === body.extraOrderId && Number(x.extraFeeReq) > 0);
+        if (!eo) return sendJson(res, 404, { ok: false, error: "अतिरिक्त फी रिक्वेस्ट सापडली नाही" });
+        amt = Number(eo.extraFeeReq);
+      } else if (Array.isArray(body.cartItems) && body.cartItems.length) {
         const baseTot = body.cartItems.reduce((sum, ci) => {
           const c = cardsNow.find((x) => x.id === ci.cardType) || cardsNow[0];
           const s = Array.isArray(c.subOpts) && ci.subOptId ? c.subOpts.find((x) => x.sid === ci.subOptId) : null;
@@ -2767,7 +2803,7 @@ const server = http.createServer(async (req, res) => {
       } else {
         const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
         const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-        amt = computeOrderRateWithCoupon(card, sub, body.couponCode, body.buyerMobile || "").finalRate;
+        amt = computeOrderRateWithCoupon(card, sub, body.couponCode, body.buyerMobile || "", null, !!body.useLoyalty).finalRate;
       }
       const rzp = getRzpCreds();
       if (!rzp.enabled) return sendJson(res, 200, { ok: true, manualMode: true, amount: amt });
@@ -2790,7 +2826,7 @@ const server = http.createServer(async (req, res) => {
       const cardsNow = getEffectiveCards();
       const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
       const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode, body.mobile || "");
+      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode, body.mobile || "", null, !!body.useLoyalty);
       const effRate = calc.finalRate;
       const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
       const mode = body.requestMode === "no_pdf" ? "no_pdf" : "pdf";
@@ -2845,6 +2881,10 @@ const server = http.createServer(async (req, res) => {
       };
       ORDERS.unshift(order);
       if (calc.refMob) DB.refCredits[calc.refMob] = (Number(DB.refCredits[calc.refMob]) || 0) + 20;
+      if (calc.loyaltyUsed > 0 && mob.length === 10 && DB.loyaltyPoints) {
+        DB.loyaltyPoints[mob] = Math.max(0, (Number(DB.loyaltyPoints[mob]) || 0) - calc.loyaltyUsed);
+      }
+      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       notifyOwnerWhatsApp(order).catch(() => {});
       const base = getPortalBaseUrl(req);
@@ -2921,6 +2961,10 @@ const server = http.createServer(async (req, res) => {
         });
       });
       if (calc.refMob) DB.refCredits[calc.refMob] = (Number(DB.refCredits[calc.refMob]) || 0) + 20;
+      if (calc.loyaltyUsed > 0 && mob.length === 10 && DB.loyaltyPoints) {
+        DB.loyaltyPoints[mob] = Math.max(0, (Number(DB.loyaltyPoints[mob]) || 0) - calc.loyaltyUsed);
+      }
+      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       notifyOwnerText(`Cart Order ${tokens.join(", ")}`, `🛒 नवीन कार्ट ऑर्डर (${tokens.length} सेवा, ₹${calc.finalRate})!\nटोकन: ${tokens.join(", ")}\nग्राहक: ${items[0]?.customerName} (${items[0]?.mobile})`).catch(() => {});
       return sendJson(res, 200, { ok: true, tokens, token: tokens[0], cartGroupId });
@@ -2970,6 +3014,7 @@ const server = http.createServer(async (req, res) => {
         DB.agents = (Array.isArray(DB.agents) ? DB.agents : []).filter((a) => String(a.code || "").toUpperCase() !== code);
         DB.agents.push({ code, name, mobile: String(body.mobile || "").trim(), pin, commissionPct: Math.max(1, Math.min(50, Number(body.commissionPct) || 10)) });
       }
+      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       return sendJson(res, 200, { ok: true, agents: DB.agents });
     }
@@ -3096,6 +3141,7 @@ const server = http.createServer(async (req, res) => {
         updatedRates = true;
       }
       if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();
+      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       return sendJson(res, 200, { ok: true, cardsCount: getEffectiveCards().length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
     }
@@ -3137,6 +3183,7 @@ const server = http.createServer(async (req, res) => {
         }
       });
       if (DB.upiReceipts.length > 80) DB.upiReceipts.length = 80;
+      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       return sendJson(res, 200, { ok: true, added, autoMatched, total: DB.upiReceipts.length });
     }
@@ -3246,6 +3293,7 @@ const server = http.createServer(async (req, res) => {
         if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
         ord.statusUpdatedAt = Number(body.statusUpdatedAt) || Date.now();
       }
+      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
@@ -3303,6 +3351,7 @@ const server = http.createServer(async (req, res) => {
           ord.details = it.details;
           changed++;
         }
+        if (ord && ord.status === "Done") creditOrderLoyalty(ord);
       });
       if (changed > 0) await saveDb();
       return sendJson(res, 200, { ok: true, changed, total: ORDERS.length });
@@ -3346,10 +3395,12 @@ const server = http.createServer(async (req, res) => {
       }
       ord.status = "Done";
       ord.statusUpdatedAt = Date.now();
+      creditOrderLoyalty(ord);
       if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
       delete ord.dataUrl;
       delete ord.payProofUrl;
       delete ord.attachments;
+      if (body.status === "Done") creditOrderLoyalty(ord);
       await saveDb();
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
@@ -3368,6 +3419,7 @@ const server = http.createServer(async (req, res) => {
       const ord = ORDERS.find((o) => o.id === body.id);
       if (ord) {
         ord.status = "Done";
+        creditOrderLoyalty(ord);
         delete ord.dataUrl;
         delete ord.payProofUrl;
         delete ord.attachments;
@@ -3377,6 +3429,42 @@ const server = http.createServer(async (req, res) => {
         sendCustomerWa(ord.mobile, `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) काम पूर्ण झाले आहे ✅!\n🔍 स्टेटस व पावती पहा:\n${trackUrl}`).catch(() => {});
       }
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/request-extra") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 32 * 1024);
+      const amt = Math.max(0, Math.round(Number(body.amount) || 0));
+      const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही" });
+      if (amt <= 0) return sendJson(res, 400, { ok: false, error: "अतिरिक्त रक्कम ₹1 किंवा जास्त टाका" });
+      ord.extraFeeReq = amt;
+      ord.extraFeeNote = String(body.note || "अतिरिक्त शासकीय / प्रिंट फी").trim().slice(0, 120);
+      await saveDb();
+      const base = getPortalBaseUrl(req);
+      const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
+      if (ord.mobile) {
+        sendCustomerWa(ord.mobile, `💳 नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) साठी अतिरिक्त शुल्क ₹${amt} (${ord.extraFeeNote}) आवश्यक आहे.\n👇 खालील लिंकवर ऑनलाइन भरा:\n${trackUrl}`).catch(() => {});
+      }
+      return sendJson(res, 200, { ok: true, trackUrl, amount: amt });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/pay-extra-fee") {
+      const body = await readJsonBody(req);
+      const ord = ORDERS.find((o) => o.id === body.id);
+      if (!ord || !(Number(ord.extraFeeReq) > 0)) return sendJson(res, 404, { ok: false, error: "अतिरिक्त फी रिक्वेस्ट उपलब्ध नाही" });
+      const amt = Number(ord.extraFeeReq);
+      const payCheck = await verifyIncomingOrderPayment(body, amt, getRzpCreds());
+      if (!payCheck.ok) return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error });
+      if (payCheck.matchedRx) payCheck.matchedRx.usedByOrder = `${ord.token}_EXTRA`;
+      ord.extraFeePaid = (Number(ord.extraFeePaid) || 0) + amt;
+      ord.rate = (Number(ord.rate) || 0) + amt;
+      ord.extraFeeReq = 0;
+      if (payCheck.utrClean) ord.extraUtr = payCheck.utrClean;
+      ord.statusNote = `✅ अतिरिक्त शुल्क ₹${amt} जमा (${payCheck.payMethod})`;
+      await saveDb();
+      notifyOwnerText(`Extra Paid #${ord.token}`, `💰 अतिरिक्त फी जमा! #${ord.token}\nनाव: ${ord.customerName}\nरक्कम: +₹${amt}`).catch(() => {});
+      return sendJson(res, 200, { ok: true, paid: amt, totalRate: ord.rate });
     }
 
     sendJson(res, 404, { ok: false, error: "Not found" });

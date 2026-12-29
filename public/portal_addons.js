@@ -667,7 +667,8 @@
       const cards = [...out.children];
       const totPaid = list.filter((x) => x.status !== "Rejected").reduce((s, x) => s + (Number(x.rate) || 0), 0);
       const doneCnt = list.filter((x) => x.status === "Done").length;
-      out.insertAdjacentHTML("afterbegin", `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:11.5px;font-weight:800;color:#1E3A8A;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><span>📒 ग्राहक पासबुक: <b>${list.length}</b> अर्ज (पूर्ण: <b>${doneCnt}</b>)</span><span>💰 एकूण जमा: <b>₹${totPaid}</b></span></div>`);
+      const loyBonus = Number(window.LAST_TRACK_LOYALTY || 0);
+      out.insertAdjacentHTML("afterbegin", `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:7px 10px;margin-bottom:8px;font-size:11.5px;font-weight:800;color:#1E3A8A;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><span>📒 ग्राहक पासबुक: <b>${list.length}</b> अर्ज (पूर्ण: <b>${doneCnt}</b>)</span><span>💰 एकूण जमा: <b>₹${totPaid}</b>${loyBonus > 0 ? ` • <b style="color:#B45309;">🎁 बोनस ₹${loyBonus}</b>` : ""}</span></div>`);
       list.forEach((o, idx) => {
         const card = cards[idx];
         if (!card) return;
@@ -679,6 +680,19 @@
           <div style="padding:4px;border-radius:6px;background:${isRej ? "#FEE2E2;color:#DC2626" : (stepNum >= 3 ? "#DCFCE7;color:#15803D" : "#F1F5F9;color:#64748B")};">${isRej ? "❌ रद्द" : "३. तयार PDF"}</div>
         </div>`;
         card.insertAdjacentHTML("afterbegin", barHtml);
+        if (Number(o.extraFeeReq) > 0) {
+          const rzpOn = !!(typeof CFG !== "undefined" && CFG.razorpayEnabled);
+          card.insertAdjacentHTML("beforeend", `<div style="margin-top:8px;padding:9px;border-radius:10px;background:#FFFBEB;border:1.5px solid #F59E0B;font-size:12px;">
+            <div style="font-weight:900;color:#B45309;">💳 अतिरिक्त शुल्क रिक्वेस्ट: ₹${o.extraFeeReq}</div>
+            <div style="font-size:11px;color:#78350F;margin:2px 0 6px;">कारण: ${esc(o.extraFeeNote || "सरकारी/प्रिंट शुल्क")}</div>
+            ${!rzpOn || !CFG.manualUpiDisabled ? `<div style="margin-bottom:5px;">
+              <input id="extUtr_${idx}" inputmode="numeric" maxlength="25" placeholder="१२ अंकी UTR क्र. (UPI असल्यास)" style="padding:6px;font-size:11.5px;margin-bottom:4px;" />
+              <input id="extFile_${idx}" type="file" accept="image/*" style="font-size:11px;" />
+            </div>` : ""}
+            <button type="button" class="btn" style="margin:0;padding:7px;font-size:12px;background:#B45309;color:#FFF;" onclick="payTrackExtraFee(${idx})">✅ ₹${o.extraFeeReq} अतिरिक्त फी भरा</button>
+            <div id="extMsg_${idx}" style="font-size:11px;font-weight:800;margin-top:4px;"></div>
+          </div>`);
+        }
         const renewable = ["income", "ncl", "shopact", "fssai", "rcdl"].includes(o.cardType);
         if (o.status === "Done" && renewable) {
           const daysOld = o.ts ? Math.floor((Date.now() - Number(o.ts)) / 86400000) : 0;
@@ -688,6 +702,45 @@
       });
     };
   }
+
+  window.payTrackExtraFee = async (idx) => {
+    const o = typeof LAST_TRACK_ORDERS !== "undefined" ? LAST_TRACK_ORDERS[idx] : null;
+    if (!o) return;
+    const msgEl = document.getElementById("extMsg_" + idx);
+    const sendExtra = async (extra = {}) => {
+      const r = await fetch("/api/pay-extra-fee", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: o.id, ...extra })
+      }).then((x) => x.json());
+      if (r.ok) {
+        if (msgEl) { msgEl.style.color = "#15803D"; msgEl.textContent = "✅ अतिरिक्त शुल्क यशस्वीरीत्या जमा झाले!"; }
+        setTimeout(() => typeof runTrackSearch === "function" && runTrackSearch(), 700);
+      } else if (msgEl) {
+        msgEl.style.color = "#B91C1C";
+        msgEl.textContent = r.error || "पेमेंट त्रुटी";
+      }
+    };
+    const utr = (document.getElementById("extUtr_" + idx)?.value || "").trim();
+    const f = document.getElementById("extFile_" + idx)?.files?.[0];
+    if (utr || f) {
+      if (!f) { if (msgEl) { msgEl.style.color = "#B91C1C"; msgEl.textContent = "कृपया पेमेंट स्क्रीनशॉट निवडा."; } return; }
+      const b64 = await readB64(f);
+      return sendExtra({ utr, payProofUrl: b64 });
+    }
+    if (typeof CFG !== "undefined" && CFG.razorpayEnabled && typeof Razorpay === "function") {
+      const r = await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ extraOrderId: o.id }) }).then((x) => x.json());
+      if (r.ok && r.orderId) {
+        new Razorpay({
+          key: r.keyId, amount: Number(o.extraFeeReq) * 100, currency: "INR", name: CFG.shop,
+          description: `Extra Fee #${o.token}`, order_id: r.orderId,
+          handler: (resp) => sendExtra({ razorpayOrderId: resp.razorpay_order_id, razorpayPaymentId: resp.razorpay_payment_id, razorpaySignature: resp.razorpay_signature })
+        }).open();
+        return;
+      }
+    }
+    if (msgEl) { msgEl.style.color = "#B91C1C"; msgEl.textContent = "कृपया १२ अंकी UTR व स्क्रीनशॉट जोडा."; }
+  };
 
   // Wrap sendFinalOrder to inject agentCode + Done Referral Code box + quick receipt
   const origSend = window.sendFinalOrder;

@@ -306,6 +306,9 @@
         <button type="button" class="cat" style="background:#FFF;border-color:#1D4ED8;color:#1D4ED8;flex-shrink:0;" onclick="applyCoupon()">लागू करा</button>
       </div>
       <div id="couponMsgOut" style="font-size:11.5px;font-weight:800;color:#15803D;margin-bottom:6px;"></div>
+      <div id="loyaltyUseWrap" class="hid" style="background:#FFFBEB;border:1px solid #FDE047;border-radius:9px;padding:7px 9px;margin-bottom:7px;font-size:12px;font-weight:800;color:#92400E;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input id="chkUseLoyalty" type="checkbox" style="width:auto;" onchange="renderPaySection()" /> <span id="loyaltyUseTxt">🎁 लॉयल्टी बोनस वापरा</span></label>
+      </div>
       <div id="payModeTabs" class="tabs hid" style="margin:6px 0 8px;">
         <button id="pmRzpBtn" type="button" class="tab act" onclick="setPayMode('razorpay')">💳 Razorpay Online (ऑटो व्हेरिफाय)</button>
         <button id="pmUpiBtn" type="button" class="tab" onclick="setPayMode('upi')">📷 UPI QR / GPay (०% फी)</button>
@@ -619,10 +622,39 @@ function buildUpiUri(act) {
   const amt = getPayableRate(act);
   return `upi://pay?pa=${encodeURIComponent(String(CFG.upi).trim())}&pn=${encodeURIComponent(CFG.shop || "PARTH ONLINE SEVA")}&am=${amt}&cu=INR`;
 }
+let LOYALTY_AVAIL = 0;
 function getPayableRate(act) {
   const base = Number(act?.rate) || 0;
   const disc = Number(COUPON.discount) || 0;
-  return disc > 0 ? Math.max(1, base - disc) : base;
+  let net = disc > 0 ? Math.max(1, base - disc) : base;
+  if (typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked && LOYALTY_AVAIL >= 5) {
+    const loyCut = Math.min(LOYALTY_AVAIL, Math.max(0, Math.min(net - 1, Math.floor(base * 0.4))));
+    net = Math.max(1, net - loyCut);
+  }
+  return net;
+}
+let _loyMobFetched = "";
+function checkCustomerLoyalty(mobRaw) {
+  const m10 = String(mobRaw || "").replace(/\D/g, "").slice(-10);
+  if (m10.length !== 10) {
+    LOYALTY_AVAIL = 0;
+    document.getElementById("loyaltyUseWrap")?.classList.add("hid");
+    return;
+  }
+  if (m10 === _loyMobFetched) return;
+  _loyMobFetched = m10;
+  fetch(`/api/loyalty?mobile=${encodeURIComponent(m10)}`).then((r) => r.json()).then((j) => {
+    LOYALTY_AVAIL = Number(j?.points || 0);
+    const wrap = document.getElementById("loyaltyUseWrap"), txt = document.getElementById("loyaltyUseTxt");
+    if (wrap && txt && LOYALTY_AVAIL >= 5) {
+      wrap.classList.remove("hid");
+      txt.textContent = `🎁 तुमचा ₹${LOYALTY_AVAIL} लॉयल्टी बोनस शिल्लक — या ऑर्डरमध्ये वापरा (कमाल ४०% सूट)`;
+    } else {
+      wrap?.classList.add("hid");
+      if (typeof chkUseLoyalty !== "undefined" && chkUseLoyalty) chkUseLoyalty.checked = false;
+    }
+    renderPaySection();
+  }).catch(() => {});
 }
 async function applyCoupon() {
   const act = getActiveCard();
@@ -1090,6 +1122,7 @@ async function runTrackSearch() {
   const j = await r.json();
   if (!j.ok) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">${j.error}</div>`; return; }
   if (!j.orders.length) { trackOut.innerHTML = `<div style="color:#64748B;font-size:12px;padding:10px;text-align:center;">कोणतीही ऑर्डर सापडली नाही.</div>`; return; }
+  window.LAST_TRACK_LOYALTY = Number(j.loyaltyBonus || 0);
   LAST_TRACK_ORDERS = j.orders;
   trackOut.innerHTML = j.orders.map((o, idx) => {
     const mapCol = { Done: "#15803D", Accepted: "#0284C7", Processing: "#0284C7", Reverted: "#EA580C", Rejected: "#DC2626" };
@@ -2566,6 +2599,7 @@ async function sendFinalOrder(extra = {}) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: getPayableRate(act), couponCode: COUPON.code || "",
+      useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked),
       customerName: name, mobile: mob,
       password: cPass.value.trim(), utr: cUtr.value.trim(),
       fileName: atts.map((a) => a.name).join(", "),
@@ -2674,7 +2708,7 @@ async function payAndSubmit() {
   }
   paySubmitBtn.disabled = true;
   if (PAY_MODE === "razorpay" && CFG.razorpayEnabled && typeof Razorpay === "function") {
-    const ord = await (await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "", couponCode: COUPON.code || "" }) })).json();
+    const ord = await (await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "", couponCode: COUPON.code || "", buyerMobile: mob, useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked) }) })).json();
     if (ord.ok && ord.orderId) {
       const rzp = new Razorpay({
         key: ord.keyId, amount: ord.amount, currency: "INR",
@@ -2815,6 +2849,10 @@ function buildCustomerPortalDecl(action) {
   a.download = `Parth_SelfDeclaration_${Date.now()}.jpg`;
   a.click();
   if (msgEl) msgEl.textContent = "⬇️ स्वयंघोषणापत्र डाउनलोड झाले — सही करून अपलोड करा!";
+}
+if (typeof cMob !== "undefined") {
+  cMob.addEventListener("input", () => checkCustomerLoyalty(cMob.value));
+  setTimeout(() => checkCustomerLoyalty(cMob.value), 500);
 }
 </script>
 <script src="/portal_addons.js"></script>
