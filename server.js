@@ -2729,6 +2729,8 @@ const server = http.createServer(async (req, res) => {
         extraFeeReq: Number(o.extraFeeReq || 0),
         extraFeeNote: o.extraFeeNote || "",
         extraFeePaid: Number(o.extraFeePaid || 0),
+        govtAppNo: o.govtAppNo || "",
+        deliveryStatus: o.deliveryStatus || "",
         payMethod: o.payMethod || (o.razorpayVerified ? "Razorpay" : "UPI_QR"),
         utr: o.utr || "",
         razorpayVerified: !!o.razorpayVerified,
@@ -2750,6 +2752,26 @@ const server = http.createServer(async (req, res) => {
       const m10 = String(u.searchParams.get("mobile") || "").replace(/\D/g, "").slice(-10);
       const points = (m10.length === 10 && DB.loyaltyPoints) ? (Number(DB.loyaltyPoints[m10]) || 0) : 0;
       return sendJson(res, 200, { ok: true, points });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/pincode") {
+      const pin = String(u.searchParams.get("pin") || "").replace(/\D/g, "").slice(0, 6);
+      if (pin.length !== 6) return sendJson(res, 400, { ok: false, error: "६ अंकी Pincode टाका" });
+      try {
+        const raw = await new Promise((resolve, reject) => {
+          const r = https.get(`https://api.postalpincode.in/pincode/${pin}`, { timeout: 5000 }, (resp) => {
+            const b = []; resp.on("data", (d) => b.push(d)); resp.on("end", () => resolve(Buffer.concat(b).toString("utf8")));
+          });
+          r.on("error", reject);
+          r.on("timeout", () => { r.destroy(); reject(new Error("timeout")); });
+        });
+        const j = JSON.parse(raw || "[]");
+        const po = Array.isArray(j) && j[0]?.PostOffice?.[0];
+        if (!po) return sendJson(res, 200, { ok: false });
+        return sendJson(res, 200, { ok: true, pin, post: po.Name || "", taluka: po.Block || po.Taluk || "", district: po.District || "", state: po.State || "" });
+      } catch {
+        return sendJson(res, 200, { ok: false });
+      }
     }
 
     if (req.method === "POST" && u.pathname === "/api/validate-coupon") {
@@ -3465,6 +3487,35 @@ const server = http.createServer(async (req, res) => {
       await saveDb();
       notifyOwnerText(`Extra Paid #${ord.token}`, `💰 अतिरिक्त फी जमा! #${ord.token}\nनाव: ${ord.customerName}\nरक्कम: +₹${amt}`).catch(() => {});
       return sendJson(res, 200, { ok: true, paid: amt, totalRate: ord.rate });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/order-extra-meta") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 32 * 1024);
+      const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही" });
+      const base = getPortalBaseUrl(req);
+      const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
+      if (typeof body.govtAppNo === "string" && body.govtAppNo.trim()) {
+        ord.govtAppNo = body.govtAppNo.trim().slice(0, 60);
+        if (ord.mobile) sendCustomerWa(ord.mobile, `🏛️ नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) चा शासकीय अर्ज क्र.: *${ord.govtAppNo}*\n🔍 स्टेटस पहा:\n${trackUrl}`).catch(() => {});
+      }
+      if (typeof body.deliveryStatus === "string" && body.deliveryStatus.trim()) {
+        ord.deliveryStatus = body.deliveryStatus.trim();
+        const delLbl = ord.deliveryStatus === "handed_over" ? "ग्राहकाने कार्ड/दाखला नेला ✅" : (ord.deliveryStatus === "dispatched" ? "पोस्ट/एजंटकडे पाठवले 🚚" : "केंद्रात तयार ठेवले आहे 📦");
+        if (ord.mobile) sendCustomerWa(ord.mobile, `📦 नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) डिलिव्हरी अपडेट: *${delLbl}*\n🔍 पहा:\n${trackUrl}`).catch(() => {});
+      }
+      if (Number(body.creditWalletAmt) > 0) {
+        const mob = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+        if (mob.length !== 10) return sendJson(res, 400, { ok: false, error: "ग्राहकाचा १० अंकी मोबाईल नंबर नाही" });
+        if (!DB.loyaltyPoints || typeof DB.loyaltyPoints !== "object") DB.loyaltyPoints = {};
+        const addAmt = Math.min(500, Math.round(Number(body.creditWalletAmt)));
+        DB.loyaltyPoints[mob] = Math.min(1000, (Number(DB.loyaltyPoints[mob]) || 0) + addAmt);
+        ord.statusNote = `💳 ₹${addAmt} ग्राहकाच्या लॉयल्टी वॉलेटमध्ये जमा केले!`;
+        sendCustomerWa(mob, `🎁 नमस्कार ${ord.customerName}, तुमचे *₹${addAmt}* तुमच्या लॉयल्टी वॉलेटमध्ये (मोबाईल: ${mob}) जमा केले आहेत. पुढील कामात ऑटो-सूट मिळेल!\n🌐 ${base || ""}`).catch(() => {});
+      }
+      await saveDb();
+      return sendJson(res, 200, { ok: true, govtAppNo: ord.govtAppNo || "", deliveryStatus: ord.deliveryStatus || "" });
     }
 
     sendJson(res, 404, { ok: false, error: "Not found" });

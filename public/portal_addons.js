@@ -366,7 +366,16 @@
     const upiUri = (typeof CFG !== "undefined" && CFG.upi)
       ? `upi://pay?pa=${encodeURIComponent(String(CFG.upi).trim())}&pn=${encodeURIComponent(CFG.shop || "PARTH ONLINE SEVA")}&am=${finalAmt}&cu=INR`
       : "";
+    const commonDocs = (() => {
+      const map = new Map();
+      PORTAL_CART.forEach((it) => {
+        const card = Array.isArray(CFG?.cards) ? CFG.cards.find((c) => c.id === it.cardType) : null;
+        (card?.docs || []).forEach((d) => { const k = String(d || "").trim(); if (k && !map.has(k)) map.set(k, true); });
+      });
+      return [...map.keys()].slice(0, 6);
+    })();
     body.innerHTML = `
+      ${commonDocs.length ? `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:9px;padding:6px 9px;margin-bottom:7px;font-size:11px;color:#1E3A8A;"><b>📎 एकत्रित कॉमन कागदपत्रे (${commonDocs.length}):</b> ${esc(commonDocs.join(" • "))}</div>` : ""}
       <div style="max-height:190px;overflow-y:auto;margin-bottom:8px;">
         ${PORTAL_CART.map((it, idx) => `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border:1px solid #CBD5E1;border-radius:10px;margin-bottom:5px;background:#F8FAFC;font-size:12px;">
@@ -680,6 +689,11 @@
           <div style="padding:4px;border-radius:6px;background:${isRej ? "#FEE2E2;color:#DC2626" : (stepNum >= 3 ? "#DCFCE7;color:#15803D" : "#F1F5F9;color:#64748B")};">${isRej ? "❌ रद्द" : "३. तयार PDF"}</div>
         </div>`;
         card.insertAdjacentHTML("afterbegin", barHtml);
+        if (o.govtAppNo || o.deliveryStatus) {
+          const dMap = { ready_shop: "📦 कार्ड केंद्रात तयार आहे", handed_over: "✅ ग्राहकाने कार्ड नेले", dispatched: "🚚 पोस्ट/एजंटकडे पाठवले" };
+          card.insertAdjacentHTML("beforeend", `<div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#F1F5F9;border:1px solid #CBD5E1;font-size:11.5px;font-weight:800;color:#0F172A;display:flex;gap:8px;flex-wrap:wrap;">${o.govtAppNo ? `<span>🏛️ अर्ज क्र.: <b style="color:#1D4ED8;">${esc(o.govtAppNo)}</b></span>` : ""}${o.deliveryStatus ? `<span>${esc(dMap[o.deliveryStatus] || o.deliveryStatus)}</span>` : ""}</div>`);
+        }
+        card.insertAdjacentHTML("beforeend", `<div style="margin-top:5px;"><button type="button" class="cat" style="background:#FFF;border-color:#CBD5E1;color:#334155;font-size:11px;padding:4px 9px;" onclick="downloadOrderSummary(${idx})">📄 अर्ज तपशील Summary डाउनलोड</button></div>`);
         if (Number(o.extraFeeReq) > 0) {
           const rzpOn = !!(typeof CFG !== "undefined" && CFG.razorpayEnabled);
           card.insertAdjacentHTML("beforeend", `<div style="margin-top:8px;padding:9px;border-radius:10px;background:#FFFBEB;border:1.5px solid #F59E0B;font-size:12px;">
@@ -811,6 +825,45 @@
           }).catch(() => {});
         }
       } catch {}
+      try {
+        const dr = JSON.parse(localStorage.getItem("parth_form_draft_v1") || "null");
+        const rc = document.getElementById("recentOrderChip");
+        if (rc && dr && dr.cardId && rc.style.display !== "flex" && (Date.now() - (dr.ts || 0)) < 48 * 3600 * 1000) {
+          rc.style.display = "flex";
+          rc.innerHTML = `<span>📝 अपूर्ण अर्ज (${esc(dr.name || dr.mob || "सेवा")}) पुढे पूर्ण करा</span><button type="button" class="cat" style="background:#D97706;color:#FFF;border-color:#D97706;padding:4px 9px;font-size:11px;" onclick="if(typeof jumpService==='function')jumpService('${esc(dr.cardId)}','')">पुढे घ्या →</button>`;
+        }
+      } catch {}
     });
   }
+  window.downloadOrderSummary = (idx) => {
+    const o = typeof LAST_TRACK_ORDERS !== "undefined" ? LAST_TRACK_ORDERS[idx] : null;
+    if (!o) return;
+    const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 1280;
+    const ctx = cv.getContext("2d"); ctx.fillStyle = "#FFF"; ctx.fillRect(0, 0, 1000, 1280);
+    ctx.fillStyle = "#0b2543"; ctx.fillRect(0, 0, 1000, 140);
+    ctx.fillStyle = "#FFF"; ctx.font = "bold 36px sans-serif"; ctx.fillText(CFG?.shop || "PARTH ONLINE SEVA", 48, 66);
+    ctx.font = "bold 22px sans-serif"; ctx.fillStyle = "#FDE68A"; ctx.fillText(`ऑनलाईन अर्ज समरी व पावती • #${o.token}`, 48, 110);
+    let y = 210;
+    const rows = [
+      ["टोकन क्र.", "#" + o.token],
+      ["सेवा", o.cardLabel],
+      ["ग्राहक नाव", o.customerName],
+      ["मोबाईल", o.mobile || "-"],
+      ["फी / जमा", `₹${o.rate} (${o.razorpayVerified ? "Razorpay Paid" : (o.utr ? "UTR: " + o.utr : "UPI")})`],
+      ["सद्यस्थिती", o.status + (o.govtAppNo ? ` (अर्ज क्र. ${o.govtAppNo})` : "")],
+      ...(o.details?.aadhaarNo ? [["आधार क्र.", o.details.aadhaarNo]] : []),
+      ...(o.details?.docNo ? [["गट/खाते/क्र.", o.details.docNo]] : []),
+      ...(o.details?.village ? [["गाव/तालुका", `${o.details.village}, ${o.details.taluka || ""}`]] : []),
+      ...(o.details?.address ? [["पत्ता", o.details.address]] : [])
+    ];
+    rows.forEach(([k, v]) => {
+      ctx.fillStyle = "#475569"; ctx.font = "bold 22px sans-serif"; ctx.fillText(k + ":", 50, y);
+      ctx.fillStyle = "#0F172A"; ctx.font = "23px sans-serif"; ctx.fillText(String(v || "").slice(0, 48), 270, y);
+      ctx.fillStyle = "#E2E8F0"; ctx.fillRect(50, y + 14, 900, 2);
+      y += 58;
+    });
+    if (typeof drawQrOnCanvas === "function") drawQrOnCanvas(ctx, `${location.origin}/track?q=${encodeURIComponent(o.token)}`, 730, 950, 210);
+    ctx.fillStyle = "#15803D"; ctx.font = "bold 22px sans-serif"; ctx.fillText("QR स्कॅन करून थेट स्टेटस व तयार PDF पहा", 50, 1080);
+    const a = document.createElement("a"); a.href = cv.toDataURL("image/jpeg", 0.92); a.download = `Summary_${o.token}.jpg`; a.click();
+  };
 })();

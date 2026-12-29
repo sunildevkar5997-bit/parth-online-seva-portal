@@ -157,6 +157,7 @@
       <button type="button" id="btnLangToggle" onclick="togglePortalLang()" style="padding:5px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🌐 EN</button>
       <button type="button" id="btnThemeToggle" onclick="togglePortalTheme()" style="padding:5px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🌙</button>
       <button type="button" id="btnPortalDesktopToggle" onclick="togglePortalDesktopMode()" style="padding:5px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🖥️ Desktop</button>
+      <button type="button" id="btnPortalVoiceGuide" onclick="speakPortalMarathiGuide()" style="padding:5px 9px;border-radius:999px;border:1.5px solid #FDE047;background:rgba(254,240,138,0.2);color:#FEF08A;font-weight:800;font-size:11px;cursor:pointer;">🔊 मदत ऐका</button>
     </div>
     <div id="schemeBanner" style="margin-top:8px;background:rgba(255,255,255,0.13);border:1px solid rgba(255,255,255,0.22);color:#FEF08A;border-radius:9px;padding:6px 9px;font-size:11.5px;font-weight:800;">📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • NPCI बँक चेक • ७/१२ गाव यादी • आधार पत्ता बदल</div>
   </div>
@@ -1543,7 +1544,7 @@ function renderSlots() {
     return;
   }
   const skPrefix = getSlotKey();
-  slotUploadsWrap.innerHTML = `<div style="font-size:12px;font-weight:900;color:#1D4ED8;margin:10px 0 2px;">📎 या कामासाठी आवश्यक कागदपत्रे अपलोड करा:</div>` +
+  slotUploadsWrap.innerHTML = `<div style="font-size:12px;font-weight:900;color:#1D4ED8;margin:10px 0 2px;">📎 या कामासाठी आवश्यक कागदपत्रे अपलोड करा:</div><div style="font-size:10.5px;color:#0F766E;font-weight:800;margin-bottom:5px;">💡 टीप: फोटो स्पष्ट प्रकाशात व काळी सही पांढऱ्या कोऱ्या कागदावर काढलेली अपलोड करा</div>` +
     slots.map((s, idx) => {
       const f = SLOT_FILES[skPrefix + "__" + idx];
       const safeKey = String(s.k || "").replace(/'/g, "");
@@ -2610,6 +2611,7 @@ async function sendFinalOrder(extra = {}) {
   });
   const j = await res.json();
   if (j.ok) {
+    try { localStorage.removeItem("parth_form_draft_v1"); } catch {}
     saveCustProfile(name, mob, details.aadhaarNo || cAadhaar.value.replace(/\D/g, ""), details.linkedMobile || cLinkedMob.value.replace(/\D/g, "").slice(-10), details.address || cAddr.value.trim());
     try {
       const prev = JSON.parse(localStorage.getItem("parth_recent_tokens_v1") || "[]");
@@ -2854,6 +2856,43 @@ if (typeof cMob !== "undefined") {
   cMob.addEventListener("input", () => checkCustomerLoyalty(cMob.value));
   setTimeout(() => checkCustomerLoyalty(cMob.value), 500);
 }
+window.speakPortalMarathiGuide = () => {
+  if (!("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance("नमस्कार! पार्थ ऑनलाईन सेवा पोर्टलवर आपले स्वागत आहे. अर्ज करण्यासाठी पायरी १: तुम्हाला हवी ती सेवा निवडा आणि नाव व मोबाईल नंबर भरा. पायरी २: आवश्यक कागदपत्रांचे स्पष्ट फोटो जोडा. पायरी ३: UPI किंवा Razorpay ने पेमेंट करून ऑर्डर पाठवा. काम पूर्ण होताच PDF तुमच्या व्हाट्सअॅपवर येईल.");
+    u.lang = "mr-IN"; u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  } catch {}
+};
+let _pinLooked = "";
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (!t || !t.tagName) return;
+  if ((t.id === "cName" || t.id === "cMob") && typeof cName !== "undefined" && typeof cMob !== "undefined") {
+    const nm = cName.value.trim(), mb = cMob.value.replace(/\D/g, "").slice(-10);
+    if (nm || mb.length >= 4) try { localStorage.setItem("parth_form_draft_v1", JSON.stringify({ name: nm, mob: mb, cardId: SEL?.id || "", ts: Date.now() })); } catch {}
+  }
+  const val = String(t.value || "").trim();
+  const isPinFld = /pin|पिन/i.test((t.id || "") + " " + (t.placeholder || "")) || (t.id === "cAddr" && /\b\d{6}\b/.test(val));
+  const m = val.match(/\b([1-9]\d{5})\b/);
+  if (isPinFld && m && m[1] !== _pinLooked) {
+    _pinLooked = m[1];
+    fetch(`/api/pincode?pin=${m[1]}`).then((r) => r.json()).then((p) => {
+      if (!p.ok) return;
+      const hint = [p.post, p.taluka, p.district, p.state].filter(Boolean).join(", ");
+      if (typeof cAddr !== "undefined" && !cAddr.value.includes(p.district)) {
+        cAddr.value = cAddr.value ? `${cAddr.value}, ${hint}` : `${hint} - ${m[1]}`;
+      }
+      document.querySelectorAll("[data-dyn]").forEach((el) => {
+        const k = el.getAttribute("data-dyn") || "";
+        if (/taluka|tehsil|block/i.test(k) && !el.value && p.taluka) { el.value = p.taluka; el.dispatchEvent(new Event("input")); }
+        else if (/district/i.test(k) && !el.value && p.district) { el.value = p.district; el.dispatchEvent(new Event("input")); }
+        else if (/village|post/i.test(k) && !el.value && p.post) { el.value = p.post; el.dispatchEvent(new Event("input")); }
+      });
+    }).catch(() => {});
+  }
+});
 </script>
 <script src="/portal_addons.js"></script>
 </body>
