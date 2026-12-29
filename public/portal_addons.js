@@ -118,6 +118,17 @@
   };
   window.togglePortalLang = () => applyPortalLang(PORTAL_LANG === "en" ? "mr" : "en");
 
+  // Dark / Light Theme Toggle
+  const K_THEME = "parth_portal_theme_v1";
+  window.applyPortalTheme = (dark) => {
+    document.documentElement.classList.toggle("dark-theme", !!dark);
+    const tb = document.getElementById("btnThemeToggle");
+    if (tb) tb.textContent = dark ? "☀️" : "🌙";
+    try { localStorage.setItem(K_THEME, dark ? "dark" : "light"); } catch {}
+  };
+  window.togglePortalTheme = () => window.applyPortalTheme(!document.documentElement.classList.contains("dark-theme"));
+  try { if (localStorage.getItem(K_THEME) === "dark") window.applyPortalTheme(true); } catch {}
+
   // Multi-Service Cart
   function saveCart() {
     try { localStorage.setItem(K_CART, JSON.stringify(PORTAL_CART)); } catch {}
