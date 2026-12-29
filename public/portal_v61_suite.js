@@ -552,6 +552,86 @@
     if (out) out.innerHTML = parts.join("<br/>") || "गुंठे किंवा जन्मतारीख टाका.";
   };
 
+  window.openPortalAdPosterModal = () => {
+    const mobIn = document.getElementById("adPostMob");
+    if (mobIn && !mobIn.value && typeof CFG !== "undefined" && CFG.phone) mobIn.value = CFG.phone;
+    document.getElementById("adPosterModalBg")?.classList.add("open");
+    renderPortalAdPoster();
+  };
+
+  window.renderPortalAdPoster = () => {
+    const cv = document.getElementById("adPosterCanvas");
+    if (!cv) return;
+    const ctx = cv.getContext("2d");
+    const W = 1080, H = 1350;
+    const preset = document.getElementById("adPostPreset")?.value || "all";
+    const shop = (typeof CFG !== "undefined" && CFG.shop) || "PARTH ONLINE SEVA";
+    const phone = (document.getElementById("adPostMob")?.value || (typeof CFG !== "undefined" && CFG.phone) || "").trim();
+    const offer = (document.getElementById("adPostOffer")?.value || "").trim();
+
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, "#091d38");
+    grad.addColorStop(0.55, "#174a78");
+    grad.addColorStop(1, "#0b2543");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#ff6a00"; ctx.fillRect(0, 0, W, 20); ctx.fillRect(0, H - 20, W, 20);
+
+    ctx.fillStyle = "#15803D";
+    ctx.fillRect(240, 54, 600, 56);
+    ctx.fillStyle = "#FFFFFF"; ctx.textAlign = "center"; ctx.font = "bold 28px sans-serif";
+    ctx.fillText("VERIFIED महा-ई-सेवा व CSC केंद्र", 540, 92);
+
+    ctx.font = "bold 62px sans-serif"; ctx.fillStyle = "#FFFFFF";
+    ctx.fillText(shop, 540, 188, 980);
+
+    const titles = {
+      all: ["घरबसल्या सर्व शासकीय सेवा एकाच क्लिकवर!", ["• नवीन / दुरुस्ती PAN कार्ड व e-PAN", "• डिजिटल ७/१२ व ८-अ (गाव यादीसह)", "• Farmer ID (AgriStack) व PM-KISAN", "• उत्पन्न, रहिवासी, जातीचा व NCL दाखला", "• Voter ID, रेशन कार्ड व स्मार्ट PVC कार्ड"]],
+      farmer: ["🌾 शेतकरी बांधवांसाठी खास ऑनलाईन सेवा!", ["• Agristack Farmer ID नोंदणी (₹50)", "• डिजिटल ७/१२ व ८-अ अवघ्या १५ मिनिटांत", "• गट क्र. नोंदणी व PM-KISAN e-KYC", "• पीक विमा व बँक NPCI आधार सीडिंग", "• शेतकरी कॉम्बो पॅक — फक्त ₹९९!"]],
+      student: ["🎓 विद्यार्थी व भर्ती विशेष सेवा पॅक!", ["• उत्पन्न, रहिवासी व जातीचा दाखला", "• नॉन-क्रिमिलेअर व EWS प्रमाणपत्र", "• भर्ती पासपोर्ट फोटो (नाव + तारीख + KB)", "• अनेक कागदपत्रांपासून १ पक्की PDF मोफत", "• विद्यार्थी दाखले पॅक — विशेष सवलत!"]],
+      pan: ["🪪 पॅन कार्ड, व्होटर व स्मार्ट PVC कार्ड!", ["• नवीन PAN कार्ड (फक्त १-२ दिवसांत)", "• PAN नाव / जन्मतारीख / फोटो दुरुस्ती", "• Mobile नंबरवरून हरवलेला PAN शोध", "• Voter ID मोबाईल लिंक व पत्ता बदल", "• आधार / रेशन / गाडी RC लॅमिनेशन कार्ड"]]
+    }[preset] || [];
+
+    ctx.fillStyle = "#FDE68A"; ctx.font = "bold 36px sans-serif";
+    ctx.fillText(offer || titles[0], 540, 258, 980);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(72, 310, 936, 480);
+    ctx.fillStyle = "#0b2543"; ctx.textAlign = "left"; ctx.font = "bold 34px sans-serif";
+    let ly = 390;
+    (titles[1] || []).forEach((line) => { ctx.fillText(line, 114, ly, 850); ly += 84; });
+
+    ctx.fillStyle = "#FEF3C7"; ctx.fillRect(72, 825, 936, 360);
+    const ag = sessionStorage.getItem("parth_agent_code_v1") || "";
+    const shareUrl = location.origin + (ag ? `/?agent=${encodeURIComponent(ag)}` : "/");
+    if (typeof drawQrOnCanvas === "function") {
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(108, 860, 290, 290);
+      drawQrOnCanvas(ctx, shareUrl, 120, 872, 266);
+    }
+    ctx.fillStyle = "#0b2543"; ctx.font = "bold 36px sans-serif";
+    ctx.fillText("📱 QR स्कॅन करा — अर्ज करा!", 435, 925, 550);
+    ctx.fillStyle = "#15803D"; ctx.font = "bold 32px sans-serif";
+    ctx.fillText("💳 सुरक्षित UPI / Razorpay पेमेंट", 435, 985, 550);
+    ctx.fillText("📲 थेट WhatsApp वर PDF डिलिव्हरी", 435, 1042, 550);
+    if (phone) {
+      ctx.fillStyle = "#DC2626"; ctx.font = "bold 40px sans-serif";
+      ctx.fillText(`📞 संपर्क: ${phone}`, 435, 1118, 550);
+    }
+    ctx.fillStyle = "#FFFFFF"; ctx.textAlign = "center"; ctx.font = "bold 26px sans-serif";
+    ctx.fillText(shareUrl, 540, 1272, 980);
+
+    const dl = document.getElementById("adPosterDlLink");
+    if (dl) dl.href = cv.toDataURL("image/png");
+  };
+
+  window.copyPortalAdCaption = () => {
+    const shop = (typeof CFG !== "undefined" && CFG.shop) || "PARTH ONLINE SEVA";
+    const ph = (document.getElementById("adPostMob")?.value || (typeof CFG !== "undefined" && CFG.phone) || "").trim();
+    const msg = `🏛️ *${shop}* — आता घरबसल्या मोबाईलवरून सरकारी सेवा व दाखले मिळवा!\n\n✅ नवीन व दुरुस्ती PAN कार्ड\n✅ डिजिटल ७/१२ व ८-अ (गाव यादीसह)\n✅ Farmer ID, PM-KISAN & NPCI सीडिंग\n✅ उत्पन्न, रहिवासी, जातीचा व NCL दाखला\n✅ सर्व स्मार्ट PVC कार्ड व पासपोर्ट सेवा\n\n🌐 आत्ताच ऑनलाईन अर्ज करा:\n${location.origin}\n🪪 आमचे डिजिटल कार्ड: ${location.origin}/card${ph ? `\n📞 संपर्क / WhatsApp: ${ph}` : ""}`;
+    navigator.clipboard?.writeText(msg).catch(() => {});
+    const el = document.getElementById("adPosterCopyMsg");
+    if (el) el.textContent = "✅ जाहिरात मजकूर कॉपी झाला! आता WhatsApp / Facebook वर पेस्ट करा.";
+  };
+
   // ==========================================================
   // 6. INJECT UI BLOCKS CLEANLY ON DOMContentLoaded
   // ==========================================================
@@ -593,7 +673,7 @@
     }
     const qt = document.getElementById("qtoolsBar");
     if (qt && !document.getElementById("btnQtoolCallback")) {
-      qt.insertAdjacentHTML("beforeend", `<button id="btnQtoolCallback" type="button" class="qtool" style="background:#FFF7ED;border-color:#EA580C;color:#9A3412;" onclick="document.getElementById('cbLeadModalBg')?.classList.add('open')">📞 मोफत सल्ला / कॉल-बॅक</button><button type="button" class="qtool" style="background:#FAF5FF;border-color:#9333EA;color:#6B21A8;" onclick="document.getElementById('statusHubModalBg')?.classList.add('open')">🔍 स्टेटस तपासा</button><a class="qtool" style="text-decoration:none;background:#ECFDF5;border-color:#059669;color:#065F46;" href="/card" target="_blank">🪪 डिजिटल व्हिजिटिंग कार्ड</a>`);
+      qt.insertAdjacentHTML("beforeend", `<button id="btnQtoolCallback" type="button" class="qtool" style="background:#FFF7ED;border-color:#EA580C;color:#9A3412;" onclick="document.getElementById('cbLeadModalBg')?.classList.add('open')">📞 मोफत सल्ला / कॉल-बॅक</button><button type="button" class="qtool" style="background:#FAF5FF;border-color:#9333EA;color:#6B21A8;" onclick="document.getElementById('statusHubModalBg')?.classList.add('open')">🔍 स्टेटस तपासा</button><button id="btnQtoolAdPoster" type="button" class="qtool" style="background:#FEF3C7;border-color:#D97706;color:#92400E;" onclick="openPortalAdPosterModal()">📢 जाहिरात पोस्टर</button><a class="qtool" style="text-decoration:none;background:#ECFDF5;border-color:#059669;color:#065F46;" href="/card" target="_blank">🪪 डिजिटल व्हिजिटिंग कार्ड</a>`);
     }
     const toolsCard = document.querySelector("#toolsModalBg .sample-modal-card");
     if (toolsCard && !document.getElementById("toolMaskFile")) {
@@ -663,6 +743,34 @@
                 <button type="button" class="cat act" onclick="document.getElementById('statusHubModalBg').classList.remove('open');jumpService('farmercard','new')">🌾 Farmer ID ऑर्डर →</button>
               </div>
             </div>
+          </div>
+        </div>
+      `);
+    }
+    if (!document.getElementById("adPosterModalBg")) {
+      document.body.insertAdjacentHTML("beforeend", `
+        <div id="adPosterModalBg" class="sample-modal-bg" onclick="if(event.target===this)this.classList.remove('open')">
+          <div class="sample-modal-card" style="max-width:480px;max-height:88vh;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:15px;color:#92400E;">📢 जाहिरात पोस्टर व WhatsApp स्टेटस मेकर</strong>
+              <button type="button" class="back-btn" style="padding:4px 9px;" onclick="document.getElementById('adPosterModalBg').classList.remove('open')">✕</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+              <select id="adPostPreset" style="padding:7px;font-size:12px;" onchange="renderPortalAdPoster()">
+                <option value="all">🏛️ सर्व ऑनलाइन सेवा केंद्र</option>
+                <option value="farmer">🌾 शेतकरी (Farmer ID + ७/१२)</option>
+                <option value="student">🎓 विद्यार्थी दाखले पॅक</option>
+                <option value="pan">🪪 PAN + Voter + स्मार्ट कार्ड</option>
+              </select>
+              <input id="adPostMob" placeholder="संपर्क नंबर" style="padding:7px;font-size:12px;" oninput="renderPortalAdPoster()" />
+            </div>
+            <input id="adPostOffer" placeholder="विशेष जाहिरात ओळ (उदा. घरबसल्या १५ मिनिटांत ७/१२ मिळवा!)" style="padding:7px;font-size:12px;margin-bottom:8px;" oninput="renderPortalAdPoster()" />
+            <canvas id="adPosterCanvas" width="1080" height="1350" style="width:100%;max-height:360px;object-fit:contain;border-radius:12px;border:1px solid #CBD5E1;background:#0b2543;"></canvas>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+              <a id="adPosterDlLink" class="btn btn-pay" style="flex:1;margin:0;padding:9px;font-size:12.5px;text-align:center;text-decoration:none;" download="Parth_Seva_Ad_Poster.png">⬇️ पोस्टर डाउनलोड (PNG)</a>
+              <button type="button" class="cat act" style="padding:9px 11px;font-size:12px;" onclick="copyPortalAdCaption()">📋 जाहिरात मजकूर कॉपी</button>
+            </div>
+            <div id="adPosterCopyMsg" style="font-size:11.5px;font-weight:800;color:#15803D;margin-top:4px;"></div>
           </div>
         </div>
       `);
