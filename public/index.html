@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b2543" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <title>Parth Online Seva • ऑनलाइन सेवा, दाखले, ७/१२ व कार्ड पोर्टल</title>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
@@ -124,6 +127,9 @@
         <div style="font-size:11px;opacity:0.9;margin-top:2px;">महाऑनलाइन सेतू • डिजिटल नागरिक व व्यवसाय सेवा पोर्टल <span id="heroRatingPill" onclick="document.getElementById('shopReviewsStrip')?.scrollIntoView({behavior:'smooth'})" style="cursor:pointer;display:inline-block;margin-left:4px;background:rgba(255,255,255,0.18);padding:1px 7px;border-radius:999px;font-weight:900;color:#FDE68A;">⭐ 5.0</span></div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+        <button type="button" id="btnPwaInstall" class="hid" onclick="installPortalPwa()" style="padding:6px 9px;border-radius:999px;border:1.5px solid #86EFAC;background:#15803D;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">📲 अ‍ॅप</button>
+        <button type="button" id="btnCartBadge" onclick="openCartModal()" style="padding:6px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🛒 कार्ट (0)</button>
+        <button type="button" id="btnLangToggle" onclick="togglePortalLang()" style="padding:6px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🌐 EN</button>
         <button type="button" id="btnPortalDesktopToggle" onclick="togglePortalDesktopMode()" style="padding:6px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🖥️ Desktop</button>
         <button type="button" id="navOrderBtn" onclick="setPortalPage('order')" style="padding:6px 10px;border-radius:999px;border:1.5px solid #ff6a00;background:#ff6a00;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">📝 नवीन अर्ज</button>
         <button type="button" id="navTrackBtn" onclick="setPortalPage('track')" style="padding:6px 10px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🔍 ट्रॅक / डाउनलोड</button>
@@ -131,7 +137,10 @@
     </div>
     <div id="schemeBanner" style="margin-top:8px;background:rgba(255,255,255,0.13);border:1px solid rgba(255,255,255,0.22);color:#FEF08A;border-radius:9px;padding:6px 9px;font-size:11.5px;font-weight:800;">📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • NPCI बँक चेक • ७/१२ गाव यादी • आधार पत्ता बदल</div>
   </div>
+  <div id="shopLiveStatusBar" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid #86EFAC;border-radius:11px;padding:7px 11px;margin-bottom:8px;font-size:12px;"></div>
   <div id="qtoolsBar" class="qtools">
+    <button type="button" class="qtool" style="background:#EEF2FF;border-color:#4F46E5;color:#3730A3;" onclick="openSchemeFinder()">🏛️ योजना पात्रता</button>
+    <button type="button" class="qtool" style="background:#ECFDF5;border-color:#15803D;color:#166534;" onclick="openStudentTools()">🧰 फोटो KB / PDF टूल</button>
     <button type="button" class="qtool" onclick="jumpService('newpan','find')">🔍 Mobile→PAN शोध</button>
     <button type="button" class="qtool" onclick="jumpService('newvoter','mob')">📱 Voter मो. लिंक</button>
     <button type="button" class="qtool" onclick="jumpService('npci','seed')">🏦 NPCI बँक सीडिंग</button>
@@ -165,7 +174,10 @@
   <div id="formCard" class="card hid">
     <div class="form-top-nav">
       <button type="button" id="btnBackToServices" class="back-btn" onclick="showServiceListPage(true)">← सर्व सेवा (मागे जा)</button>
-      <span style="font-size:11px;font-weight:800;color:#64748B;">पायरी २ / ३</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="back-btn" style="padding:4px 9px;font-size:11px;" onclick="copyDirectSvcLink()">🔗 लिंक शेअर</button>
+        <span style="font-size:11px;font-weight:800;color:#64748B;">पायरी २ / ३</span>
+      </div>
     </div>
     <div id="stepBar" class="step-bar">
       <button type="button" id="step1Badge" class="step-item act" style="border:none;cursor:pointer;" onclick="setWizardStep(1)">१. तुमची माहिती</button>
@@ -223,6 +235,7 @@
       <div id="addrWrap"><label>संपूर्ण पत्ता (गाव, तालुका, जिल्हा, पिनकोड)</label><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" /></div>
     </div>
     <div class="wiz-nav">
+      <button type="button" class="wiz-btn-prev" onclick="addCurrentToCart()">🛒 कार्टमध्ये जोडा</button>
       <button type="button" class="wiz-btn-next" onclick="nextWizardStep(2)">पुढे: कागदपत्रे अपलोड →</button>
     </div>
     </div>
@@ -250,6 +263,7 @@
       </div>
       <div class="wiz-nav">
         <button type="button" class="wiz-btn-prev" onclick="setWizardStep(1)">← मागे</button>
+        <button type="button" class="wiz-btn-prev" onclick="addCurrentToCart()">🛒 कार्ट</button>
         <button type="button" class="wiz-btn-next" onclick="nextWizardStep(3)">पुढे: पेमेंट व पाठवा →</button>
       </div>
     </div>
@@ -307,7 +321,11 @@
     <div id="doneSvcMeta" style="font-size:12px;font-weight:800;color:#334155;margin-bottom:8px;"></div>
     <canvas id="doneTicketQrCanvas" width="136" height="136" style="display:block;margin:0 auto 8px;border:1.5px solid #86EFAC;border-radius:10px;background:#FFF;"></canvas>
     <p style="font-size:12px;">तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
-    <button type="button" onclick="setPortalPage('track', tkOut.textContent.replace('#',''))" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 ऑर्डर स्टेटस / पावती / डाउनलोड</button>
+    <div id="doneReferralStrip" class="hid" style="margin:8px auto 4px;padding:9px;border-radius:10px;background:#FEF3C7;border:1.5px dashed #F59E0B;max-width:460px;font-size:12px;font-weight:800;color:#92400E;">
+      🎁 तुमचा रेफरल कोड: <b id="doneRefCodeTxt" style="color:#0b2543;"></b> — मित्राला शेअर केल्यास त्याला ₹१५ सूट व तुम्हाला ₹२० बक्षीस!
+      <button type="button" class="cat act" style="margin-top:5px;" onclick="shareMyReferralCode()">📲 WhatsApp वर कोड शेअर करा</button>
+    </div>
+    <button type="button" onclick="setPortalPage('track', tkOut.textContent.split(',')[0].replace('#','').trim())" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 ऑर्डर स्टेटस / पावती / डाउनलोड</button>
     <button type="button" onclick="sharePortalReferral()" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-weight:900;cursor:pointer;">📲 मित्राला पोर्टल शेअर करा</button>
     <button type="button" onclick="showServiceListPage(true)" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#0b2543;color:#FFF;font-weight:900;cursor:pointer;">📝 नवीन सेवा निवडा</button>
   </div>
@@ -323,6 +341,7 @@
     <div id="trackOut" style="margin-top:10px;"></div>
   </div>
 
+  <div id="portalFaqCard"></div>
   <div id="shopFooter" style="margin-top:14px;padding:12px;border-radius:14px;background:#FFF;border:1px solid #CBD5E1;font-size:12px;color:#334155;">
     <div id="shopAddrTxt" style="font-weight:800;">🏪 PARTH ONLINE SEVA • महा-ई-सेवा केंद्र</div>
     <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
@@ -367,6 +386,55 @@
       </div>
       <div id="samplePrevBody" style="font-size:12.5px;line-height:1.5;color:#334155;"></div>
       <button type="button" class="wiz-btn-next" style="width:100%;margin-top:10px;padding:10px;" onclick="closeSampleModal()">समजले, अर्ज सुरू करा ✓</button>
+    </div>
+  </div>
+  <div id="cartModalBg" class="sample-modal-bg" onclick="if(event.target===this)closeCartModal()">
+    <div class="sample-modal-card" style="max-width:480px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:15px;color:#0b2543;">🛒 एकत्र सेवा कार्ट (Multi-Service Cart)</strong>
+        <button type="button" class="back-btn" style="padding:4px 9px;" onclick="closeCartModal()">✕</button>
+      </div>
+      <div id="cartModalBody"></div>
+    </div>
+  </div>
+  <div id="schemeModalBg" class="sample-modal-bg" onclick="if(event.target===this)closeSchemeFinder()">
+    <div class="sample-modal-card" style="max-width:480px;max-height:85vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:15px;color:#0b2543;">🏛️ सरकारी योजना पात्रता तपासक</strong>
+        <button type="button" class="back-btn" style="padding:4px 9px;" onclick="closeSchemeFinder()">✕</button>
+      </div>
+      <label>तुमचा गट निवडा</label>
+      <select id="sfGroup"><option value="farmer">🌾 शेतकरी (Farmer)</option><option value="woman">👩 महिला (Woman)</option><option value="student">🎓 विद्यार्थी (Student)</option><option value="biz">🏪 व्यवसाय / दुकानदार</option><option value="senior">👴 ज्येष्ठ नागरिक / निराधार</option></select>
+      <label>वार्षिक उत्पन्न</label>
+      <select id="sfIncome"><option value="low">₹२.५ लाख पेक्षा कमी</option><option value="mid">₹२.५ ते ₹८ लाख</option><option value="high">₹८ लाख पेक्षा जास्त</option></select>
+      <label>प्रवर्ग (Category)</label>
+      <select id="sfCat"><option value="obc">OBC / VJNT / SBC</option><option value="sc">SC / ST</option><option value="gen">General / SEBC / EWS</option></select>
+      <button type="button" class="wiz-btn-next" style="width:100%;margin-top:10px;padding:10px;" onclick="runSchemeEligibility()">🔍 माझ्यासाठी पात्र योजना पहा</button>
+      <div id="sfResults" style="margin-top:8px;"></div>
+    </div>
+  </div>
+  <div id="toolsModalBg" class="sample-modal-bg" onclick="if(event.target===this)closeStudentTools()">
+    <div class="sample-modal-card" style="max-width:480px;max-height:86vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:15px;color:#166534;">🧰 मोफत विद्यार्थी व ग्राहक टूल्स</strong>
+        <button type="button" class="back-btn" style="padding:4px 9px;" onclick="closeStudentTools()">✕</button>
+      </div>
+      <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:11px;padding:10px;margin-bottom:10px;">
+        <div style="font-weight:900;font-size:13px;color:#0b2543;margin-bottom:4px;">🪪 १) पासपोर्ट फोटो / सही अचूक KB साईझ मेकर</div>
+        <input id="toolKbFile" type="file" accept="image/*" style="padding:6px;font-size:12px;" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+          <select id="toolKbPreset" style="padding:7px;font-size:12px;"><option value="passport">Passport (413×531)</option><option value="sign">Signature (320×140)</option><option value="orig">मूळ आकार ठेवा</option></select>
+          <select id="toolKbTarget" style="padding:7px;font-size:12px;"><option value="20">20 KB पर्यंत</option><option value="50" selected>50 KB पर्यंत</option><option value="100">100 KB पर्यंत</option></select>
+        </div>
+        <button type="button" class="btn" style="margin-top:8px;padding:8px;font-size:12.5px;background:#0b2543;color:#FFF;" onclick="runKbPhotoResize()">⚡ फोटो साईझ सेट करा</button>
+        <div id="toolKbOut" style="text-align:center;margin-top:6px;"></div>
+      </div>
+      <div style="background:#F0FDF4;border:1px solid #86EFAC;border-radius:11px;padding:10px;">
+        <div style="font-weight:900;font-size:13px;color:#166534;margin-bottom:4px;">📄 २) अनेक फोटो → १ पक्की PDF बनवा (मोफत)</div>
+        <input id="toolPdfFiles" type="file" multiple accept="image/*" style="padding:6px;font-size:12px;" />
+        <button type="button" class="btn btn-pay" style="margin-top:8px;padding:8px;font-size:12.5px;" onclick="runImagesToPdf()">📑 सर्व फोटोंची एकत्र PDF बनवा</button>
+        <div id="toolPdfOut" style="text-align:center;margin-top:6px;"></div>
+      </div>
     </div>
   </div>
 <script>
@@ -2259,6 +2327,7 @@ fetch("/mh-geo.json").then((r) => r.json()).then((g) => { if (g && g["पुण�
 fetch("/mh-villages.json").then((r) => r.json()).then((v) => { if (v && v["सांगली"]) MH_VILS = v; populateLandVillages(); }).catch(() => {});
 fetch("/api/config").then((r) => r.json()).then((d) => {
   CFG = d;
+  if (typeof renderShopLiveStatus === "function") renderShopLiveStatus(d);
   PAY_MODE = d.razorpayEnabled ? "razorpay" : "upi";
   if (typeof heroRatingPill !== "undefined") {
     heroRatingPill.textContent = d.ratingCount ? `⭐ ${d.ratingAvg || 5.0} (${d.ratingCount} रिव्ह्यू)` : "⭐ 5.0 • ट्रस्टेड केंद्र";
@@ -2288,11 +2357,14 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
     links.push(`<button type="button" onclick="sharePortalReferral()" style="padding:5px 10px;border-radius:8px;background:#F3E8FF;color:#6D28D9;border:none;font-weight:800;cursor:pointer;">📲 मित्राला शेअर करा</button>`);
     shopLinksRow.innerHTML = links.join("");
   }
-  const deepId = (typeof location !== "undefined" && String(location.hash || "").startsWith("#apply-"))
-    ? String(location.hash).slice(7).trim()
-    : "";
+  const deepId = (window.__PORTAL_INIT_SVC)
+    || ((typeof location !== "undefined" && String(location.hash || "").startsWith("#apply-"))
+      ? String(location.hash).slice(7).trim()
+      : "");
   SEL = (deepId && CFG.cards.find((c) => c.id === deepId)) || CFG.cards.find((c) => c.id === "newpan") || CFG.cards[0];
-  SUB = (Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null;
+  const initSub = window.__PORTAL_INIT_SUB || "";
+  SUB = (initSub && Array.isArray(SEL?.subOpts) && SEL.subOpts.find((s) => s.sid === initSub))
+    || ((Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null);
   initLandGeo();
   setMode(SUB?.mode || SEL?.defMode || "no_pdf");
   if (typeof location !== "undefined" && location.pathname === "/track") {
@@ -2607,5 +2679,6 @@ function buildCustomerPortalDecl(action) {
   if (msgEl) msgEl.textContent = "⬇️ स्वयंघोषणापत्र डाउनलोड झाले — सही करून अपलोड करा!";
 }
 </script>
+<script src="/portal_addons.js"></script>
 </body>
 </html>

@@ -89,6 +89,24 @@
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">दुकानाचा पत्ता</label><input id="mAddr" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">Google Map लिंक (ऐच्छिक)</label><input id="mMap" class="inp" placeholder="https://maps.google.com/..." />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">🎟️ ऑफर कूपन कोड्स (उदा. SEVA10:10, PARTH20:20)</label><input id="mCoupons" class="inp" placeholder="CODE:सूट_रुपये" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">🟢 केंद्र चालू/बंद स्टेटस (Live Banner)</label>
+          <select id="mShopStatus" class="inp">
+            <option value="auto">Auto (सकाळी ८:३० ते रात्री ९ • रविवार बंद)</option>
+            <option value="open">🟢 नेहमी चालू दाखवा (Open Now)</option>
+            <option value="closed">🌙 सध्या बंद दाखवा (Closed)</option>
+          </select>
+          <div style="margin-top:12px;padding:10px;border:1.5px solid #A855F7;border-radius:10px;background:#FAF5FF;">
+            <div style="font-size:13px;font-weight:900;color:#6B21A8;margin-bottom:4px;">👥 सब-एजंट / सह-केंद्र पार्टनर्स (<a href="/agent" target="_blank">/agent</a>)</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-bottom:6px;">
+              <input id="agNewCode" class="inp" placeholder="कोड (उदा. AG01)" style="text-transform:uppercase;" />
+              <input id="agNewName" class="inp" placeholder="पार्टनर नाव" />
+              <input id="agNewMob" class="inp" placeholder="मोबाईल" />
+              <input id="agNewPin" class="inp" placeholder="PIN (उदा. 1234)" />
+              <input id="agNewPct" class="inp" placeholder="कमिशन % (उदा. 10)" value="10" />
+            </div>
+            <button type="button" class="btn btn-p" onclick="addSubAgent()">➕ सब-एजंट जोडा</button>
+            <div id="agListOut" style="margin-top:8px;"></div>
+          </div>
           <div style="margin-top:12px;padding:10px;border:1.5px solid #93C5FD;border-radius:10px;background:#EFF6FF;">
             <div style="font-size:13px;font-weight:900;color:#1D4ED8;margin-bottom:4px;">💳 Razorpay पेमेंट गेटवे सेटिंग (ऐच्छिक — ऑटो व्हेरिफाय पेमेंटसाठी)</div>
             <div style="font-size:11px;color:#334155;margin-bottom:6px;">Razorpay Dashboard → Settings → API Keys मधून Key ID आणि Secret येथे सेव्ह करा (किंवा Render Env मध्ये ठेवा). हे टाकताच वेबसाइटवर Razorpay + UPI QR दोन्ही पर्याय सुरू होतात.</div>
@@ -172,6 +190,8 @@ function applyMeta(m) {
   }
   mShop.value = m.shop || ""; mBanner.value = m.banner || ""; mUpi.value = m.upi || "";
   mPhone.value = m.phone || ""; mAddr.value = m.address || ""; mMap.value = m.mapUrl || ""; mCoupons.value = m.coupons || "";
+  if (typeof mShopStatus !== "undefined") mShopStatus.value = m.shopStatusMode || "auto";
+  loadAgentsList();
   mRzpId.value = m.razorpayKeyId || "";
   mRzpSec.value = "";
   rzpSecHint.textContent = m.razorpaySecretSet ? "(✅ सेव्ह आहे)" : "(अद्याप नाही)";
@@ -244,7 +264,7 @@ function onFulfillFile(inp) {
 async function saveMeta() {
   const payload = {
     shop: mShop.value, banner: mBanner.value, upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
-    coupons: mCoupons.value, razorpayKeyId: mRzpId.value, ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value,
+    coupons: mCoupons.value, shopStatusMode: mShopStatus?.value || "auto", razorpayKeyId: mRzpId.value, ownerWaPhone: mOwnerWa.value, waPhoneId: mWaPhoneId.value,
     greenApiId: mGreenId.value, greenApiUrl: mGreenUrl.value, ntfyTopic: mNtfyTopic.value, tgChatId: mTgChatId.value
   };
   if (mRzpSec.value.trim()) payload.razorpayKeySecret = mRzpSec.value.trim();
@@ -261,6 +281,26 @@ async function testWaAlert() {
   await saveMeta();
   const j = await api("POST", "/api/admin/test-whatsapp", {});
   cfgMsg.textContent = j.ok ? `✅ टेस्ट अलर्ट पाठवला (${(j.sentVia || []).join(", ")})!` : `⚠️ ${j.error || "त्रुटी"}`;
+}
+
+async function loadAgentsList() {
+  const j = await api("GET", "/api/admin/agents");
+  if (!j.ok || typeof agListOut === "undefined") return;
+  const list = Array.isArray(j.agents) ? j.agents : [];
+  agListOut.innerHTML = list.length ? list.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#FFF;border:1px solid #DDD6FE;border-radius:8px;padding:6px 8px;margin-top:4px;font-size:12px;">
+    <span><b>${esc(a.code)}</b> • ${esc(a.name)} (${esc(a.mobile || "-")}) • PIN: ${esc(a.pin)} • ${a.commissionPct || 10}%</span>
+    <span style="display:flex;gap:4px;"><button type="button" class="btn" onclick='cp(${JSON.stringify(location.origin + "/?agent=" + a.code)})'>🔗</button><button type="button" class="btn" style="background:#FEE2E2;color:#DC2626;" onclick="delSubAgent('${esc(a.code)}')">✕</button></span>
+  </div>`).join("") : `<div style="font-size:11.5px;color:#64748B;">अद्याप कोणताही सब-एजंट जोडलेला नाही.</div>`;
+}
+async function addSubAgent() {
+  const j = await api("POST", "/api/admin/agents", { code: agNewCode.value, name: agNewName.value, mobile: agNewMob.value, pin: agNewPin.value, commissionPct: agNewPct.value });
+  if (!j.ok) return alert(j.error || "त्रुटी");
+  agNewCode.value = ""; agNewName.value = ""; agNewMob.value = ""; agNewPin.value = "";
+  loadAgentsList();
+}
+async function delSubAgent(code) {
+  await api("POST", "/api/admin/agents", { action: "delete", code });
+  loadAgentsList();
 }
 
 function renderOrders() {
@@ -285,7 +325,7 @@ function renderOrders() {
     return `<div class="card ord" style="border-left-color:${stCol};">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
-          <div style="font-weight:900;font-size:15px;">#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate})</div>
+          <div style="font-weight:900;font-size:15px;">#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate}) ${o.agentCode ? `<span style="background:#F3E8FF;color:#6B21A8;padding:2px 6px;border-radius:6px;font-size:11px;">👥 ${esc(o.agentCode)}</span>` : ""}</div>
           <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.razorpayVerified ? "✅ RZP Paid" : (o.utr ? `• UTR: ${esc(o.utr)}` : "")}</div>
           ${o.statusNote ? `<div style="font-size:12px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
         </div>

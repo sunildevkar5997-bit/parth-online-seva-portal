@@ -1,0 +1,17 @@
+{
+  "name": "Parth Online Seva • महा-ई-सेवा पोर्टल",
+  "short_name": "Parth Seva",
+  "description": "ऑनलाईन दाखले, PAN, Voter, ७/१२, ८-अ, Farmer ID व स्मार्ट PVC सेवा पोर्टल",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F1F5F9",
+  "theme_color": "#0b2543",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

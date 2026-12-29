@@ -1805,7 +1805,9 @@ const DB = {
   customCards: [],
   customSubOpts: {},
   orders: [],
-  feedbacks: []
+  feedbacks: [],
+  agents: [],
+  refCredits: {}
 };
 const ORDERS = DB.orders;
 const FEEDBACKS = DB.feedbacks;
@@ -1819,6 +1821,8 @@ function loadDb() {
       if (parsed.rates && typeof parsed.rates === "object") Object.assign(DB.rates, parsed.rates);
       if (Array.isArray(parsed.customCards)) DB.customCards = parsed.customCards;
       if (parsed.customSubOpts && typeof parsed.customSubOpts === "object") DB.customSubOpts = parsed.customSubOpts;
+      if (Array.isArray(parsed.agents)) DB.agents = parsed.agents;
+      if (parsed.refCredits && typeof parsed.refCredits === "object") DB.refCredits = parsed.refCredits;
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
@@ -1932,6 +1936,8 @@ async function hydrateCloudDb() {
       if (m.rates && typeof m.rates === "object") Object.assign(DB.rates, m.rates);
       if (Array.isArray(m.customCards)) DB.customCards = m.customCards;
       if (m.customSubOpts && typeof m.customSubOpts === "object") DB.customSubOpts = m.customSubOpts;
+      if (Array.isArray(m.agents)) DB.agents = m.agents;
+      if (m.refCredits && typeof m.refCredits === "object") DB.refCredits = m.refCredits;
       if (Array.isArray(m.feedbacks)) {
         DB.feedbacks.length = 0;
         DB.feedbacks.push(...m.feedbacks.slice(0, 100));
@@ -1943,7 +1949,7 @@ async function hydrateCloudDb() {
     }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
     } catch {}
   } catch (e) {
     console.error("Cloud DB hydrate warn:", e.message);
@@ -1963,14 +1969,14 @@ function buildCompactOrdersForCloud() {
 async function saveDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
   } catch (e) {
     console.error("DB save warn:", e.message);
   }
   if (getCloudDbKind() !== "local") {
     try {
       await Promise.all([
-        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, feedbacks: DB.feedbacks.slice(0, 100) }),
+        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, feedbacks: DB.feedbacks.slice(0, 100) }),
         cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
       ]);
     } catch (e) {
@@ -2299,14 +2305,42 @@ function parseCouponsMap() {
   return map;
 }
 
-function computeOrderRateWithCoupon(card, sub, couponRaw) {
-  const baseRate = Number((sub && sub.rate != null) ? sub.rate : card.rate) || 0;
+function findReferrerByCode(code) {
+  const m = String(code || "").trim().toUpperCase().match(/^REF(\d{6})$/);
+  if (!m) return "";
+  const ord = ORDERS.find((o) => String(o.mobile || "").endsWith(m[1]));
+  return ord ? String(ord.mobile || "") : m[1];
+}
+
+function computeOrderRateWithCoupon(card, sub, couponRaw, buyerMob = "", overrideBase = null) {
+  const baseRate = overrideBase != null ? (Number(overrideBase) || 0) : (Number((sub && sub.rate != null) ? sub.rate : card.rate) || 0);
   const code = String(couponRaw || "").trim().toUpperCase();
   const coupons = parseCouponsMap();
-  const rawDisc = code && coupons[code] ? coupons[code] : 0;
+  let rawDisc = code && coupons[code] ? coupons[code] : 0;
+  let refMob = "";
+  if (!rawDisc && /^REF\d{6}$/.test(code)) {
+    const cleanBuyer = String(buyerMob || "").replace(/\D/g, "").slice(-10);
+    if (!cleanBuyer || !cleanBuyer.endsWith(code.slice(3))) {
+      refMob = findReferrerByCode(code);
+      if (refMob && baseRate >= 25) rawDisc = 15;
+    }
+  }
   const discount = rawDisc > 0 ? Math.min(Math.max(0, baseRate - 1), rawDisc) : 0;
   const finalRate = Math.max(1, baseRate - discount);
-  return { baseRate, discount, finalRate, couponCode: discount > 0 ? code : "" };
+  return { baseRate, discount, finalRate, couponCode: discount > 0 ? code : "", refMob: discount > 0 ? refMob : "" };
+}
+
+function computeShopLiveStatus() {
+  const mode = String(DB.meta.shopStatusMode || "auto");
+  const pendingQueue = ORDERS.filter((o) => o.status !== "Done" && o.status !== "Rejected").length;
+  const estWaitMins = Math.max(10, pendingQueue * 10);
+  if (mode === "open") return { shopStatusMode: mode, shopOpen: true, pendingQueue, estWaitMins };
+  if (mode === "closed") return { shopStatusMode: mode, shopOpen: false, pendingQueue, estWaitMins };
+  const ist = new Date(Date.now() + 330 * 60 * 1000);
+  const hr = ist.getUTCHours() + ist.getUTCMinutes() / 60;
+  const day = ist.getUTCDay();
+  const shopOpen = day !== 0 && hr >= 8.5 && hr <= 21.0;
+  return { shopStatusMode: mode, shopOpen, pendingQueue, estWaitMins };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -2332,6 +2366,38 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
       const html = fs.readFileSync(path.join(__dirname, "public", "index.html"));
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length });
+      return res.end(html);
+    }
+
+    if (req.method === "GET" && u.pathname === "/portal_addons.js") {
+      const js = fs.readFileSync(path.join(__dirname, "public", "portal_addons.js"));
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
+      return res.end(js);
+    }
+
+    if (req.method === "GET" && u.pathname === "/manifest.json") {
+      const mf = fs.readFileSync(path.join(__dirname, "public", "manifest.json"));
+      res.writeHead(200, { "Content-Type": "application/manifest+json; charset=utf-8", "Content-Length": mf.length });
+      return res.end(mf);
+    }
+
+    if (req.method === "GET" && u.pathname === "/sw.js") {
+      const sw = fs.readFileSync(path.join(__dirname, "public", "sw.js"));
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": sw.length });
+      return res.end(sw);
+    }
+
+    if (req.method === "GET" && u.pathname === "/icon.svg") {
+      const ic = fs.readFileSync(path.join(__dirname, "public", "icon.svg"));
+      res.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8", "Content-Length": ic.length });
+      return res.end(ic);
+    }
+
+    if (req.method === "GET" && (u.pathname === "/agent" || u.pathname === "/agent.html")) {
+      const aPath = path.join(__dirname, "public", "agent.html");
+      if (!fs.existsSync(aPath)) return sendJson(res, 404, { ok: false, error: "agent.html missing" });
+      const html = fs.readFileSync(aPath);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length });
       return res.end(html);
     }
@@ -2407,6 +2473,7 @@ const server = http.createServer(async (req, res) => {
         address: DB.meta.address || SHOP_ADDR,
         mapUrl: DB.meta.mapUrl || SHOP_MAP_URL,
         banner: DB.meta.banner || SHOP_BANNER,
+        ...computeShopLiveStatus(),
         razorpayEnabled: rzp.enabled,
         razorpayKeyId: rzp.id,
         ratesCount: Object.keys(DB.rates).length,
@@ -2493,6 +2560,7 @@ const server = http.createServer(async (req, res) => {
         id: o.id,
         token: o.token,
         cardType: o.cardType,
+        subOptId: o.subOptId || "",
         cardLabel: o.cardLabel,
         rate: o.rate,
         discount: o.discount || 0,
@@ -2501,6 +2569,8 @@ const server = http.createServer(async (req, res) => {
         utr: o.utr || "",
         razorpayVerified: !!o.razorpayVerified,
         customerName: o.customerName,
+        mobile: o.mobile || "",
+        details: o.details || {},
         status: o.status,
         statusNote: o.statusNote || "",
         ts: o.ts,
@@ -2515,9 +2585,9 @@ const server = http.createServer(async (req, res) => {
       const cardsNow = getEffectiveCards();
       const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
       const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode);
+      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode, body.buyerMobile || "", body.customRate != null ? Number(body.customRate) : null);
       if (!calc.couponCode) {
-        return sendJson(res, 200, { ok: false, error: "अवैध किंवा कालबाह्य कूपन कोड" });
+        return sendJson(res, 200, { ok: false, error: "अवैध किंवा कालबाह्य कूपन / रेफरल कोड" });
       }
       return sendJson(res, 200, { ok: true, ...calc });
     }
@@ -2546,9 +2616,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/create-razorpay-order") {
       const body = await readJsonBody(req, 64 * 1024);
       const cardsNow = getEffectiveCards();
-      const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
-      const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-      const { finalRate: amt } = computeOrderRateWithCoupon(card, sub, body.couponCode);
+      let amt = 0;
+      if (Array.isArray(body.cartItems) && body.cartItems.length) {
+        const baseTot = body.cartItems.reduce((sum, ci) => {
+          const c = cardsNow.find((x) => x.id === ci.cardType) || cardsNow[0];
+          const s = Array.isArray(c.subOpts) && ci.subOptId ? c.subOpts.find((x) => x.sid === ci.subOptId) : null;
+          return sum + (Number((s && s.rate != null) ? s.rate : c.rate) || 0);
+        }, 0);
+        amt = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, body.buyerMobile || "", baseTot).finalRate;
+      } else {
+        const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
+        const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
+        amt = computeOrderRateWithCoupon(card, sub, body.couponCode, body.buyerMobile || "").finalRate;
+      }
       const rzp = getRzpCreds();
       if (!rzp.enabled) return sendJson(res, 200, { ok: true, manualMode: true, amount: amt });
       const rzpOrder = await rzpRequest("POST", "/v1/orders", {
@@ -2570,7 +2650,7 @@ const server = http.createServer(async (req, res) => {
       const cardsNow = getEffectiveCards();
       const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
       const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode);
+      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode, body.mobile || "");
       const effRate = calc.finalRate;
       const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
       const mode = body.requestMode === "no_pdf" ? "no_pdf" : "pdf";
@@ -2602,17 +2682,24 @@ const server = http.createServer(async (req, res) => {
       } else if (utrClean.length < 6 || !payProofUrl) {
         return sendJson(res, 400, { ok: false, error: "⚠️ पेमेंट पूर्ण झालेले नाही! कृपया UPI QR ने पेमेंट करून किमान ६-१२ अंकी UTR क्र. व पेमेंट यशस्वी स्क्रीनशॉट अपलोड करा." });
       }
+      const agCode = String(body.agentCode || "").trim().toUpperCase();
+      const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
+      const agentComm = agObj ? Math.round(effRate * ((Number(agObj.commissionPct) || 10) / 100)) : 0;
       const token = "WEB-" + String(100 + (ORDERS.length % 900));
       const order = {
         id: "web_" + Date.now(),
         token,
         requestMode: mode,
         cardType: card.id,
+        subOptId: sub ? sub.sid : "",
         cardLabel: sub ? `${card.lbl} — ${sub.lbl}` : card.lbl,
         rate: effRate,
         baseRate: calc.baseRate,
         discount: calc.discount,
         couponCode: calc.couponCode,
+        agentCode: agObj ? agObj.code : agCode,
+        agentName: agObj ? agObj.name : "",
+        agentComm,
         customerName: String(body.customerName).trim(),
         mobile: mob,
         password: String(body.password || "").trim(),
@@ -2630,12 +2717,138 @@ const server = http.createServer(async (req, res) => {
         ts: Date.now()
       };
       ORDERS.unshift(order);
+      if (calc.refMob) DB.refCredits[calc.refMob] = (Number(DB.refCredits[calc.refMob]) || 0) + 20;
       await saveDb();
       notifyOwnerWhatsApp(order).catch(() => {});
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(token)}` : `/track?q=${encodeURIComponent(token)}`;
       sendCustomerWa(mob, `नमस्कार ${order.customerName}, *${DB.meta.shop || SHOP_NAME}* कडे तुमचा *${order.cardLabel}* अर्ज (#${token}, ₹${order.rate}) नोंदवला गेला आहे ✅.\n🔍 थेट स्टेटस व PDF डाउनलोड लिंक:\n${trackUrl}`).catch(() => {});
       return sendJson(res, 200, { ok: true, token, id: order.id });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/submit-cart") {
+      const body = await readJsonBody(req);
+      const items = Array.isArray(body.items) ? body.items.slice(0, 12) : [];
+      if (!items.length) return sendJson(res, 400, { ok: false, error: "कार्ट रिकामा आहे." });
+      const cardsNow = getEffectiveCards();
+      const utrClean = String(body.utr || "").replace(/[^0-9A-Za-z]/g, "");
+      const payProofUrl = String(body.payProofUrl || "");
+      const rzp = getRzpCreds();
+      let razorpayVerified = false;
+      let payMethod = "UPI_QR";
+      if (body.razorpayOrderId || body.razorpayPaymentId || body.razorpaySignature) {
+        if (!rzp.enabled) return sendJson(res, 400, { ok: false, error: "Razorpay बंद आहे." });
+        const expected = crypto.createHmac("sha256", rzp.secret).update(`${body.razorpayOrderId}|${body.razorpayPaymentId}`).digest("hex");
+        if (expected !== body.razorpaySignature) return sendJson(res, 403, { ok: false, error: "Invalid Razorpay signature" });
+        razorpayVerified = true;
+        payMethod = "Razorpay";
+      } else if (utrClean.length < 6 || !payProofUrl) {
+        return sendJson(res, 400, { ok: false, error: "⚠️ कृपया UPI UTR क्रमांक व पेमेंट स्क्रीनशॉट जोडा." });
+      }
+      const agCode = String(body.agentCode || "").trim().toUpperCase();
+      const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
+      const baseTot = items.reduce((s, it) => {
+        const c = cardsNow.find((x) => x.id === it.cardType) || cardsNow[0];
+        const sb = Array.isArray(c.subOpts) && it.subOptId ? c.subOpts.find((x) => x.sid === it.subOptId) : null;
+        return s + (Number((sb && sb.rate != null) ? sb.rate : c.rate) || 0);
+      }, 0);
+      const calc = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, items[0]?.mobile || "", baseTot);
+      const cartGroupId = "CART-" + Date.now();
+      const tokens = [];
+      items.forEach((it, idx) => {
+        const c = cardsNow.find((x) => x.id === it.cardType) || cardsNow[0];
+        const sb = Array.isArray(c.subOpts) && it.subOptId ? c.subOpts.find((x) => x.sid === it.subOptId) : null;
+        const itemRate = Number((sb && sb.rate != null) ? sb.rate : c.rate) || 50;
+        const mob = String(it.mobile || "").replace(/\D/g, "").slice(-10);
+        const token = "WEB-" + String(100 + ((ORDERS.length + idx) % 900));
+        tokens.push(token);
+        const atts = Array.isArray(it.attachments) ? it.attachments.slice(0, 8) : [];
+        const effRate = idx === 0 ? Math.max(1, itemRate - calc.discount) : itemRate;
+        const agentComm = agObj ? Math.round(effRate * ((Number(agObj.commissionPct) || 10) / 100)) : 0;
+        ORDERS.unshift({
+          id: "web_" + Date.now() + "_" + idx,
+          token,
+          cartGroupId,
+          requestMode: it.requestMode === "no_pdf" ? "no_pdf" : "pdf",
+          cardType: c.id,
+          subOptId: sb ? sb.sid : "",
+          cardLabel: sb ? `${c.lbl} — ${sb.lbl}` : c.lbl,
+          rate: effRate,
+          baseRate: itemRate,
+          discount: idx === 0 ? calc.discount : 0,
+          couponCode: idx === 0 ? calc.couponCode : "",
+          agentCode: agObj ? agObj.code : agCode,
+          agentName: agObj ? agObj.name : "",
+          agentComm,
+          customerName: String(it.customerName || "ग्राहक").trim(),
+          mobile: mob,
+          password: String(it.password || "").trim(),
+          payMethod,
+          utr: String(body.utr || "").trim(),
+          payProofUrl,
+          razorpayVerified,
+          razorpayPaymentId: String(body.razorpayPaymentId || ""),
+          fileName: String(it.fileName || atts[0]?.name || "Cart Order"),
+          mime: String(it.mime || atts[0]?.mime || ""),
+          dataUrl: String(it.dataUrl || atts[0]?.dataUrl || ""),
+          attachments: atts,
+          details: it.details && typeof it.details === "object" ? it.details : {},
+          status: "Pending",
+          ts: Date.now()
+        });
+      });
+      if (calc.refMob) DB.refCredits[calc.refMob] = (Number(DB.refCredits[calc.refMob]) || 0) + 20;
+      await saveDb();
+      notifyOwnerText(`Cart Order ${tokens.join(", ")}`, `🛒 नवीन कार्ट ऑर्डर (${tokens.length} सेवा, ₹${calc.finalRate})!\nटोकन: ${tokens.join(", ")}\nग्राहक: ${items[0]?.customerName} (${items[0]?.mobile})`).catch(() => {});
+      return sendJson(res, 200, { ok: true, tokens, token: tokens[0], cartGroupId });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/agent/login") {
+      const body = await readJsonBody(req, 16 * 1024);
+      const code = String(body.code || "").trim().toUpperCase();
+      const pin = String(body.pin || "").trim();
+      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code && String(a.pin || "") === pin);
+      if (!ag) return sendJson(res, 401, { ok: false, error: "अवैध एजंट कोड किंवा PIN!" });
+      const mine = ORDERS.filter((o) => String(o.agentCode || "").toUpperCase() === code).slice(0, 60);
+      const stats = {
+        total: mine.length,
+        pending: mine.filter((o) => o.status !== "Done" && o.status !== "Rejected").length,
+        done: mine.filter((o) => o.status === "Done").length,
+        commission: mine.filter((o) => o.status !== "Rejected").reduce((s, o) => s + (Number(o.agentComm) || Math.round((Number(o.rate) || 0) * ((Number(ag.commissionPct) || 10) / 100))), 0)
+      };
+      return sendJson(res, 200, {
+        ok: true,
+        agent: { code: ag.code, name: ag.name, mobile: ag.mobile, commissionPct: ag.commissionPct || 10 },
+        stats,
+        orders: mine.map((o) => ({
+          id: o.id, token: o.token, cardLabel: o.cardLabel, rate: o.rate,
+          customerName: o.customerName, mobile: o.mobile, status: o.status,
+          agentComm: o.agentComm || 0, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl), ts: o.ts
+        }))
+      });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/admin/agents") {
+      if (!requireShopPin(req, res)) return;
+      return sendJson(res, 200, { ok: true, agents: Array.isArray(DB.agents) ? DB.agents : [] });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/agents") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 64 * 1024);
+      if (body.action === "delete" && body.code) {
+        const c = String(body.code).trim().toUpperCase();
+        DB.agents = (Array.isArray(DB.agents) ? DB.agents : []).filter((a) => String(a.code || "").toUpperCase() !== c);
+      } else {
+        const code = String(body.code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        const name = String(body.name || "").trim();
+        const pin = String(body.pin || "").trim();
+        if (!code || !name || !pin) return sendJson(res, 400, { ok: false, error: "कोड, नाव व PIN आवश्यक आहे." });
+        DB.agents = (Array.isArray(DB.agents) ? DB.agents : []).filter((a) => String(a.code || "").toUpperCase() !== code);
+        DB.agents.push({ code, name, mobile: String(body.mobile || "").trim(), pin, commissionPct: Math.max(1, Math.min(50, Number(body.commissionPct) || 10)) });
+      }
+      await saveDb();
+      return sendJson(res, 200, { ok: true, agents: DB.agents });
     }
 
     if (req.method === "GET" && u.pathname === "/api/pending-orders") {
@@ -2678,7 +2891,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 512 * 1024);
-      ["shop", "upi", "phone", "address", "mapUrl", "banner", "coupons", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
+      ["shop", "upi", "phone", "address", "mapUrl", "banner", "coupons", "shopStatusMode", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
       if (typeof body.tgBotToken === "string" && body.tgBotToken.trim()) {
