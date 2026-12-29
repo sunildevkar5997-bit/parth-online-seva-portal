@@ -2521,7 +2521,7 @@ const server = http.createServer(async (req, res) => {
       if (!okAuth) return sendJson(res, 403, { ok: false, error: "ऑर्डर पडताळणी जुळली नाही." });
       if (ord.status === "Done") return sendJson(res, 400, { ok: false, error: "ही ऑर्डर आधीच पूर्ण झाली आहे." });
       const newFiles = Array.isArray(body.files)
-        ? body.files.filter((x) => x && x.dataUrl).slice(0, 4).map((x) => ({
+        ? body.files.filter((x) => x && x.dataUrl).slice(0, 8).map((x) => ({
             name: String(x.fileName || x.name || "Reupload_Doc.jpg"),
             mime: String(x.mime || "image/jpeg"),
             dataUrl: String(x.dataUrl)

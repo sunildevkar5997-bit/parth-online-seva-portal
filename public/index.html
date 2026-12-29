@@ -1080,9 +1080,9 @@ async function runTrackSearch() {
         <div style="margin-top:5px;color:#7F1D1D;">कृपया योग्य पेमेंट / स्पष्ट कागदपत्रांसह खालील बटणावरून पुन्हा अर्ज करा किंवा केंद्राशी संपर्क साधा.</div>
       </div>` : ""}
       ${o.status === "Reverted" ? `<div style="margin-top:8px;padding:9px;border-radius:10px;background:#FFF7ED;border:1.5px dashed #F97316;">
-        <div style="font-size:12px;font-weight:900;color:#C2410C;margin-bottom:5px;">🔁 दुरुस्ती / कागदपत्र पुन्हा अपलोड करा (एकावेळी अनेक फाईल निवडू शकता):</div>
-        <input id="trkReFile_${idx}" type="file" multiple accept="image/*,application/pdf" style="padding:6px;font-size:12px;margin-bottom:5px;" />
-        <input id="trkReUtr_${idx}" placeholder="नवीन UTR क्रमांक (असल्यास)" style="padding:7px;font-size:12px;margin-bottom:5px;" />
+        <div style="font-size:12px;font-weight:900;color:#C2410C;margin-bottom:5px;">🔁 दुरुस्ती / या सेवेसाठी लागणारी कागदपत्रे पुन्हा अपलोड करा:</div>
+        <div id="trkReSlots_${idx}" style="margin-bottom:6px;">${renderTrackReuploadSlotsHtml(idx, o)}</div>
+        <input id="trkReUtr_${idx}" placeholder="नवीन UTR क्रमांक (पेमेंट त्रुटी असल्यास)" style="padding:7px;font-size:12px;margin-bottom:5px;" />
         <input id="trkReNote_${idx}" placeholder="टीप (ऐच्छिक)" style="padding:7px;font-size:12px;margin-bottom:6px;" />
         <button type="button" id="trkReBtn_${idx}" class="btn" style="margin:0;padding:8px;font-size:12.5px;background:#EA580C;color:#FFF;" onclick="resubmitTrackOrder(${idx})">📤 दुरुस्त कागदपत्र पुन्हा पाठवा</button>
         <div id="trkReMsg_${idx}" style="font-size:11.5px;font-weight:800;margin-top:4px;color:#15803D;"></div>
@@ -1140,26 +1140,94 @@ async function submitTrackFeedback(idx) {
   }
 }
 
+const TRK_SLOT_FILES = {};
+const TRK_SLOT_PROOFS = {};
+function getTrackReuploadSlots(o) {
+  const card = Array.isArray(CFG?.cards) ? CFG.cards.find((c) => c.id === o?.cardType) : null;
+  const sub = card && Array.isArray(card.subOpts) && o?.subOptId ? card.subOpts.find((s) => s.sid === o.subOptId) : null;
+  const base = (sub && Array.isArray(sub.docSlots) && sub.docSlots.length)
+    ? sub.docSlots
+    : (Array.isArray(card?.docSlots) && card.docSlots.length ? card.docSlots : []);
+  if (!base.length) return [{ k: "कागदपत्र", l: "📎 दुरुस्त कागदपत्र / PDF / कार्ड फोटो" }];
+  return [...base, { k: "इतर", l: "➕ इतर अतिरिक्त कागदपत्र (असल्यास)" }];
+}
+function renderTrackReuploadSlotsHtml(idx, o) {
+  const slots = getTrackReuploadSlots(o);
+  return slots.map((s, sIdx) => {
+    const sk = `${idx}__${sIdx}`;
+    const f = TRK_SLOT_FILES[sk];
+    const safeKey = String(s.k || "").replace(/'/g, "");
+    const opts = Array.isArray(s.proofOpts) ? s.proofOpts : null;
+    const curPf = TRK_SLOT_PROOFS[sk] || "";
+    const selHtml = opts
+      ? `<select style="margin:5px 0 3px;padding:6px;font-size:12px;" onchange="onPickTrackSlotProof(${idx},${sIdx},'${safeKey}',this)"><option value="">-- पुरावा प्रकार निवडा (ऐच्छिक) --</option>${opts.map((op) => `<option value="${escAttr(op)}" ${curPf === op ? "selected" : ""}>${op}</option>`).join("")}</select>`
+      : "";
+    return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;background:#FFF;">
+      <div class="slot-meta">
+        <div class="slot-lbl" style="font-size:11.5px;">${String(s.l || "").replace(/\s*\*$/, "")}</div>
+        ${selHtml}
+        <div class="slot-st" style="font-size:10.5px;">${f ? `✅ ${f.fileName} (${f.kb} KB)` : "हवे असल्यास नवीन फाईल निवडा"}</div>
+      </div>
+      ${f ? `<button type="button" class="slot-rm" onclick="rmTrackSlotFile(${idx},${sIdx})">✕</button>` : ""}
+      <label class="slot-btn" style="margin:0;padding:6px 9px;font-size:11.5px;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickTrackSlotFile(${idx},${sIdx},'${safeKey}',this)" /></label>
+    </div>`;
+  }).join("");
+}
+function refreshTrackSlotsUi(idx) {
+  const o = LAST_TRACK_ORDERS[idx];
+  const el = document.getElementById("trkReSlots_" + idx);
+  if (o && el) el.innerHTML = renderTrackReuploadSlotsHtml(idx, o);
+}
+async function onPickTrackSlotFile(idx, sIdx, key, inp) {
+  const f = inp.files && inp.files[0];
+  if (!f) return;
+  const sk = `${idx}__${sIdx}`;
+  const pf = TRK_SLOT_PROOFS[sk];
+  TRK_SLOT_FILES[sk] = {
+    fileName: `[${pf ? key + ": " + pf : key}] ${f.name}`,
+    mime: f.type || "application/pdf",
+    kb: Math.max(1, Math.round(f.size / 1024)),
+    dataUrl: await readB64(f)
+  };
+  inp.value = "";
+  refreshTrackSlotsUi(idx);
+}
+function onPickTrackSlotProof(idx, sIdx, key, sel) {
+  const sk = `${idx}__${sIdx}`;
+  TRK_SLOT_PROOFS[sk] = sel.value;
+  const ex = TRK_SLOT_FILES[sk];
+  if (ex) {
+    const raw = ex.fileName.replace(/^\[[^\]]+\]\s*/, "");
+    ex.fileName = `[${sel.value ? key + ": " + sel.value : key}] ${raw}`;
+  }
+  refreshTrackSlotsUi(idx);
+}
+function rmTrackSlotFile(idx, sIdx) {
+  delete TRK_SLOT_FILES[`${idx}__${sIdx}`];
+  refreshTrackSlotsUi(idx);
+}
+
 async function resubmitTrackOrder(idx) {
   const o = LAST_TRACK_ORDERS[idx];
   if (!o) return;
-  const fInp = document.getElementById("trkReFile_" + idx);
   const utrInp = document.getElementById("trkReUtr_" + idx);
   const noteInp = document.getElementById("trkReNote_" + idx);
   const msgEl = document.getElementById("trkReMsg_" + idx);
   const btnEl = document.getElementById("trkReBtn_" + idx);
-  const picked = [...(fInp?.files || [])].slice(0, 4);
+  const slots = getTrackReuploadSlots(o);
+  const files = [];
+  slots.forEach((_, sIdx) => {
+    const item = TRK_SLOT_FILES[`${idx}__${sIdx}`];
+    if (item && item.dataUrl) files.push({ fileName: item.fileName, mime: item.mime, dataUrl: item.dataUrl });
+  });
   const utr = (utrInp?.value || "").trim();
   const note = (noteInp?.value || "").trim();
-  if (!picked.length && !utr && !note) {
-    if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = "कृपया नवीन कागदपत्र/फोटो निवडा किंवा UTR लिहा."; }
+  if (!files.length && !utr && !note) {
+    if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = "कृपया वरून हवे ते कागदपत्र निवडा किंवा नवीन UTR लिहा."; }
     return;
   }
   if (btnEl) btnEl.disabled = true;
-  const files = [];
-  for (const f of picked) {
-    files.push({ fileName: f.name, mime: f.type || "image/jpeg", dataUrl: await readB64(f) });
-  }
+  if (msgEl) { msgEl.style.color = "#1E3A8A"; msgEl.textContent = "⏳ पाठवत आहे..."; }
   const r = await fetch("/api/track/resubmit", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1168,13 +1236,14 @@ async function resubmitTrackOrder(idx) {
       q: trackQIn.value.trim() || o.token,
       utr,
       note,
-      files,
+      files: files.slice(0, 8),
       ...(files[0] || {})
     })
   });
   const j = await r.json();
   if (j.ok) {
-    if (msgEl) { msgEl.style.color = "#15803D"; msgEl.textContent = "✅ दुरुस्त फाईल यशस्वीरित्या पाठवली!"; }
+    slots.forEach((_, sIdx) => { delete TRK_SLOT_FILES[`${idx}__${sIdx}`]; delete TRK_SLOT_PROOFS[`${idx}__${sIdx}`]; });
+    if (msgEl) { msgEl.style.color = "#15803D"; msgEl.textContent = "✅ दुरुस्त कागदपत्र यशस्वीरित्या पाठवले!"; }
     setTimeout(runTrackSearch, 700);
   } else {
     if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = j.error || "त्रुटी आली"; }
@@ -2335,6 +2404,9 @@ fetch("/mh-villages.json").then((r) => r.json()).then((v) => { if (v && v["स�
 fetch("/api/config").then((r) => r.json()).then((d) => {
   CFG = d;
   if (typeof renderShopLiveStatus === "function") renderShopLiveStatus(d);
+  if (Array.isArray(LAST_TRACK_ORDERS) && LAST_TRACK_ORDERS.length) {
+    LAST_TRACK_ORDERS.forEach((_, idx) => { if (typeof refreshTrackSlotsUi === "function") refreshTrackSlotsUi(idx); });
+  }
   PAY_MODE = d.razorpayEnabled ? "razorpay" : "upi";
   if (typeof heroRatingPill !== "undefined") {
     heroRatingPill.textContent = d.ratingCount ? `⭐ ${d.ratingAvg || 5.0} (${d.ratingCount} रिव्ह्यू)` : "⭐ 5.0 • ट्रस्टेड केंद्र";
