@@ -125,6 +125,14 @@
     .dyn-field label { margin-top: 2px; font-size: 11.5px; line-height: 1.25; }
     .geo-col-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 8px; }
     #noPdfFields #gatWrap { grid-column: 1 / -1; }
+    .mic-in-wrap { position: relative; display: flex; align-items: center; }
+    .mic-in-wrap input { padding-right: 34px; }
+    .mic-mini-btn { position: absolute; right: 6px; border: 1px solid #CBD5E1; background: #EFF6FF; color: #1D4ED8; border-radius: 7px; padding: 3px 6px; font-size: 12px; font-weight: 800; cursor: pointer; line-height: 1; }
+    .slot-thumb { width: 38px; height: 38px; object-fit: cover; border-radius: 7px; border: 1px solid #94A3B8; flex-shrink: 0; }
+    .rev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; margin-top: 6px; }
+    .rev-kv { background: #FFF; border: 1px solid #E2E8F0; border-radius: 7px; padding: 4px 7px; font-size: 11px; }
+    .rev-kv span { display: block; color: #64748B; font-size: 10px; font-weight: 700; }
+    .rev-kv b { color: #0F172A; font-weight: 800; word-break: break-word; }
     .dyn-radio-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
     .dyn-radio-pill { border: 1.5px solid #CBD5E1; background: #F8FAFC; color: #1E293B; border-radius: 9px; padding: 7px 11px; font-size: 12.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
     .dyn-radio-pill.act { border-color: #0b2543; background: #EFF6FF; color: #1D4ED8; box-shadow: 0 2px 6px rgba(29,78,216,0.14); }
@@ -227,7 +235,7 @@
       <span id="custAutoFillTxt">✨ जुनी ग्राहक माहिती सापडली</span>
       <button type="button" class="cat" style="padding:4px 9px;font-size:11px;border-color:#2563EB;color:#1D4ED8;" onclick="applySavedProfilePill()">Auto-Fill करा</button>
     </div>
-    <label>तुमचे पूर्ण नाव *</label><input id="cName" placeholder="उदा. दिगंबर नामदेव शेवाळे" />
+    <label>तुमचे पूर्ण नाव *</label><div class="mic-in-wrap"><input id="cName" placeholder="उदा. दिगंबर नामदेव शेवाळे" oninput="autoSplitCustomerName(this.value)" /><button type="button" class="mic-mini-btn" title="बोलून नाव भरा" onclick="startFieldMic('cName')">🎤</button></div>
     <label>WhatsApp नंबर (कार्ड/दाखला पाठवण्यासाठी) *</label><input id="cMob" type="tel" maxlength="10" placeholder="10 अंकी नंबर" oninput="onMobAutoFill(this.value)" />
 
     <div id="noPdfFields">
@@ -239,10 +247,14 @@
       <div id="relWrap" class="hid"><label>वडील / पतीचे नाव</label><input id="cRel" placeholder="पूर्ण नाव" /></div>
       <div id="gatWrap" class="hid">
         <div class="geo-col-grid">
-          <div><label>जिल्हा *</label><input id="cGatDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value)" /></div>
-          <div><label>तालुका *</label><input id="cGatTal" list="mhGeoTalList" placeholder="उदा. वाळवा" /></div>
-          <div><label>गाव *</label><input id="cGatVil" placeholder="उदा. काळमवाडी" /></div>
+          <div><label>जिल्हा *</label><input id="cGatDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cGatTal.value)" /></div>
+          <div><label>तालुका *</label><input id="cGatTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cGatDist.value,this.value)" /></div>
+          <div><label>गाव *</label><div class="mic-in-wrap"><input id="cGatVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /><button type="button" class="mic-mini-btn" title="बोलून गाव भरा" onclick="startFieldMic('cGatVil')">🎤</button></div></div>
           <div><label id="gatLbl">सर्व्हे / गट क्रमांक *</label><input id="cGat" placeholder="उदा. ११४/२ किंवा ९५५" /></div>
+        </div>
+        <div style="display:flex;gap:5px;margin-top:6px;">
+          <input id="cGatExtraIn" placeholder="आणखी गट क्र. जोडा (उदा. 955)" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" />
+          <button type="button" class="cat" style="padding:5px 9px;font-size:11px;border-color:#15803D;color:#15803D;flex-shrink:0;" onclick="appendExtraGatNo('cGat','cGatExtraIn')">+ गट जोडा</button>
         </div>
       </div>
       <div id="landBox" class="land-box hid">
@@ -272,15 +284,16 @@
       </div>
       <div id="addrWrap">
         <div class="geo-col-grid">
-          <div><label>जिल्हा</label><input id="cAddrDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value)" /></div>
-          <div><label>तालुका</label><input id="cAddrTal" list="mhGeoTalList" placeholder="उदा. वाळवा" /></div>
-          <div><label>गाव / शहर</label><input id="cAddrVil" placeholder="उदा. काळमवाडी" /></div>
+          <div><label>जिल्हा</label><input id="cAddrDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cAddrTal.value)" /></div>
+          <div><label>तालुका</label><input id="cAddrTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cAddrDist.value,this.value)" /></div>
+          <div><label>गाव / शहर</label><div class="mic-in-wrap"><input id="cAddrVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /><button type="button" class="mic-mini-btn" title="बोलून गाव भरा" onclick="startFieldMic('cAddrVil')">🎤</button></div></div>
           <div><label>Pin Code</label><input id="cAddrPin" type="tel" maxlength="6" placeholder="415409" /></div>
         </div>
-        <label style="margin-top:6px;">घर क्र. / गल्ली / संपूर्ण पत्ता</label><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" />
+        <label style="margin-top:6px;">घर क्र. / गल्ली / संपूर्ण पत्ता</label><div class="mic-in-wrap"><input id="cAddr" placeholder="पत्ता टाका (नवीन अर्ज/कार्डसाठी)" /><button type="button" class="mic-mini-btn" title="बोलून पत्ता भरा" onclick="startFieldMic('cAddr')">🎤</button></div>
       </div>
       <datalist id="mhGeoDistList"></datalist>
       <datalist id="mhGeoTalList"></datalist>
+      <datalist id="mhGeoVilList"></datalist>
     </div>
     <div class="wiz-nav">
       <button type="button" class="wiz-btn-prev" onclick="addCurrentToCart()">🛒 कार्टमध्ये जोडा</button>
@@ -806,6 +819,22 @@ function onPickVilSel(sel) {
   else if (sel.value) lVil.value = sel.value;
   updateLandPreview();
 }
+function updateGeoVilDatalist(distVal, talVal) {
+  const dlVil = document.getElementById("mhGeoVilList");
+  if (!dlVil) return;
+  const dist = String(distVal || DYN_VALS.district || (typeof cAddrDist !== "undefined" ? cAddrDist.value : "") || (typeof cGatDist !== "undefined" ? cGatDist.value : "") || "सांगली").trim();
+  const tal = String(talVal || DYN_VALS.taluka || (typeof cAddrTal !== "undefined" ? cAddrTal.value : "") || (typeof cGatTal !== "undefined" ? cGatTal.value : "") || "").trim();
+  let list = [];
+  if (dist && tal) {
+    list = findTalVillages(dist, tal);
+  } else if (dist && MH_VILS && MH_VILS[dist]) {
+    Object.values(MH_VILS[dist]).forEach((arr) => { if (Array.isArray(arr)) list = list.concat(arr); });
+    list = list.slice(0, 250);
+  }
+  const localVils = (Array.isArray(CFG?.villages) ? CFG.villages : []).map((v) => v.name).filter(Boolean);
+  const uniq = [...new Set([...localVils, ...list])];
+  dlVil.innerHTML = uniq.map((v) => `<option value="${escAttr(v)}"></option>`).join("");
+}
 function updateGeoTalDatalist(distVal) {
   const dlTal = document.getElementById("mhGeoTalList");
   if (!dlTal) return;
@@ -820,6 +849,7 @@ function updateGeoTalDatalist(distVal) {
   }
   const uniq = [...new Set(tals)];
   dlTal.innerHTML = uniq.map((t) => `<option value="${escAttr(t)}"></option>`).join("");
+  updateGeoVilDatalist(distVal, "");
 }
 function initLandGeo() {
   const divs = Object.keys(MH_GEO);
@@ -903,11 +933,15 @@ function getServiceEta(id) {
 function loadCustProfiles() {
   try { return JSON.parse(localStorage.getItem(K_CUST_PROFS) || "{}"); } catch { return {}; }
 }
-function saveCustProfile(name, mob, aadhaar, lmob, addr) {
+function saveCustProfile(name, mob, aadhaar, lmob, addr, geo = {}) {
   try {
     if (!mob || mob.length !== 10) return;
     const all = loadCustProfiles();
-    const prof = { name: name || "", mob, aadhaar: aadhaar || "", lmob: lmob || mob, addr: addr || "", ts: Date.now() };
+    const prof = {
+      name: name || "", mob, aadhaar: aadhaar || "", lmob: lmob || mob, addr: addr || "",
+      district: geo.district || "", taluka: geo.taluka || "", village: geo.village || "", pincode: geo.pincode || "",
+      ts: Date.now()
+    };
     all[mob] = prof;
     all.__last__ = prof;
     localStorage.setItem(K_CUST_PROFS, JSON.stringify(all));
@@ -915,21 +949,57 @@ function saveCustProfile(name, mob, aadhaar, lmob, addr) {
 }
 function fillFieldsFromProfile(p) {
   if (!p) return;
-  if (p.name && typeof cName !== "undefined") cName.value = p.name;
+  if (p.name && typeof cName !== "undefined") { cName.value = p.name; autoSplitCustomerName(p.name); }
   if (p.mob && typeof cMob !== "undefined") cMob.value = p.mob;
   if (p.aadhaar && typeof cAadhaar !== "undefined") cAadhaar.value = p.aadhaar;
   if (p.lmob && typeof cLinkedMob !== "undefined") cLinkedMob.value = p.lmob;
   if (p.addr && typeof cAddr !== "undefined") cAddr.value = p.addr;
+  if (p.district) {
+    if (typeof cAddrDist !== "undefined" && !cAddrDist.value) cAddrDist.value = p.district;
+    if (typeof cGatDist !== "undefined" && !cGatDist.value) cGatDist.value = p.district;
+    updateGeoTalDatalist(p.district);
+  }
+  if (p.taluka) {
+    if (typeof cAddrTal !== "undefined" && !cAddrTal.value) cAddrTal.value = p.taluka;
+    if (typeof cGatTal !== "undefined" && !cGatTal.value) cGatTal.value = p.taluka;
+    updateGeoVilDatalist(p.district || "", p.taluka);
+  }
+  if (p.village) {
+    if (typeof cAddrVil !== "undefined" && !cAddrVil.value) cAddrVil.value = p.village;
+    if (typeof cGatVil !== "undefined" && !cGatVil.value) cGatVil.value = p.village;
+  }
+  if (p.pincode && typeof cAddrPin !== "undefined" && !cAddrPin.value) cAddrPin.value = p.pincode;
 }
 function onMobAutoFill(raw) {
   const m = String(raw || "").replace(/\D/g, "").slice(-10);
   if (m.length !== 10) return;
   const p = loadCustProfiles()[m];
   if (p) {
-    if (!cName.value.trim() && p.name) cName.value = p.name;
+    if (!cName.value.trim() && p.name) { cName.value = p.name; autoSplitCustomerName(p.name); }
     if (!cAadhaar.value.trim() && p.aadhaar) cAadhaar.value = p.aadhaar;
     if (!cLinkedMob.value.trim() && p.lmob) cLinkedMob.value = p.lmob;
     if (!cAddr.value.trim() && p.addr) cAddr.value = p.addr;
+    if (p.district) {
+      if (typeof cAddrDist !== "undefined" && !cAddrDist.value) cAddrDist.value = p.district;
+      if (typeof cGatDist !== "undefined" && !cGatDist.value) cGatDist.value = p.district;
+      if (!DYN_VALS.district) DYN_VALS.district = p.district;
+      updateGeoTalDatalist(p.district);
+    }
+    if (p.taluka) {
+      if (typeof cAddrTal !== "undefined" && !cAddrTal.value) cAddrTal.value = p.taluka;
+      if (typeof cGatTal !== "undefined" && !cGatTal.value) cGatTal.value = p.taluka;
+      if (!DYN_VALS.taluka) DYN_VALS.taluka = p.taluka;
+      updateGeoVilDatalist(p.district || "", p.taluka);
+    }
+    if (p.village) {
+      if (typeof cAddrVil !== "undefined" && !cAddrVil.value) cAddrVil.value = p.village;
+      if (typeof cGatVil !== "undefined" && !cGatVil.value) cGatVil.value = p.village;
+      if (!DYN_VALS.village) DYN_VALS.village = p.village;
+    }
+    if (p.pincode) {
+      if (typeof cAddrPin !== "undefined" && !cAddrPin.value) cAddrPin.value = p.pincode;
+      if (!DYN_VALS.pincode) DYN_VALS.pincode = p.pincode;
+    }
     if (p.aadhaar && !DYN_VALS.aadhaarNo) DYN_VALS.aadhaarNo = p.aadhaar;
     if (p.lmob && !DYN_VALS.linkedMobile) DYN_VALS.linkedMobile = p.lmob;
     if (p.addr && !DYN_VALS.address) DYN_VALS.address = p.addr;
@@ -947,6 +1017,10 @@ function applySavedProfilePill() {
   if (p.aadhaar) DYN_VALS.aadhaarNo = p.aadhaar;
   if (p.lmob) DYN_VALS.linkedMobile = p.lmob;
   if (p.addr) DYN_VALS.address = p.addr;
+  if (p.district) DYN_VALS.district = p.district;
+  if (p.taluka) DYN_VALS.taluka = p.taluka;
+  if (p.village) DYN_VALS.village = p.village;
+  if (p.pincode) DYN_VALS.pincode = p.pincode;
   if (typeof renderDynServiceFields === "function") renderDynServiceFields(getActiveCard());
   if (typeof custAutoFillBanner !== "undefined") custAutoFillBanner.style.display = "none";
 }
@@ -970,7 +1044,37 @@ function setWizardStep(step) {
     const act = getActiveCard();
     const nm = cName.value.trim() || "ग्राहक";
     const mb = cMob.value.trim() || "-";
-    wizSummaryBox.textContent = `🧾 ${act?.lbl || "सेवा"} • 👤 ${nm} (${mb}) • 💰 देय रक्कम: ₹${act ? getPayableRate(act) : 0}`;
+    const isLand = act && (act.id === "satbara" || act.id === "aath_a");
+    const lf = getLandFields();
+    const sch = getFormSchema(act);
+    const skPrefix = getSlotKey() + "__";
+    const allProofs = Object.keys(SLOT_PROOFS).filter((k) => k.startsWith(skPrefix) && SLOT_PROOFS[k]).map((k) => SLOT_PROOFS[k]).join(", ");
+    const det = isLand ? {
+      district: lf.district, taluka: lf.taluka, village: lf.village, gatNo: lf.query
+    } : (sch && sch.customForm ? collectDynServiceFields(act, allProofs) : collectStaticFallbackDetails(act, mb, allProofs));
+    const kvPairs = [
+      det.district ? ["जिल्हा", det.district] : null,
+      det.taluka ? ["तालुका", det.taluka] : null,
+      det.village ? ["गाव", det.village] : null,
+      det.gatNo ? ["सर्व्हे / गट क्र.", det.gatNo] : null,
+      det.pincode ? ["Pin Code", det.pincode] : null,
+      det.aadhaarNo ? ["आधार नं.", det.aadhaarNo] : null,
+      det.docNo ? ["प्रमुख क्र./तपशील", det.docNo] : null,
+      det.fatherName ? ["वडील/पती", det.fatherName] : null
+    ].filter(Boolean);
+    const atts = getCurrentAttachments();
+    wizSummaryBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span>🧾 <b>${escAttr(act?.lbl || "सेवा")}</b> • 👤 ${escAttr(nm)} (${escAttr(mb)})</span>
+        <span style="background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:999px;font-size:11.5px;">₹${act ? getPayableRate(act) : 0}</span>
+      </div>
+      ${kvPairs.length ? `<div class="rev-grid">${kvPairs.map(([k, v]) => `<div class="rev-kv"><span>${k}</span><b>${escAttr(v)}</b></div>`).join("")}</div>` : ""}
+      ${det.address ? `<div style="margin-top:5px;font-size:11px;color:#334155;">📍 पत्ता: <b>${escAttr(det.address)}</b></div>` : ""}
+      ${atts.length ? `<div style="margin-top:4px;font-size:11px;color:#15803D;">📎 कागदपत्रे (${atts.length}): ${atts.map((a) => escAttr(a.name)).join(", ")}</div>` : ""}
+      <div style="display:flex;gap:6px;margin-top:7px;">
+        <button type="button" class="cat" style="padding:4px 9px;font-size:11px;" onclick="setWizardStep(1)">✏️ माहिती बदला</button>
+        <button type="button" class="cat" style="padding:4px 9px;font-size:11px;" onclick="setWizardStep(2)">📎 कागदपत्रे बदला</button>
+      </div>`;
   }
   updateStickyBar();
   try { window.scrollTo?.({ top: 0, behavior: "smooth" }); } catch {}
@@ -1485,16 +1589,47 @@ async function onPickSlotFile(key, idx, inp) {
   if (!f || !SEL) return;
   const sk = getSlotKey() + "__" + idx;
   const dataUrl = await readB64(f);
+  let lowQuality = false;
+  if (String(f.type || "").startsWith("image/")) {
+    const dim = await new Promise((res) => {
+      const im = new Image();
+      im.onload = () => res({ w: im.width, h: im.height });
+      im.onerror = () => res({ w: 0, h: 0 });
+      im.src = dataUrl;
+    });
+    if (f.size < 8192 || dim.w < 180 || dim.h < 180) lowQuality = true;
+  }
   const pf = SLOT_PROOFS[sk];
   SLOT_FILES[sk] = {
     key,
     name: `[${pf ? key + ": " + pf : key}] ${f.name}`,
     mime: f.type || "application/pdf",
     kb: Math.max(1, Math.round(f.size / 1024)),
+    lowQuality,
     dataUrl
   };
   inp.value = "";
   renderSlots();
+}
+function rotateSlotImage(idx) {
+  if (!SEL) return;
+  const sk = getSlotKey() + "__" + idx;
+  const cur = SLOT_FILES[sk];
+  if (!cur || !String(cur.dataUrl || "").startsWith("data:image/")) return;
+  const im = new Image();
+  im.onload = () => {
+    const cv = document.createElement("canvas");
+    cv.width = im.height;
+    cv.height = im.width;
+    const ctx = cv.getContext("2d");
+    ctx.translate(cv.width / 2, cv.height / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(im, -im.width / 2, -im.height / 2);
+    cur.dataUrl = cv.toDataURL("image/jpeg", 0.9);
+    cur.kb = Math.max(1, Math.round((cur.dataUrl.length * 3) / 4 / 1024));
+    renderSlots();
+  };
+  im.src = cur.dataUrl;
 }
 
 function onPickSlotProof(key, idx, sel) {
@@ -1595,12 +1730,16 @@ function renderSlots() {
       const selHtml = opts
         ? `<select style="margin:5px 0 3px;padding:7px;font-size:13px;" onchange="onPickSlotProof('${safeKey}',${idx},this)"><option value="">-- Please Select Proof (पुरावा निवडा) --</option>${opts.map((o) => `<option value="${o.replace(/"/g, "&quot;")}" ${curPf === o ? "selected" : ""}>${o}</option>`).join("")}</select>`
         : "";
+      const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
       return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;">
+        ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="" />` : ""}
         <div class="slot-meta">
           <div class="slot-lbl">${s.l}</div>
           ${selHtml}
           <div class="slot-st">${f ? `✅ ${f.name} (${f.kb} KB)` : "अद्याप अपलोड केले नाही"}</div>
+          ${f && f.lowQuality ? `<div style="font-size:10.5px;color:#B45309;font-weight:800;margin-top:2px;">⚠️ हा फोटो खूप लहान/अस्पष्ट वाटतोय — शक्य असल्यास स्पष्ट फोटो जोडा</div>` : ""}
         </div>
+        ${isImg ? `<button type="button" class="slot-btn" style="padding:5px 7px;font-size:11px;" onclick="rotateSlotImage(${idx})">🔄 90°</button>` : ""}
         ${f ? `<button type="button" class="slot-rm" onclick="rmSlotFile(${idx})">✕</button>` : ""}
         <label class="slot-btn" style="margin:0;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickSlotFile('${safeKey}',${idx},this)" /></label>
       </div>`;
@@ -1994,6 +2133,7 @@ const FORM_SCHEMAS = {
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "OTP साठी मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
         fTxt("assembly", "विधानसभा मतदारसंघ *", "उदा. इस्लामपूर", true, true),
+        fChk("sameBirthAsCurr", "सध्याचे गाव/तालुका/जिल्हा हेच जन्मठिकाण आहे (१-क्लिक भरा)"),
         ...fGeoCols({ pin: true, addrReq: true, addrLbl: "घर क्र., गल्ली व सविस्तर पत्ता *" })
       ]
     }]
@@ -2277,6 +2417,7 @@ const FORM_SCHEMAS = {
         fTel("resYears", "महाराष्ट्रात किती वर्षांपासून रहिवासी? *", "उदा. 18", 3, true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTxt("rationNo", "रेशन कार्ड नंबर (असल्यास)", "27xxxxxxxxxx", false, true),
+        fChk("sameBirthAsCurr", "सध्याचे गाव/तालुका/जिल्हा हेच जन्मठिकाण आहे (१-क्लिक भरा)"),
         ...fGeoCols({ pin: true, addrReq: true })
       ]
     }]
@@ -2296,6 +2437,7 @@ const FORM_SCHEMAS = {
         fTxt("nativeVillage", "वडिलांचे मूळ गाव *", "उदा. काळमवाडी", true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTxt("proofYear", "१९५० / १९६७ पुराव्याचा तपशील", "उदा. वडिलांचा शाळा दाखला सन १९६५", false, true),
+        fChk("sameNativeAsCurr", "सध्याचे गाव/तालुका/जिल्हा हेच वडिलांचे मूळ गाव आहे (१-क्लिक भरा)"),
         ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
     }]
@@ -2365,11 +2507,86 @@ function getFormSchema(act) {
   if (FORM_SCHEMAS[act.id]) return FORM_SCHEMAS[act.id];
   return null;
 }
-function onDynFieldInput(k, val) {
-  DYN_VALS[k] = val;
-  if (/^(district|cityDist|resDist|shopDist|birthDistrict|nativeDistrict)$/i.test(k)) {
-    updateGeoTalDatalist(val);
+function appendExtraGatNo(mainId, extraId, dynKey) {
+  const mEl = document.getElementById(mainId);
+  const exEl = document.getElementById(extraId);
+  if (!mEl || !exEl) return;
+  const ex = String(exEl.value || "").trim();
+  if (!ex) return;
+  const cur = String(mEl.value || "").trim();
+  const next = cur ? (cur + ", " + ex) : ex;
+  mEl.value = next;
+  exEl.value = "";
+  if (dynKey) DYN_VALS[dynKey] = next;
+}
+function startFieldMic(elId, dynKey) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const el = document.getElementById(elId);
+  if (!SR || !el) {
+    if (typeof errBox !== "undefined") errBox.textContent = "🎤 तुमच्या ब्राउझरमध्ये मराठी व्हॉईस टाइप उपलब्ध नाही — कृपया कीबोर्डने लिहा.";
+    return;
   }
+  try {
+    const rec = new SR();
+    rec.lang = "mr-IN";
+    rec.interimResults = false;
+    rec.onresult = (ev) => {
+      const txt = ev.results?.[0]?.[0]?.transcript?.trim() || "";
+      if (!txt) return;
+      el.value = txt;
+      if (dynKey) onDynFieldInput(dynKey, txt);
+      else el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    rec.start();
+  } catch {}
+}
+function autoSplitCustomerName(raw) {
+  const parts = String(raw || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length || DYN_VALS._manualSplit) return;
+  const f = parts[0] || "";
+  const l = parts.length > 1 ? parts[parts.length - 1] : "";
+  const m = parts.length > 2 ? parts.slice(1, -1).join(" ") : "";
+  DYN_VALS.firstName = f; DYN_VALS.middleName = m; DYN_VALS.lastName = l; DYN_VALS.fullNameEng = parts.join(" ");
+  [["df_firstName", f], ["df_middleName", m], ["df_lastName", l], ["df_fullNameEng", parts.join(" ")]].forEach(([id, v]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v;
+  });
+}
+function syncSameGeoPairs(type, checked) {
+  if (!checked) return;
+  const pairs = type === "birth"
+    ? [["district", "birthDistrict"], ["taluka", "birthTaluka"], ["village", "birthVillage"]]
+    : [["district", "nativeDistrict"], ["taluka", "nativeTaluka"], ["village", "nativeVillage"]];
+  const hasCurr = pairs.some(([c]) => String(DYN_VALS[c] || "").trim());
+  pairs.forEach(([c, b]) => {
+    if (hasCurr && DYN_VALS[c]) DYN_VALS[b] = DYN_VALS[c];
+    else if (!hasCurr && DYN_VALS[b]) DYN_VALS[c] = DYN_VALS[b];
+  });
+  renderDynServiceFields(getActiveCard());
+}
+function isUpperDynKey(k) {
+  const act = getActiveCard();
+  if (/^(panNo|bankIfsc)$/i.test(k)) return true;
+  if (k === "docNo" && act && /^(gst|rcdl|pan|newpan)/.test(act.id)) return true;
+  return false;
+}
+function onDynFieldInput(k, val) {
+  let outVal = val;
+  if (typeof outVal === "string" && isUpperDynKey(k)) {
+    outVal = outVal.toUpperCase();
+  }
+  DYN_VALS[k] = outVal;
+  if (k === "firstName" || k === "middleName" || k === "lastName") {
+    DYN_VALS._manualSplit = true;
+  }
+  if (/^(district|cityDist|resDist|shopDist|birthDistrict|nativeDistrict)$/i.test(k)) {
+    updateGeoTalDatalist(outVal);
+  } else if (/^(taluka|area|resTal|shopTal|birthTaluka|nativeTaluka)$/i.test(k)) {
+    const distMap = { taluka: DYN_VALS.district, area: DYN_VALS.cityDist, resTal: DYN_VALS.resDist, shopTal: DYN_VALS.shopDist, birthTaluka: DYN_VALS.birthDistrict, nativeTaluka: DYN_VALS.nativeDistrict };
+    updateGeoVilDatalist(distMap[k] || "", outVal);
+  }
+  if (k === "sameBirthAsCurr") { syncSameGeoPairs("birth", !!val); return; }
+  if (k === "sameNativeAsCurr") { syncSameGeoPairs("native", !!val); return; }
   if (k === "firstName" || k === "lastName" || k === "middleName" || k === "fullNameEng") {
     const joined = DYN_VALS.fullNameEng || [DYN_VALS.firstName, DYN_VALS.middleName, DYN_VALS.lastName].filter(Boolean).join(" ").trim();
     if (joined && typeof cName !== "undefined" && !cName.value.trim()) cName.value = joined;
@@ -2410,14 +2627,22 @@ function renderDynServiceFields(act) {
         return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><select id="df_${f.k}" onchange="onDynFieldInput('${f.k}', this.value)"><option value="">-- निवडा --</option>${(f.opts || []).map((op) => `<option value="${escAttr(op)}" ${val === op ? "selected" : ""}>${op}</option>`).join("")}</select></div>`;
       }
       if (f.t === "textarea") {
-        return `<div class="dyn-field dyn-full"><label>${f.l}</label><textarea id="df_${f.k}" rows="2" placeholder="${escAttr(f.ph || "")}" oninput="onDynFieldInput('${f.k}', this.value)">${escAttr(val)}</textarea></div>`;
+        return `<div class="dyn-field dyn-full"><label style="display:flex;justify-content:space-between;align-items:center;"><span>${f.l}</span><button type="button" class="cat" style="padding:1px 7px;font-size:10.5px;" onclick="startFieldMic('df_${f.k}','${f.k}')">🎤 बोला</button></label><textarea id="df_${f.k}" rows="2" placeholder="${escAttr(f.ph || "")}" oninput="onDynFieldInput('${f.k}', this.value)">${escAttr(val)}</textarea></div>`;
       }
       const tp = f.t === "date" ? "date" : (f.t === "tel" ? "tel" : (f.t === "email" ? "email" : "text"));
       const ml = f.max ? `maxlength="${f.max}"` : "";
       const dl = /^(district|cityDist|resDist|shopDist|birthDistrict|nativeDistrict)$/i.test(f.k)
         ? ' list="mhGeoDistList"'
-        : (/^(taluka|area|resTal|shopTal|birthTaluka|nativeTaluka)$/i.test(f.k) ? ' list="mhGeoTalList"' : "");
-      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label><input id="df_${f.k}" type="${tp}" ${ml}${dl} placeholder="${escAttr(f.ph || "")}" value="${escAttr(val)}" oninput="onDynFieldInput('${f.k}', this.value)" /></div>`;
+        : (/^(taluka|area|resTal|shopTal|birthTaluka|nativeTaluka)$/i.test(f.k)
+          ? ' list="mhGeoTalList"'
+          : (/^(village|resVillage|shopVillage|birthVillage|nativeVillage|building)$/i.test(f.k) ? ' list="mhGeoVilList"' : ""));
+      const ucStyle = isUpperDynKey(f.k) ? ' style="text-transform:uppercase;"' : "";
+      const hasMic = /^(fatherName|village|taluka|district|birthVillage|nativeVillage|resVillage|shopVillage|houseNo|street|oldName|newName)$/i.test(f.k);
+      const inTag = `<input id="df_${f.k}" type="${tp}" ${ml}${dl}${ucStyle} placeholder="${escAttr(f.ph || "")}" value="${escAttr(val)}" oninput="onDynFieldInput('${f.k}', this.value)" />`;
+      const extraGatBtn = f.k === "gatNo"
+        ? `<div style="display:flex;gap:5px;margin-top:5px;"><input id="df_gatExtraIn" placeholder="आणखी गट क्र. जोडा" style="margin:0;flex:1;padding:5px 7px;font-size:11.5px;" /><button type="button" class="cat" style="padding:4px 8px;font-size:10.5px;border-color:#15803D;color:#15803D;flex-shrink:0;" onclick="appendExtraGatNo('df_gatNo','df_gatExtraIn','gatNo')">+ गट</button></div>`
+        : "";
+      return `<div class="dyn-field ${f.full ? "dyn-full" : ""}"><label>${f.l}</label>${hasMic ? `<div class="mic-in-wrap">${inTag}<button type="button" class="mic-mini-btn" title="बोलून भरा" onclick="startFieldMic('df_${f.k}','${f.k}')">🎤</button></div>` : inTag}${extraGatBtn}</div>`;
     }).join("");
     return `<div class="sec-bar">${sec.title}</div><div class="dyn-grid">${fieldsHtml}</div>`;
   }).join("");
@@ -2425,18 +2650,30 @@ function renderDynServiceFields(act) {
 function validateDynSchema(sch) {
   for (const sec of (sch.sections || [])) {
     for (const f of (sec.fields || [])) {
-      if (!f.req) continue;
       const v = String(DYN_VALS[f.k] ?? document.getElementById("df_" + f.k)?.value ?? "").trim();
-      if (!v) {
+      const focusFld = () => {
         const el = document.getElementById("df_" + f.k);
         try { el?.focus?.(); el?.scrollIntoView?.({ behavior: "smooth", block: "center" }); } catch {}
+      };
+      if (f.req && !v) {
+        focusFld();
         return `⚠️ कृपया '${f.l.replace(/\s*\*$/, "")}' भरा!`;
       }
+      if (!v) continue;
       if (f.k === "aadhaarNo" && v.replace(/\D/g, "").length < 12) {
-        return "⚠️ कृपया अचूक १२ अंकी आधार नंबर भरा!";
+        focusFld(); return "⚠️ कृपया अचूक १२ अंकी आधार नंबर भरा!";
       }
       if (f.k === "linkedMobile" && v.replace(/\D/g, "").length < 10) {
-        return "⚠️ कृपया १० अंकी लिंक मोबाईल नंबर भरा!";
+        focusFld(); return "⚠️ कृपया १० अंकी लिंक मोबाईल नंबर भरा!";
+      }
+      if (f.k === "panNo" && !/पावती/i.test(f.l) && !/^[A-Z]{5}\d{4}[A-Z]$/i.test(v)) {
+        focusFld(); return "⚠️ कृपया अचूक १० अंकी PAN नंबर भरा (उदा. ABCDE1234F)!";
+      }
+      if (f.k === "bankIfsc" && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(v)) {
+        focusFld(); return "⚠️ कृपया अचूक ११ अक्षरी IFSC कोड भरा (उदा. SBIN0001234)!";
+      }
+      if (/^(pincode|resPin|shopPin)$/i.test(f.k) && !/^[1-9]\d{5}$/.test(v.replace(/\D/g, ""))) {
+        focusFld(); return "⚠️ कृपया अचूक ६ अंकी Pin Code भरा (उदा. 415409)!";
       }
     }
   }
@@ -2583,7 +2820,7 @@ function pickSub(sid) {
 }
 
 fetch("/mh-geo.json").then((r) => r.json()).then((g) => { if (g && g["पुणे विभाग"]) MH_GEO = g; initLandGeo(); }).catch(initLandGeo);
-fetch("/mh-villages.json").then((r) => r.json()).then((v) => { if (v && v["सांगली"]) MH_VILS = v; populateLandVillages(); }).catch(() => {});
+fetch("/mh-villages.json").then((r) => r.json()).then((v) => { if (v && v["सांगली"]) MH_VILS = v; populateLandVillages(); updateGeoVilDatalist("", ""); }).catch(() => {});
 fetch("/api/config").then((r) => r.json()).then((d) => {
   CFG = d;
   if (typeof renderShopLiveStatus === "function") renderShopLiveStatus(d);
@@ -2695,7 +2932,7 @@ async function sendFinalOrder(extra = {}) {
   const j = await res.json();
   if (j.ok) {
     try { localStorage.removeItem("parth_form_draft_v1"); } catch {}
-    saveCustProfile(name, mob, details.aadhaarNo || cAadhaar.value.replace(/\D/g, ""), details.linkedMobile || cLinkedMob.value.replace(/\D/g, "").slice(-10), details.address || cAddr.value.trim());
+    saveCustProfile(name, mob, details.aadhaarNo || cAadhaar.value.replace(/\D/g, ""), details.linkedMobile || cLinkedMob.value.replace(/\D/g, "").slice(-10), details.address || cAddr.value.trim(), { district: details.district || "", taluka: details.taluka || "", village: details.village || "", pincode: details.pincode || "" });
     try {
       const prev = JSON.parse(localStorage.getItem("parth_recent_tokens_v1") || "[]");
       prev.unshift({ token: j.token, label: act.lbl, ts: Date.now() });

@@ -330,12 +330,19 @@ function renderOrders() {
   kPend.textContent = pend; kProc.textContent = proc; kRevCnt.textContent = rvrt; kDone.textContent = done;
 
   const q = (qSearch.value || "").trim().toLowerCase();
-  const vis = ORDERS.filter(o => (FILTER === "all" || o.status === FILTER || (FILTER === "Accepted" && o.status === "Processing")) && (!q || `${o.token} ${o.customerName} ${o.mobile} ${o.cardLabel} ${o.utr}`.toLowerCase().includes(q)));
+  const vis = ORDERS.filter(o => {
+    if (!(FILTER === "all" || o.status === FILTER || (FILTER === "Accepted" && o.status === "Processing"))) return false;
+    if (!q) return true;
+    const d = o.details || {};
+    const xfTxt = Array.isArray(d.extraFields) ? d.extraFields.map(x => x?.v || "").join(" ") : "";
+    return `${o.token} ${o.customerName} ${o.mobile} ${o.cardLabel} ${o.utr} ${d.village || ""} ${d.taluka || ""} ${d.district || ""} ${d.gatNo || ""} ${d.aadhaarNo || ""} ${d.docNo || ""} ${xfTxt}`.toLowerCase().includes(q);
+  });
   if (!vis.length) { ordList.innerHTML = `<div class="card" style="text-align:center;color:#64748B;">कोणतीही ऑर्डर नाही.</div>`; return; }
 
   ordList.innerHTML = vis.map(o => {
     const d = o.details || {};
-    const baseFields = [["आधार", d.aadhaarNo], ["OTP मो.", d.linkedMobile], ["क्र./गट", d.docNo], ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district], ["DOB", d.dob], ["पुरावा", d.dobProof], ["वडील/पती", d.fatherName], ["पत्ता", d.address]].filter(x => x[1]);
+    const fullCopyAddr = [d.address, d.village, d.taluka ? ("ता. " + d.taluka) : "", d.district ? ("जि. " + d.district) : "", d.pincode].filter(Boolean).join(", ");
+    const baseFields = [["आधार", d.aadhaarNo], ["OTP मो.", d.linkedMobile], ["क्र./ID", d.docNo], ["सर्व्हे/गट क्र.", d.gatNo], ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district], ["Pin Code", d.pincode], ["DOB", d.dob], ["पुरावा", d.dobProof], ["वडील/पती", d.fatherName], ["पत्ता", d.address], (fullCopyAddr ? ["संपूर्ण पत्ता", fullCopyAddr] : null)].filter(Boolean).filter(x => x[1]);
     const seenV = new Set(baseFields.map(x => String(x[1]).trim()));
     const extraF = Array.isArray(d.extraFields) ? d.extraFields.filter(x => x && x.k && x.v && !seenV.has(String(x.v).trim())).map(x => [x.k, x.v]) : [];
     const fields = [...baseFields, ...extraF];
