@@ -34,9 +34,19 @@
     .step-item { flex: 1; text-align: center; padding: 4px 4px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .step-item.done { background: #DCFCE7; color: #15803D; }
     .step-item.act { background: #0b2543; color: #FFF; }
-    .sticky-jump { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; box-sizing: border-box; z-index: 40; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-top: 2px solid #E2E8F0; box-shadow: 0 -4px 16px rgba(15,23,42,0.1); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sticky-jump { position: fixed; left: 50%; transform: translateX(-50%); bottom: 56px; width: 100%; max-width: 560px; box-sizing: border-box; z-index: 40; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-top: 2px solid #E2E8F0; box-shadow: 0 -4px 16px rgba(15,23,42,0.1); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .sticky-jump-btn { flex: 0 0 auto; border: none; border-radius: 10px; background: linear-gradient(135deg, #ff6a00, #ea580c); color: #FFF; padding: 9px 13px; font-size: 12.5px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 10px rgba(234,88,12,0.28); }
-    .wa-float { position: fixed; right: 12px; bottom: 68px; z-index: 41; background: linear-gradient(135deg, #15803D, #22C55E); color: #FFF; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; text-decoration: none; box-shadow: 0 4px 14px rgba(21,128,61,0.35); display: none; align-items: center; gap: 5px; transition: bottom 0.15s ease; }
+    .wa-float { position: fixed; right: 12px; bottom: 122px; z-index: 41; background: linear-gradient(135deg, #15803D, #22C55E); color: #FFF; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; text-decoration: none; box-shadow: 0 4px 14px rgba(21,128,61,0.35); display: none; align-items: center; gap: 5px; transition: bottom 0.15s ease; }
+    .portal-bnav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; box-sizing: border-box; z-index: 45; background: #FFFFFF; border-top: 1px solid #CBD5E1; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 4px env(safe-area-inset-bottom, 6px); box-shadow: 0 -3px 14px rgba(15,23,42,0.09); }
+    .pbnav-btn { border: none; background: transparent; color: #475569; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 5px 2px; border-radius: 10px; font-size: 10.5px; font-weight: 800; cursor: pointer; }
+    .pbnav-btn.act { color: #0b2543; background: #EFF6FF; font-weight: 900; }
+    .trust-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+    .trust-step { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 6px 5px; text-align: center; font-size: 10px; font-weight: 800; color: #1E293B; box-shadow: 0 1px 4px rgba(15,23,42,0.04); }
+    .trust-step b { display: block; color: #0b2543; font-size: 11px; }
+    .trend-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; scrollbar-width: none; }
+    .trend-strip::-webkit-scrollbar { display: none; }
+    .trend-card { flex: 0 0 auto; border: none; border-radius: 12px; padding: 8px 11px; color: #FFF; font-weight: 900; font-size: 11.5px; cursor: pointer; box-shadow: 0 3px 10px rgba(15,23,42,0.14); text-align: left; }
+    .recent-ord-pill { display: none; align-items: center; justify-content: space-between; gap: 8px; background: linear-gradient(135deg, #EFF6FF, #DBEAFE); border: 1px solid #93C5FD; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; font-size: 11.5px; font-weight: 800; color: #1E3A8A; }
     .form-top-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #E2E8F0; }
     .back-btn { border: 1.5px solid #CBD5E1; background: #F8FAFC; color: #0b2543; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
     .back-btn:active { background: #E2E8F0; }
@@ -103,6 +113,18 @@
   <p id="homeSubHint" class="sub">सेवा निवडा → कागदपत्रे व खर्च पहा → कागदपत्र अपलोड/सही करा → पेमेंट करून ऑर्डर पाठवा!</p>
   <div id="orderPageWrap">
   <div id="svcListPage">
+  <div id="recentOrderChip" class="recent-ord-pill"></div>
+  <div class="trust-steps">
+    <div class="trust-step"><b>१. सेवा निवडा</b>सोपी यादी</div>
+    <div class="trust-step"><b>२. कागदपत्र + UPI</b>सुरक्षित पेमेंट</div>
+    <div class="trust-step"><b>३. WhatsApp PDF</b>झटपट डिलिव्हरी</div>
+  </div>
+  <div class="trend-strip">
+    <button type="button" class="trend-card" style="background:linear-gradient(135deg,#15803D,#16A34A);" onclick="pick('farmercard',true)">🌾 Farmer ID<br/><small style="font-weight:700;opacity:0.9;">AgriStack नोंदणी</small></button>
+    <button type="button" class="trend-card" style="background:linear-gradient(135deg,#1D4ED8,#2563EB);" onclick="pick('newpan',true)">🪪 नवीन PAN कार्ड<br/><small style="font-weight:700;opacity:0.9;">दुरुस्ती / Reprint</small></button>
+    <button type="button" class="trend-card" style="background:linear-gradient(135deg,#EA580C,#D97706);" onclick="pick('satbara',true)">📜 ७/१२ व ८-अ<br/><small style="font-weight:700;opacity:0.9;">गाव यादीसह</small></button>
+    <button type="button" class="trend-card" style="background:linear-gradient(135deg,#7C3AED,#6D28D9);" onclick="pick('income',true)">🏛️ सेतू दाखले<br/><small style="font-weight:700;opacity:0.9;">उत्पन्न/जात/रहिवाशी</small></button>
+  </div>
   <div class="svc-search-wrap">
     <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" />
     <button type="button" id="svcSearchClr" class="svc-search-clr" onclick="onSvcSearch('')">✕</button>
@@ -236,10 +258,13 @@
     </div>
     <div id="errBox" style="color:#B91C1C;font-weight:800;margin-top:8px;font-size:13px;"></div>
   </div>
-  <div id="doneBox" class="ok">
-    <h3>✅ ऑर्डर व पेमेंट नोंदवले गेले!</h3>
-    <div id="tkOut" style="font-size:28px;font-weight:900;margin:8px 0;"></div>
-    <p>तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
+  <div id="doneBox" class="ok" style="text-align:center;">
+    <div style="display:inline-block;background:#DCFCE7;color:#15803D;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:900;margin-bottom:4px;">✅ डिजिटल कन्फर्म तिकीट</div>
+    <h3 style="margin:2px 0;">ऑर्डर व पेमेंट नोंदवले गेले!</h3>
+    <div id="tkOut" style="font-size:30px;font-weight:900;margin:6px 0;color:#0b2543;"></div>
+    <div id="doneSvcMeta" style="font-size:12px;font-weight:800;color:#334155;margin-bottom:8px;"></div>
+    <canvas id="doneTicketQrCanvas" width="136" height="136" style="display:block;margin:0 auto 8px;border:1.5px solid #86EFAC;border-radius:10px;background:#FFF;"></canvas>
+    <p style="font-size:12px;">तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
     <button type="button" onclick="setPortalPage('track', tkOut.textContent.replace('#',''))" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 ऑर्डर स्टेटस / पावती / डाउनलोड</button>
     <button type="button" onclick="sharePortalReferral()" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-weight:900;cursor:pointer;">📲 मित्राला पोर्टल शेअर करा</button>
     <button type="button" onclick="showServiceListPage(true)" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#0b2543;color:#FFF;font-weight:900;cursor:pointer;">📝 नवीन सेवा निवडा</button>
@@ -269,6 +294,12 @@
     <button type="button" class="sticky-jump-btn" onclick="scrollToOrderForm()">💳 पेमेंटकडे जा</button>
   </div>
   <a id="waFloatBtn" class="wa-float" target="_blank" href="#">💬 WhatsApp मदत</a>
+  <nav id="portalBottomNav" class="portal-bnav">
+    <button type="button" id="pbOrderBtn" class="pbnav-btn act" onclick="setPortalPage('order')"><span style="font-size:17px;">🏠</span><span>सेवा</span></button>
+    <button type="button" id="pbTrackBtn" class="pbnav-btn" onclick="setPortalPage('track')"><span style="font-size:17px;">🔍</span><span>ट्रॅक/PDF</span></button>
+    <button type="button" id="pbInfoBtn" class="pbnav-btn" onclick="document.getElementById('shopFooter')?.scrollIntoView({behavior:'smooth'})"><span style="font-size:17px;">⭐</span><span>रिव्ह्यू/पत्ता</span></button>
+    <a id="pnavWaLink" class="pbnav-btn" target="_blank" href="#"><span style="font-size:17px;">💬</span><span>WhatsApp</span></a>
+  </nav>
   <div id="samplePrevModal" class="sample-modal-bg" onclick="if(event.target===this)closeSampleModal()">
     <div class="sample-modal-card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -840,6 +871,8 @@ function setPortalPage(pg, preQ = "") {
   navOrderBtn.style.borderColor = isTrk ? "rgba(255,255,255,0.4)" : "#ff6a00";
   navTrackBtn.style.background = isTrk ? "#ff6a00" : "rgba(255,255,255,0.14)";
   navTrackBtn.style.borderColor = isTrk ? "#ff6a00" : "rgba(255,255,255,0.4)";
+  if (typeof pbOrderBtn !== "undefined") pbOrderBtn.classList.toggle("act", !isTrk);
+  if (typeof pbTrackBtn !== "undefined") pbTrackBtn.classList.toggle("act", isTrk);
   if (isTrk && preQ) { trackQIn.value = preQ; runTrackSearch(); }
   if (!isTrk && !preQ) showServiceListPage(true);
   else updateStickyBar();
@@ -1293,11 +1326,17 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
       const waHref = `https://wa.me/91${d10}?text=${encodeURIComponent("नमस्कार, मला ऑनलाईन सेवेबद्दल मदत हवी आहे.")}`;
       links.push(`<a href="tel:${d10}" style="padding:5px 10px;border-radius:8px;background:#EFF6FF;color:#1D4ED8;font-weight:800;text-decoration:none;">📞 कॉल करा (${d10})</a>`);
       links.push(`<a target="_blank" href="${waHref}" style="padding:5px 10px;border-radius:8px;background:#DCFCE7;color:#15803D;font-weight:800;text-decoration:none;">📲 WhatsApp मदत</a>`);
-      if (typeof waFloatBtn !== "undefined") {
-        waFloatBtn.href = waHref;
-        waFloatBtn.style.display = "inline-flex";
-      }
+      if (typeof pnavWaLink !== "undefined") pnavWaLink.href = waHref;
     }
+    try {
+      const recents = JSON.parse(localStorage.getItem("parth_recent_tokens_v1") || "[]");
+      const rc = document.getElementById("recentOrderChip");
+      if (rc && recents.length) {
+        const last = recents[0];
+        rc.style.display = "flex";
+        rc.innerHTML = `<span>📋 तुमचा मागील अर्ज <b>#${last.token}</b> (${last.label || "सेवा"})</span><button type="button" class="cat" style="background:#1D4ED8;color:#FFF;border-color:#1D4ED8;padding:4px 9px;font-size:11px;" onclick="setPortalPage('track','${last.token}')">स्टेटस पहा →</button>`;
+      }
+    } catch {}
     if (d.mapUrl) links.push(`<a target="_blank" href="${d.mapUrl}" style="padding:5px 10px;border-radius:8px;background:#FEF3C7;color:#B45309;font-weight:800;text-decoration:none;">📍 Google Map</a>`);
     links.push(`<button type="button" onclick="sharePortalReferral()" style="padding:5px 10px;border-radius:8px;background:#F3E8FF;color:#6D28D9;border:none;font-weight:800;cursor:pointer;">📲 मित्राला शेअर करा</button>`);
     shopLinksRow.innerHTML = links.join("");
@@ -1379,9 +1418,19 @@ async function sendFinalOrder(extra = {}) {
   const j = await res.json();
   if (j.ok) {
     saveCustProfile(name, mob, cAadhaar.value.replace(/\D/g, ""), cLinkedMob.value.replace(/\D/g, "").slice(-10), cAddr.value.trim());
+    try {
+      const prev = JSON.parse(localStorage.getItem("parth_recent_tokens_v1") || "[]");
+      prev.unshift({ token: j.token, label: act.lbl, ts: Date.now() });
+      localStorage.setItem("parth_recent_tokens_v1", JSON.stringify(prev.slice(0, 5)));
+    } catch {}
     formCard.style.display = "none";
     doneBox.style.display = "block";
     tkOut.textContent = "#" + j.token;
+    if (typeof doneSvcMeta !== "undefined") doneSvcMeta.textContent = `${act.lbl} • 👤 ${name} • ₹${getPayableRate(act)}`;
+    if (typeof doneTicketQrCanvas !== "undefined" && typeof drawQrOnCanvas === "function") {
+      const qctx = doneTicketQrCanvas.getContext("2d");
+      drawQrOnCanvas(qctx, `${location.origin}/track?q=${encodeURIComponent(j.token)}`, 0, 0, 136);
+    }
     updateStickyBar();
   } else {
     errBox.textContent = j.error || "सबमिट करताना त्रुटी";
