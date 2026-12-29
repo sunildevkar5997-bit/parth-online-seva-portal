@@ -1756,6 +1756,13 @@ function loadDb() {
         DB.orders.push(...parsed.orders.slice(0, 200));
       }
     }
+    if (!Object.keys(DB.rates).length && process.env.PORTAL_RATES_JSON) {
+      const envRates = JSON.parse(process.env.PORTAL_RATES_JSON);
+      if (envRates && typeof envRates === "object") {
+        Object.assign(DB.rates, envRates);
+        if (!DB.meta.ratesUpdatedAt) DB.meta.ratesUpdatedAt = Date.now();
+      }
+    }
   } catch (e) {
     console.error("DB load warn:", e.message);
   }
@@ -2052,6 +2059,8 @@ const server = http.createServer(async (req, res) => {
         banner: DB.meta.banner || SHOP_BANNER,
         razorpayEnabled: rzp.enabled,
         razorpayKeyId: rzp.id,
+        ratesCount: Object.keys(DB.rates).length,
+        ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || 0,
         cards: getEffectiveCards()
       });
     }
@@ -2253,24 +2262,26 @@ const server = http.createServer(async (req, res) => {
       if (body.clearRazorpaySecret === true) {
         delete DB.meta.razorpayKeySecret;
       }
+      let updatedRates = false;
       if (body.rates && typeof body.rates === "object") {
         Object.entries(body.rates).forEach(([k, v]) => {
           const n = Number(v);
-          if (!isNaN(n) && n >= 0) DB.rates[k] = n;
+          if (!isNaN(n) && n >= 0) { DB.rates[k] = n; updatedRates = true; }
         });
       }
       if (Array.isArray(body.cards)) {
         body.cards.forEach((c) => {
-          if (c && c.id && c.rate != null) DB.rates[c.id] = Number(c.rate) || 0;
+          if (c && c.id && c.rate != null) { DB.rates[c.id] = Number(c.rate) || 0; updatedRates = true; }
           if (Array.isArray(c?.subOpts)) {
             c.subOpts.forEach((s) => {
-              if (s && s.sid && s.rate != null) DB.rates[`${c.id}__${s.sid}`] = Number(s.rate) || 0;
+              if (s && s.sid && s.rate != null) { DB.rates[`${c.id}__${s.sid}`] = Number(s.rate) || 0; updatedRates = true; }
             });
           }
         });
       }
+      if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();
       saveDb();
-      return sendJson(res, 200, { ok: true, cardsCount: CARDS.length, ratesCount: Object.keys(DB.rates).length });
+      return sendJson(res, 200, { ok: true, cardsCount: CARDS.length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/test-whatsapp") {
