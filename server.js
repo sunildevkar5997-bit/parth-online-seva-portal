@@ -2550,11 +2550,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && u.pathname === "/api/track") {
       const q = String(u.searchParams.get("q") || "").trim().toUpperCase().replace(/^#/, "");
       const digits = q.replace(/\D/g, "").slice(-10);
-      if (!q || (digits.length < 10 && !q.startsWith("WEB-"))) {
+      const isShortTok = /^\d{3,4}$/.test(q);
+      if (!q || (digits.length < 10 && !q.startsWith("WEB-") && !isShortTok)) {
         return sendJson(res, 400, { ok: false, error: "कृपया १० अंकी मोबाईल नंबर किंवा टोकन (उदा. WEB-101) टाका." });
       }
       const matches = ORDERS.filter((o) =>
         (q.startsWith("WEB-") && String(o.token || "").toUpperCase() === q) ||
+        (isShortTok && String(o.token || "").toUpperCase().endsWith("-" + q)) ||
         (digits.length === 10 && String(o.mobile || "").endsWith(digits))
       ).slice(0, 20).map((o) => ({
         id: o.id,
@@ -3047,6 +3049,7 @@ const server = http.createServer(async (req, res) => {
       } else {
         if (body.status) ord.status = String(body.status);
         if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
+        ord.statusUpdatedAt = Number(body.statusUpdatedAt) || Date.now();
       }
       await saveDb();
       const base = getPortalBaseUrl(req);
@@ -3061,6 +3064,47 @@ const server = http.createServer(async (req, res) => {
         sendCustomerWa(ord.mobile, waTxt).catch(() => {});
       }
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/sync-orders") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 512 * 1024);
+      const list = Array.isArray(body.orders) ? body.orders.slice(0, 40) : [];
+      let changed = 0;
+      list.forEach((it) => {
+        if (!it || (!it.id && !it.token)) return;
+        const tok = String(it.token || "").replace(/^#/, "").toUpperCase();
+        const mob = String(it.mobile || "").replace(/\D/g, "").slice(-10);
+        let ord = ORDERS.find((o) => o.id === it.id || (tok && mob && String(o.token || "").toUpperCase() === tok && String(o.mobile || "").endsWith(mob)));
+        if (!ord) {
+          ORDERS.unshift({
+            id: String(it.id || ("web_" + Date.now())),
+            token: tok || "WEB",
+            requestMode: it.requestMode === "pdf" ? "pdf" : "no_pdf",
+            cardType: String(it.cardType || ""),
+            subOptId: String(it.subOptId || ""),
+            cardLabel: String(it.cardLabel || "ऑनलाईन सेवा"),
+            rate: Number(it.rate) || 50,
+            customerName: String(it.customerName || "ग्राहक").trim(),
+            mobile: mob,
+            payMethod: String(it.payMethod || (it.razorpayVerified ? "Razorpay" : "UPI_QR")),
+            utr: String(it.utr || ""),
+            razorpayVerified: !!it.razorpayVerified,
+            details: (it.details && typeof it.details === "object") ? it.details : {},
+            status: String(it.status || "Pending"),
+            statusNote: String(it.statusNote || "").trim(),
+            ts: Number(it.ts) || Date.now()
+          });
+          changed++;
+        } else if (it.status && it.status !== "Pending" && Number(it.statusUpdatedAt || it.ts || 0) >= Number(ord.resubmittedAt || 0) && (ord.status === "Pending" || ord.status !== it.status)) {
+          ord.status = String(it.status);
+          if (it.statusNote != null) ord.statusNote = String(it.statusNote).trim();
+          ord.statusUpdatedAt = Number(it.statusUpdatedAt) || Date.now();
+          changed++;
+        }
+      });
+      if (changed > 0) await saveDb();
+      return sendJson(res, 200, { ok: true, changed, total: ORDERS.length });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/fulfill") {

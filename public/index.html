@@ -121,19 +121,21 @@
 </head>
 <body>
   <div class="hero">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-      <div>
-        <h2 id="shopTitle">🪪 PARTH ONLINE SEVA</h2>
-        <div style="font-size:11px;opacity:0.9;margin-top:2px;">महाऑनलाइन सेतू • डिजिटल नागरिक व व्यवसाय सेवा पोर्टल <span id="heroRatingPill" onclick="document.getElementById('shopReviewsStrip')?.scrollIntoView({behavior:'smooth'})" style="cursor:pointer;display:inline-block;margin-left:4px;background:rgba(255,255,255,0.18);padding:1px 7px;border-radius:999px;font-weight:900;color:#FDE68A;">⭐ 5.0</span></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+      <div style="min-width:0;flex:1 1 200px;">
+        <h2 id="shopTitle" style="font-size:17px;line-height:1.25;">🪪 PARTH ONLINE SEVA</h2>
+        <div style="font-size:11px;opacity:0.92;margin-top:2px;line-height:1.35;">महाऑनलाइन सेतू • डिजिटल सेवा पोर्टल <span id="heroRatingPill" onclick="document.getElementById('shopReviewsStrip')?.scrollIntoView({behavior:'smooth'})" style="cursor:pointer;display:inline-block;margin-left:3px;background:rgba(255,255,255,0.18);padding:1px 7px;border-radius:999px;font-weight:900;color:#FDE68A;">⭐ 5.0</span></div>
       </div>
-      <div style="display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
-        <button type="button" id="btnPwaInstall" class="hid" onclick="installPortalPwa()" style="padding:6px 9px;border-radius:999px;border:1.5px solid #86EFAC;background:#15803D;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">📲 अ‍ॅप</button>
-        <button type="button" id="btnCartBadge" onclick="openCartModal()" style="padding:6px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🛒 कार्ट (0)</button>
-        <button type="button" id="btnLangToggle" onclick="togglePortalLang()" style="padding:6px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🌐 EN</button>
-        <button type="button" id="btnPortalDesktopToggle" onclick="togglePortalDesktopMode()" style="padding:6px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🖥️ Desktop</button>
-        <button type="button" id="navOrderBtn" onclick="setPortalPage('order')" style="padding:6px 10px;border-radius:999px;border:1.5px solid #ff6a00;background:#ff6a00;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">📝 नवीन अर्ज</button>
-        <button type="button" id="navTrackBtn" onclick="setPortalPage('track')" style="padding:6px 10px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🔍 ट्रॅक / डाउनलोड</button>
+      <div style="display:flex;gap:5px;flex-shrink:0;align-items:center;">
+        <button type="button" id="navOrderBtn" onclick="setPortalPage('order')" style="padding:6px 10px;border-radius:999px;border:1.5px solid #ff6a00;background:#ff6a00;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap;">📝 नवीन अर्ज</button>
+        <button type="button" id="navTrackBtn" onclick="setPortalPage('track')" style="padding:6px 10px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap;">🔍 ट्रॅक / डाउनलोड</button>
       </div>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:7px;">
+      <button type="button" id="btnPwaInstall" class="hid" onclick="installPortalPwa()" style="padding:5px 9px;border-radius:999px;border:1.5px solid #86EFAC;background:#15803D;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">📲 अ‍ॅप इंस्टॉल</button>
+      <button type="button" id="btnCartBadge" onclick="openCartModal()" style="padding:5px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🛒 कार्ट (0)</button>
+      <button type="button" id="btnLangToggle" onclick="togglePortalLang()" style="padding:5px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🌐 EN</button>
+      <button type="button" id="btnPortalDesktopToggle" onclick="togglePortalDesktopMode()" style="padding:5px 9px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.14);color:#FFF;font-weight:800;font-size:11px;cursor:pointer;">🖥️ Desktop</button>
     </div>
     <div id="schemeBanner" style="margin-top:8px;background:rgba(255,255,255,0.13);border:1px solid rgba(255,255,255,0.22);color:#FEF08A;border-radius:9px;padding:6px 9px;font-size:11.5px;font-weight:800;">📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • NPCI बँक चेक • ७/१२ गाव यादी • आधार पत्ता बदल</div>
   </div>
