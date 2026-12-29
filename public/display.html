@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live Token Display • Parth Online Seva</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #091d38; color: #FFFFFF; min-height: 100vh; display: flex; flex-direction: column; }
+    header { background: linear-gradient(135deg, #0b2543, #174a78); border-bottom: 4px solid #ff6a00; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .shop { font-size: clamp(20px, 3vw, 32px); font-weight: 900; }
+    .clock { font-size: clamp(16px, 2.4vw, 24px); font-weight: 900; color: #FDE68A; background: rgba(255,255,255,0.12); padding: 6px 14px; border-radius: 999px; }
+    .banner { background: #1E1B4B; color: #FEF08A; padding: 9px 18px; font-weight: 800; font-size: clamp(13px, 1.8vw, 17px); text-align: center; border-bottom: 1px solid #334155; }
+    main { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; padding: 16px; }
+    .col { background: #0F172A; border: 2px solid #1E293B; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; }
+    .col-ready { border-color: #16A34A; background: linear-gradient(180deg, #052e16 0%, #0F172A 45%); }
+    .col-proc { border-color: #EA580C; background: linear-gradient(180deg, #431407 0%, #0F172A 45%); }
+    .col h2 { margin: 0 0 12px; font-size: clamp(18px, 2.5vw, 26px); display: flex; justify-content: space-between; align-items: center; }
+    .tok-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .tok-card { border-radius: 14px; padding: 14px 10px; text-align: center; font-weight: 900; box-shadow: 0 6px 16px rgba(0,0,0,0.3); }
+    .tok-ready { background: #16A34A; color: #FFFFFF; border: 2px solid #86EFAC; }
+    .tok-proc { background: #EA580C; color: #FFFFFF; border: 2px solid #FDBA74; }
+    .tok-num { font-size: clamp(24px, 3vw, 34px); letter-spacing: 0.5px; }
+    .tok-name { font-size: 14px; margin-top: 4px; opacity: 0.95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tok-svc { font-size: 11px; margin-top: 2px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .empty { color: #94A3B8; text-align: center; padding: 30px 10px; font-size: 16px; font-weight: 700; }
+    footer { text-align: center; padding: 10px; font-size: 13px; color: #CBD5E1; background: #071326; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="shop" id="dShop">🪪 PARTH ONLINE SEVA</div>
+      <div style="font-size:13px;color:#CBD5E1;font-weight:700;">लाईव्ह टोकन व काम स्थिती डिस्प्ले</div>
+    </div>
+    <div class="clock" id="dClock">--:--</div>
+  </header>
+  <div class="banner" id="dBanner">📢 कृपया तुमचा टोकन क्रमांक तपासून तयार झाल्यावर काउंटरवरून कागदपत्रे घ्या!</div>
+  <main>
+    <section class="col col-ready">
+      <h2><span>✅ तयार टोकन (घेऊन जा)</span><span id="cntReady" style="background:#16A34A;padding:2px 10px;border-radius:999px;font-size:15px;">0</span></h2>
+      <div id="readyGrid" class="tok-grid"></div>
+    </section>
+    <section class="col col-proc">
+      <h2><span>⏳ सध्या चालू / रांगेत</span><span id="cntProc" style="background:#EA580C;padding:2px 10px;border-radius:999px;font-size:15px;">0</span></h2>
+      <div id="procGrid" class="tok-grid"></div>
+    </section>
+  </main>
+  <footer id="dFooter">🌐 घरबसल्या ऑनलाईन अर्ज व ट्रॅकिंगसाठी आमच्या पोर्टलचा वापर करा</footer>
+  <script>
+    function tickClock() {
+      const d = new Date();
+      document.getElementById("dClock").textContent = d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+    const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+    async function pullDisplay() {
+      try {
+        const j = await fetch("/api/display").then((r) => r.json());
+        if (!j || !j.ok) return;
+        document.getElementById("dShop").textContent = "🪪 " + (j.shop || "PARTH ONLINE SEVA");
+        if (j.banner) document.getElementById("dBanner").textContent = j.banner;
+        document.getElementById("dFooter").textContent = `🌐 ऑनलाइन पोर्टल: ${location.origin}${j.phone ? " • 📞 संपर्क: " + j.phone : ""}`;
+        const ready = Array.isArray(j.readyTokens) ? j.readyTokens : [];
+        const proc = Array.isArray(j.nowServing) ? j.nowServing : [];
+        document.getElementById("cntReady").textContent = String(ready.length);
+        document.getElementById("cntProc").textContent = String(proc.length);
+        document.getElementById("readyGrid").innerHTML = ready.length
+          ? ready.map((x) => `<div class="tok-card tok-ready"><div class="tok-num">#${esc(x.token)}</div><div class="tok-name">${esc(x.name)}</div><div class="tok-svc">${esc(x.service)}</div></div>`).join("")
+          : `<div class="empty">सध्या कोणताही तयार टोकन प्रलंबित नाही</div>`;
+        document.getElementById("procGrid").innerHTML = proc.length
+          ? proc.map((x) => `<div class="tok-card tok-proc"><div class="tok-num">#${esc(x.token)}</div><div class="tok-name">${esc(x.name)}</div><div class="tok-svc">${esc(x.service)}</div></div>`).join("")
+          : `<div class="empty">रांगेत कोणताही अर्ज नाही</div>`;
+      } catch {}
+    }
+    pullDisplay();
+    setInterval(pullDisplay, 6000);
+  </script>
+</body>
+</html>

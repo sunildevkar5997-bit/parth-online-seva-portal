@@ -1727,6 +1727,56 @@ const CARDS = [
       }
     ],
     "rate": 350
+  },
+  {
+    "id": "combo_farmer",
+    "cat": "combo",
+    "ic": "🌾",
+    "lbl": "शेतकरी कॉम्बो पॅक",
+    "defMode": "no_pdf",
+    "feeNote": "Farmer ID + डिजिटल ७/१२ + PM-KISAN स्टेटस एकत्रित विशेष बचत पॅक",
+    "docs": [
+      "आधार कार्ड + OTP मोबाईल",
+      "जमीन ७/१२ गट क्र. / गाव नाव",
+      "पासपोर्ट फोटो"
+    ],
+    "docSlots": [
+      { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+      { "k": "७१२", "l": "📜 जमीन ७/१२ फोटो *" },
+      { "k": "फोटो", "l": "📷 पासपोर्ट फोटो *" }
+    ],
+    "rate": 99
+  },
+  {
+    "id": "combo_student",
+    "cat": "combo",
+    "ic": "🎓",
+    "lbl": "विद्यार्थी दाखले पॅक",
+    "defMode": "no_pdf",
+    "feeNote": "उत्पन्न + रहिवासी + जातीचा दाखला अर्ज एकत्रित पॅक (विशेष सवलत)",
+    "docs": [
+      "आधार कार्ड व शाळा बोनाफाईड / LC",
+      "रेशन कार्ड / लाईट बिल",
+      "पासपोर्ट फोटो व सही"
+    ],
+    "docSlots": [
+      { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+      { "k": "रेशन", "l": "📄 रेशन कार्ड / LC *" },
+      { "k": "फोटो", "l": "📷 पासपोर्ट फोटो *" }
+    ],
+    "rate": 199
+  },
+  {
+    "id": "combo_family",
+    "cat": "combo",
+    "ic": "👨\u200d👩\u200d👧",
+    "lbl": "कुटुंब स्मार्ट कार्ड पॅक",
+    "defMode": "pdf",
+    "feeNote": "एका कुटुंबाचे आधार + PAN + Voter / रेशन (४ PVC स्मार्ट कार्ड एकत्रित प्रिंट)",
+    "docs": [
+      "कार्ड PDF किंवा स्पष्ट फोटो"
+    ],
+    "rate": 150
   }
 ];
 
@@ -2274,6 +2324,41 @@ const server = http.createServer(async (req, res) => {
       return res.end(html);
     }
 
+    if (req.method === "GET" && (u.pathname === "/display" || u.pathname === "/display.html")) {
+      const dPath = path.join(__dirname, "public", "display.html");
+      if (!fs.existsSync(dPath)) return sendJson(res, 404, { ok: false, error: "display.html missing" });
+      const html = fs.readFileSync(dPath);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length });
+      return res.end(html);
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/display") {
+      const tdy = new Date().toDateString();
+      const maskName = (s) => {
+        const parts = String(s || "ग्राहक").trim().split(/\s+/);
+        return parts[0] ? (parts[0] + (parts[1] ? (" " + parts[1].charAt(0) + ".") : "")) : "ग्राहक";
+      };
+      const nowServing = ORDERS.filter((o) => o.status !== "Done" && o.status !== "Rejected").slice(0, 12).map((o) => ({
+        token: o.token || "WEB",
+        name: maskName(o.customerName),
+        service: o.cardLabel || o.cardType || "सेवा"
+      }));
+      const readyTokens = ORDERS.filter((o) => o.status === "Done" && (!o.ts || new Date(Number(o.ts)).toDateString() === tdy)).slice(0, 12).map((o) => ({
+        token: o.token || "WEB",
+        name: maskName(o.customerName),
+        service: o.cardLabel || o.cardType || "सेवा"
+      }));
+      return sendJson(res, 200, {
+        ok: true,
+        shop: DB.meta.shop || SHOP_NAME,
+        banner: DB.meta.banner || SHOP_BANNER,
+        phone: DB.meta.phone || SHOP_PHONE,
+        nowServing,
+        readyTokens,
+        ts: Date.now()
+      });
+    }
+
     if (req.method === "GET" && (u.pathname === "/admin" || u.pathname === "/admin.html")) {
       const adminPath = path.join(__dirname, "public", "admin.html");
       if (!fs.existsSync(adminPath)) return sendJson(res, 404, { ok: false, error: "admin.html missing" });
@@ -2745,7 +2830,7 @@ const server = http.createServer(async (req, res) => {
       await saveDb();
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
-      const cap = `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) तयार झाले आहे ✅!\n📥 PDF डाउनलोड लिंक:\n${trackUrl}`;
+      const cap = `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) तयार झाले आहे ✅!\n📥 PDF डाउनलोड लिंक:\n${trackUrl}\n⭐ सेवा आवडली असल्यास ५-स्टार रिव्ह्यू नक्की द्या: ${trackUrl}${DB.meta.mapUrl ? `\n🗺️ Google Map Review:\n${DB.meta.mapUrl}` : ""}`;
       sendCustomerWa(ord.mobile, cap).catch(() => {});
       if (base && ord.readyFile && ord.readyFile.dataUrl) {
         const directFileUrl = `${base}/api/order-result?id=${encodeURIComponent(ord.id)}&q=${encodeURIComponent(ord.token || "")}`;
