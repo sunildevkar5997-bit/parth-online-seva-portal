@@ -459,6 +459,29 @@ function printEnvLabel(id) {
   w.document.close();
 }
 
+function oneClickPrintOrder(id) {
+  const o = ORDERS.find(x => x.id === id);
+  if (!o) return;
+  const files = (Array.isArray(o.attachments) && o.attachments.length ? o.attachments : (o.dataUrl ? [{ name: o.fileName || "Document", mime: o.mime, dataUrl: o.dataUrl }] : [])).filter(f => f && f.dataUrl);
+  if (!files.length) return alert("या ऑर्डरमध्ये प्रिंटसाठी फाईल नाही.");
+  const ps = o.details?.printSpec || null;
+  const w = window.open("", "_blank", "width=820,height=900");
+  if (!w) return alert("कृपया Popup Allow करा आणि पुन्हा क्लिक करा.");
+  const bodyHtml = files.map((f, idx) => {
+    const u = String(f.dataUrl || "");
+    if (u.startsWith("data:image/")) {
+      return `<div class="pg"><img src="${u}" style="max-width:100%;max-height:94vh;display:block;margin:0 auto;${ps?.mode === "bw" ? "filter:grayscale(100%) contrast(1.15);" : ""}"/></div>`;
+    }
+    return `<div class="pg"><iframe src="${u}" style="width:100%;height:92vh;border:0;"></iframe><div style="text-align:center;margin-top:4px;"><a href="${u}" download="${esc(f.name || `Print_${idx+1}.pdf`)}">⬇️ PDF डाउनलोड करा</a></div></div>`;
+  }).join("");
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>1-Click Print #${esc(o.token)}</title>
+    <style>@media print{.no-print{display:none!important;}.pg{page-break-after:always;}}body{margin:0;font-family:sans-serif;background:#F8FAFC;}.hdr{background:#0B2543;color:#FFF;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-size:13px;}.pg{padding:8px;text-align:center;}</style></head>
+    <body><div class="hdr no-print"><div><b>#${esc(o.token)} • ${esc(o.customerName)}</b>${ps ? ` • 🖨️ ${ps.mode === "color" ? "COLOR" : "B&W"} • ${ps.copies || 1} Copies • ${ps.sides === "duplex" ? "Duplex" : "Single"} • Pages: ${esc(ps.pageRange || "All")} • ${esc(ps.paperSize || "A4")}` : ""}</div>
+    <button onclick="window.print()" style="background:#16A34A;color:#FFF;border:none;padding:7px 14px;border-radius:8px;font-weight:900;cursor:pointer;">🖨️ प्रिंट करा</button></div>
+    ${bodyHtml}<script>setTimeout(()=>{try{if(!document.querySelector('iframe'))window.print();}catch{}},450);<\/script></body></html>`);
+  w.document.close();
+}
+
 function setF(f, b) {
   FILTER = f;
   document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("btn-p", x === b));
@@ -575,6 +598,7 @@ function renderOrders() {
           ${o.handoverNote ? `<div style="font-size:11.5px;color:#6B21A8;font-weight:800;">🤝 Handover टीप: ${esc(o.handoverNote)}</div>` : ""}
           ${Array.isArray(o.linkedOrders) && o.linkedOrders.length ? `<div style="font-size:11px;color:#475569;margin-top:2px;">🔗 मागील ऑर्डर्स: ${o.linkedOrders.map(x => `#${esc(x.token)} (${esc(x.cardLabel)})`).join(", ")}</div>` : ""}
           ${Array.isArray(o.comboSteps) && o.comboSteps.length ? `<div class="chips">${o.comboSteps.map((s, si) => `<button class="btn" style="padding:3px 7px;font-size:11px;background:${s.done ? "#DCFCE7" : "#F8FAFC"};" onclick="toggleComboStep('${esc(o.id)}',${si})">${s.done ? "☑" : "☐"} ${esc(s.l)}</button>`).join("")}</div>` : ""}
+          ${d.printSpec ? `<div style="margin-top:5px;padding:6px 9px;border-radius:8px;background:#EFF6FF;border:1.5px solid #2563EB;color:#1E3A8A;font-size:12px;font-weight:900;">🖨️ SCAN &amp; PRINT: ${d.printSpec.mode === "color" ? "🌈 COLOR" : "🖨️ B&amp;W"} • ${d.printSpec.copies || 1} कॉपी • ${d.printSpec.sides === "duplex" ? "📑 दोन्ही बाजू (Duplex)" : "📄 १-बाजू (Single)"} • ${esc(d.printSpec.paperSize || "A4")} • पाने: ${esc(d.printSpec.pageRange || "All")} (${d.printSpec.pagesPerCopy || 1} पान)${o.payMethod === "CounterCash" ? " • 💵 काउंटरवर रोख घ्या!" : ""}${d.printSpec.note ? `<div style="margin-top:2px;color:#0F766E;">💬 टीप: ${esc(d.printSpec.note)}</div>` : ""}</div>` : ""}
           ${o.statusNote ? `<div style="font-size:12px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
           ${o.internalNote ? `<div style="font-size:11.5px;color:#92400E;font-weight:800;">🔒 स्टाफ टीप: ${esc(o.internalNote)}</div>` : ""}
         </div>
@@ -587,6 +611,7 @@ function renderOrders() {
         return `${a.dataUrl ? `<button class="btn" onclick='dlUrl(${JSON.stringify(a.dataUrl)},${JSON.stringify(dnm)})'>📎 ${esc(dnm)} ⬇</button>` : `<span class="chip">📎 ${esc(dnm)}</span>`}<button class="btn" style="padding:3px 6px;font-size:10.5px;background:${st === "bad" ? "#FEE2E2;color:#DC2626" : "#DCFCE7;color:#15803D"};" onclick='toggleDocRev(${JSON.stringify(o.id)},${JSON.stringify(dnm)},${JSON.stringify(st)})'>${st === "bad" ? "❌ अस्पष्ट" : "✓ स्पष्ट"}</button>`;
       }).join("")}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+        ${(atts.length || o.dataUrl) ? `<button class="btn" onclick="oneClickPrintOrder('${esc(o.id)}')" style="background:#0B2543;color:#FFF;">🖨️ 1-Click Print</button>` : ""}
         <button class="btn btn-p" onclick="setStatus('${esc(o.id)}','Accepted')">⚙️ Accept</button>
         <button class="btn" onclick="claimOrderToggle('${esc(o.id)}',${!!o.claimedBy})" style="background:#EFF6FF;color:#1D4ED8;">${o.claimedBy ? "🔓 सोडा" : "🙋 काम घ्या"}</button>
         <button class="btn btn-w" onclick="setStatus('${esc(o.id)}','Reverted')">🔁 Revert</button>

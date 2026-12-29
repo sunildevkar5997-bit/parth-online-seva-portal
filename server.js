@@ -2610,6 +2610,22 @@ const server = http.createServer(async (req, res) => {
       return res.end(js);
     }
 
+    if (req.method === "GET" && u.pathname === "/portal_scanseprint.js") {
+      const psp = path.join(__dirname, "public", "portal_scanseprint.js");
+      const js = fs.existsSync(psp) ? fs.readFileSync(psp) : Buffer.from("");
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
+      return res.end(js);
+    }
+
+    if (req.method === "GET" && (u.pathname === "/pdfjs/pdf.min.mjs" || u.pathname === "/pdfjs/pdf.worker.min.mjs")) {
+      const fn = u.pathname.endsWith("worker.min.mjs") ? "pdf.worker.min.mjs" : "pdf.min.mjs";
+      const fp = path.join(__dirname, "public", "pdfjs", fn);
+      if (!fs.existsSync(fp)) return sendJson(res, 404, { ok: false, error: "PDF module not found" });
+      const buf = fs.readFileSync(fp);
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=86400", "Content-Length": buf.length });
+      return res.end(buf);
+    }
+
     if (req.method === "GET" && u.pathname === "/portal_v63_orders.js") {
       const p63 = path.join(__dirname, "public", "portal_v63_orders.js");
       const js = fs.existsSync(p63) ? fs.readFileSync(p63) : Buffer.from("");
@@ -2813,6 +2829,8 @@ const server = http.createServer(async (req, res) => {
         strictUpiMatch: !!DB.meta.strictUpiMatch,
         upiListenerActive: isUpiListenerActive(),
         expressFee: Number(DB.meta.expressFee) || 20,
+        printBwRate: Number(DB.meta.printBwRate) || 2,
+        printColorRate: Number(DB.meta.printColorRate) || 10,
         dailyOrderCap: Number(DB.meta.dailyOrderCap) || 0,
         todayOrdersCount: ORDERS.filter((o) => o.ts && new Date(Number(o.ts)).toDateString() === new Date().toDateString()).length,
         ratesCount: Object.keys(DB.rates).length,
@@ -3200,6 +3218,12 @@ const server = http.createServer(async (req, res) => {
           return sum + (Number((s && s.rate != null) ? s.rate : c.rate) || 0);
         }, 0);
         amt = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, body.buyerMobile || "", baseTot).finalRate;
+      } else if (body.cardType === "scan_print") {
+        const ps = body.details?.printSpec || {};
+        const pg = Math.max(1, Math.min(500, Math.round(Number(ps.pagesPerCopy) || 1)));
+        const cp = Math.max(1, Math.min(100, Math.round(Number(ps.copies) || 1)));
+        const per = ps.mode === "color" ? (Number(DB.meta.printColorRate) || 10) : (Number(DB.meta.printBwRate) || 2);
+        amt = Math.max(1, pg * cp * per);
       } else {
         const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
         const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
@@ -3225,25 +3249,43 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/submit-order") {
       const body = await readJsonBody(req);
+      const isScanPrint = body.cardType === "scan_print";
       const cardsNow = getEffectiveCards();
-      const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
-      const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-      const calc = computeOrderRateWithCoupon(card, sub, body.couponCode, body.mobile || "", null, !!body.useLoyalty);
-      const isUrg = !!body.isUrgent;
-      const expAdd = isUrg ? (Number(DB.meta.expressFee) || 20) : 0;
-      const effRate = calc.finalRate + expAdd;
-      const advMode = !!body.advanceMode && effRate >= 150;
+      const card = isScanPrint
+        ? { id: "scan_print", lbl: "🖨️ झटपट प्रिंट / झेरॉक्स", rate: Number(DB.meta.printBwRate) || 2 }
+        : (cardsNow.find((c) => c.id === body.cardType) || cardsNow[0]);
+      const sub = !isScanPrint && Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
+      let effRate = 0, baseRate = 0, discount = 0, couponCode = "", calcRefMob = "", calcLoyaltyUsed = 0;
+      if (isScanPrint) {
+        const ps = body.details?.printSpec || {};
+        const pg = Math.max(1, Math.min(500, Math.round(Number(ps.pagesPerCopy) || 1)));
+        const cp = Math.max(1, Math.min(100, Math.round(Number(ps.copies) || 1)));
+        const per = ps.mode === "color" ? (Number(DB.meta.printColorRate) || 10) : (Number(DB.meta.printBwRate) || 2);
+        effRate = Math.max(1, pg * cp * per);
+        baseRate = effRate;
+      } else {
+        const calc = computeOrderRateWithCoupon(card, sub, body.couponCode, body.mobile || "", null, !!body.useLoyalty);
+        const isUrg = !!body.isUrgent;
+        const expAdd = isUrg ? (Number(DB.meta.expressFee) || 20) : 0;
+        effRate = calc.finalRate + expAdd;
+        baseRate = calc.baseRate; discount = calc.discount; couponCode = calc.couponCode;
+        calcRefMob = calc.refMob || ""; calcLoyaltyUsed = calc.loyaltyUsed || 0;
+      }
+      const isUrg = !isScanPrint && !!body.isUrgent;
+      const advMode = !isScanPrint && !!body.advanceMode && effRate >= 150;
       const payAmtNow = advMode ? Math.ceil(effRate / 2) : effRate;
-      const dueLater = advMode ? (effRate - payAmtNow) : 0;
+      const dueLater = (isScanPrint && body.payMethod === "cash_counter") ? effRate : (advMode ? (effRate - payAmtNow) : 0);
       const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
       const mode = body.requestMode === "no_pdf" ? "no_pdf" : "pdf";
-      const atts = Array.isArray(body.attachments) ? body.attachments.slice(0, 8) : [];
+      const atts = Array.isArray(body.attachments) ? body.attachments.slice(0, isScanPrint ? 10 : 8) : [];
       const firstDataUrl = body.dataUrl || (atts[0]?.dataUrl || "");
       const rzp = getRzpCreds();
       if (!body.customerName || mob.length !== 10 || (mode === "pdf" && !firstDataUrl)) {
         return sendJson(res, 400, { ok: false, error: "नाव, १० अंकी WhatsApp क्र. व PDF/तपशील आवश्यक आहे." });
       }
-      const payCheck = await verifyIncomingOrderPayment(body, payAmtNow, rzp);
+      const payCheck = (isScanPrint && body.payMethod === "cash_counter")
+        ? { ok: true, razorpayVerified: false, upiAutoVerified: false, upiMismatchWarning: false, payMethod: "CounterCash", payProofUrl: "", payProofHash: "", utrClean: "", rzpPayId: "", matchedRx: null }
+        : await verifyIncomingOrderPayment(body, payAmtNow, rzp);
       if (!payCheck.ok) {
         return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error });
       }
@@ -3260,9 +3302,9 @@ const server = http.createServer(async (req, res) => {
         subOptId: sub ? sub.sid : "",
         cardLabel: sub ? `${card.lbl} — ${sub.lbl}` : card.lbl,
         rate: effRate,
-        baseRate: calc.baseRate,
-        discount: calc.discount,
-        couponCode: calc.couponCode,
+        baseRate,
+        discount,
+        couponCode,
         agentCode: agObj ? agObj.code : agCode,
         agentName: agObj ? agObj.name : "",
         agentComm,
@@ -3296,9 +3338,9 @@ const server = http.createServer(async (req, res) => {
       };
       ORDERS.unshift(order);
       saveDocsToVault(mob, atts);
-      if (calc.refMob) DB.refCredits[calc.refMob] = (Number(DB.refCredits[calc.refMob]) || 0) + 20;
-      if (calc.loyaltyUsed > 0 && mob.length === 10 && DB.loyaltyPoints) {
-        DB.loyaltyPoints[mob] = Math.max(0, (Number(DB.loyaltyPoints[mob]) || 0) - calc.loyaltyUsed);
+      if (calcRefMob) DB.refCredits[calcRefMob] = (Number(DB.refCredits[calcRefMob]) || 0) + 20;
+      if (calcLoyaltyUsed > 0 && mob.length === 10 && DB.loyaltyPoints) {
+        DB.loyaltyPoints[mob] = Math.max(0, (Number(DB.loyaltyPoints[mob]) || 0) - calcLoyaltyUsed);
       }
       await saveDb();
       notifyOwnerWhatsApp(order).catch(() => {});
