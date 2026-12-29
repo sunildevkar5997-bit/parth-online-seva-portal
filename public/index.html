@@ -1072,6 +1072,11 @@ async function runTrackSearch() {
         <button type="button" class="cat" style="background:#ECFDF5;border-color:#6EE7B7;color:#047857;" onclick="downloadTrackBillA4(${idx})">📄 पक्के A4 बिल</button>
         ${o.cardType ? `<button type="button" class="cat" style="background:#FFF7ED;border-color:#FDBA74;color:#C2410C;" onclick="jumpService('${String(o.cardType).replace(/'/g, "")}')">🔄 पुन्हा ऑर्डर</button>` : ""}
       </div>
+      ${o.status === "Rejected" ? `<div style="margin-top:8px;padding:10px;border-radius:10px;background:#FEE2E2;border:1.5px solid #EF4444;color:#991B1B;font-size:12px;">
+        <b>❌ हा अर्ज नाकारण्यात आला आहे (Order Rejected)</b>
+        ${o.statusNote ? `<div style="margin-top:3px;font-weight:800;">💬 कारण: ${o.statusNote}</div>` : ""}
+        <div style="margin-top:5px;color:#7F1D1D;">कृपया योग्य पेमेंट / स्पष्ट कागदपत्रांसह खालील बटणावरून पुन्हा अर्ज करा किंवा केंद्राशी संपर्क साधा.</div>
+      </div>` : ""}
       ${o.status === "Reverted" ? `<div style="margin-top:8px;padding:9px;border-radius:10px;background:#FFF7ED;border:1.5px dashed #F97316;">
         <div style="font-size:12px;font-weight:900;color:#C2410C;margin-bottom:5px;">🔁 दुरुस्ती / कागदपत्र पुन्हा अपलोड करा (एकावेळी अनेक फाईल निवडू शकता):</div>
         <input id="trkReFile_${idx}" type="file" multiple accept="image/*,application/pdf" style="padding:6px;font-size:12px;margin-bottom:5px;" />

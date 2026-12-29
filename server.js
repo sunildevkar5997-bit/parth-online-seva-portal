@@ -3022,15 +3022,43 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/admin/update-status") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 64 * 1024);
-      const ord = ORDERS.find((o) => o.id === body.id);
-      if (!ord) return sendJson(res, 404, { ok: false, error: "Order not found" });
-      if (body.status) ord.status = String(body.status);
-      if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
+      let ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      if (!ord) {
+        if (!body.token && !body.mobile && !body.customerName) return sendJson(res, 404, { ok: false, error: "Order not found" });
+        ord = {
+          id: String(body.id || ("web_" + Date.now())),
+          token: String(body.token || "WEB").replace(/^#/, ""),
+          requestMode: body.requestMode === "pdf" ? "pdf" : "no_pdf",
+          cardType: String(body.cardType || ""),
+          subOptId: String(body.subOptId || ""),
+          cardLabel: String(body.cardLabel || "ऑनलाईन सेवा"),
+          rate: Number(body.rate) || 50,
+          customerName: String(body.customerName || "ग्राहक").trim(),
+          mobile: String(body.mobile || "").replace(/\D/g, "").slice(-10),
+          payMethod: String(body.payMethod || (body.razorpayVerified ? "Razorpay" : "UPI_QR")),
+          utr: String(body.utr || ""),
+          razorpayVerified: !!body.razorpayVerified,
+          details: (body.details && typeof body.details === "object") ? body.details : {},
+          status: String(body.status || "Pending"),
+          statusNote: String(body.statusNote || "").trim(),
+          ts: Number(body.ts) || Date.now()
+        };
+        ORDERS.unshift(ord);
+      } else {
+        if (body.status) ord.status = String(body.status);
+        if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
+      }
       await saveDb();
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
       if (ord.mobile && ord.status && ord.status !== "Pending") {
-        sendCustomerWa(ord.mobile, `नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) अर्जाची स्थिती: *${ord.status}*${ord.statusNote ? `\n💬 टीप: ${ord.statusNote}` : ""}\n🔍 पोर्टलवर पहा:\n${trackUrl}`).catch(() => {});
+        let waTxt = `नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) अर्जाची स्थिती: *${ord.status}*${ord.statusNote ? `\n💬 टीप: ${ord.statusNote}` : ""}\n🔍 पोर्टलवर पहा:\n${trackUrl}`;
+        if (ord.status === "Rejected") {
+          waTxt = `❌ नमस्कार ${ord.customerName}, तुमचा *${ord.cardLabel}* (#${ord.token}) अर्ज *नाकारला (Rejected)* गेला आहे.\n💬 कारण: ${ord.statusNote || "पेमेंट पडताळणी अपूर्ण / कागदपत्र त्रुटी"}\n🔍 तपशील पाहण्यासाठी / पुन्हा अर्ज करण्यासाठी:\n${trackUrl}`;
+        } else if (ord.status === "Reverted") {
+          waTxt = `🔁 नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) अर्जासाठी दुरुस्ती / नवीन कागदपत्र हवे आहे.\n💬 सूचना: ${ord.statusNote || "कृपया स्पष्ट कागदपत्र पुन्हा अपलोड करा"}\n📤 येथे अपलोड करा:\n${trackUrl}`;
+        }
+        sendCustomerWa(ord.mobile, waTxt).catch(() => {});
       }
       return sendJson(res, 200, { ok: true });
     }
