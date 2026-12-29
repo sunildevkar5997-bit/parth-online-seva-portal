@@ -143,9 +143,8 @@
     .dyn-radio-pill.act { border-color: #0b2543; background: #EFF6FF; color: #1D4ED8; box-shadow: 0 2px 6px rgba(29,78,216,0.14); }
     .dyn-chk-row { display: flex; align-items: center; gap: 8px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; font-weight: 800; color: #0F172A; cursor: pointer; }
     .dyn-chk-row input { width: auto; margin: 0; }
-    .land-box { background: #F0FDF4; border: 1.5px solid #16A34A; border-radius: 12px; padding: 10px 11px; margin-top: 8px; }
-    .land-step { font-size: 11px; font-weight: 900; color: #166534; margin: 8px 0 3px; }
-    .land-prev { margin-top: 8px; background: #DCFCE7; color: #14532D; padding: 7px 9px; border-radius: 8px; font-size: 12px; font-weight: 800; }
+    .land-box { background: transparent; border: none; padding: 0; margin-top: 6px; }
+    .land-prev { margin-top: 8px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E3A8A; padding: 7px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 800; }
     .subs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
     .subp { padding: 6px 10px; border-radius: 10px; border: 1.5px solid #CBD5E1; background: #F8FAFC; font-size: 12px; font-weight: 800; cursor: pointer; color: #0b2543; }
     .subp.act { border-color: #ff6a00; background: #ff6a00; color: #FFF; }
@@ -245,17 +244,19 @@
 
     <div id="noPdfFields">
       <div id="dynServiceFieldsWrap"></div>
-      <div id="aadWrap"><label>१२ अंकी आधार नंबर *</label><input id="cAadhaar" type="tel" maxlength="14" placeholder="1234 5678 9012" /></div>
-      <div id="lmobWrap"><label>आधारशी लिंक मोबाईल नंबर (OTP साठी) *</label><input id="cLinkedMob" type="tel" maxlength="10" placeholder="आधार लिंक मोबाईल नंबर" /></div>
-      <div id="docIdWrap" class="hid"><label id="docIdLbl">PAN / EPIC / वाहन / गट क्र.</label><input id="cDocNo" placeholder="नंबर टाका" /></div>
-      <div id="dobWrap"><label>जन्मतारीख / जन्मवर्ष (DOB)</label><input id="cDob" placeholder="DD-MM-YYYY किंवा YYYY" /></div>
-      <div id="relWrap" class="hid"><label>वडील / पतीचे नाव</label><input id="cRel" placeholder="पूर्ण नाव" /></div>
+      <div id="staticFallbackHdr" class="sec-bar hid" style="grid-column:1 / -1;">📋 अर्जासाठी आवश्यक तपशील</div>
+      <div id="aadWrap" class="dyn-field"><label>१२ अंकी आधार नंबर *</label><input id="cAadhaar" type="tel" maxlength="14" placeholder="1234 5678 9012" /></div>
+      <div id="lmobWrap" class="dyn-field"><label>आधार लिंक मोबाईल *</label><input id="cLinkedMob" type="tel" maxlength="10" placeholder="10 अंकी नंबर" /></div>
+      <div id="docIdWrap" class="dyn-field hid"><label id="docIdLbl">PAN / EPIC / वाहन / गट क्र.</label><input id="cDocNo" placeholder="नंबर टाका" /></div>
+      <div id="dobWrap" class="dyn-field"><label>जन्मतारीख (DOB)</label><input id="cDob" placeholder="DD-MM-YYYY" /></div>
+      <div id="relWrap" class="dyn-field hid"><label>वडील / पतीचे नाव</label><input id="cRel" placeholder="पूर्ण नाव" /></div>
       <div id="gatWrap" class="hid">
+        <div class="sec-bar">🌾 शेतकरी / ७/१२ गट तपशील</div>
         <div class="geo-col-grid">
-          <div><label>जिल्हा *</label><input id="cGatDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cGatTal.value)" /></div>
-          <div><label>तालुका *</label><input id="cGatTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cGatDist.value,this.value)" /></div>
-          <div><label class="lbl-tools"><span>गाव *</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cGatVil')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cGatVil')">🎤</button></span></label><input id="cGatVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /></div>
-          <div><label id="gatLbl">सर्व्हे / गट क्रमांक *</label><input id="cGat" placeholder="उदा. ११४/२ किंवा ९५५" /></div>
+          <div class="dyn-field"><label>जिल्हा *</label><input id="cGatDist" list="mhGeoDistList" placeholder="उदा. सांगली" oninput="updateGeoTalDatalist(this.value);updateGeoVilDatalist(this.value,cGatTal.value)" /></div>
+          <div class="dyn-field"><label>तालुका *</label><input id="cGatTal" list="mhGeoTalList" placeholder="उदा. वाळवा" oninput="updateGeoVilDatalist(cGatDist.value,this.value)" /></div>
+          <div class="dyn-field"><label class="lbl-tools"><span>गाव *</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('cGatVil')">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('cGatVil')">🎤</button></span></label><input id="cGatVil" list="mhGeoVilList" placeholder="उदा. काळमवाडी" /></div>
+          <div class="dyn-field"><label id="gatLbl">सर्व्हे / गट क्रमांक *</label><input id="cGat" placeholder="उदा. ११४/२ किंवा ९५५" /></div>
         </div>
         <div style="display:flex;gap:5px;margin-top:6px;">
           <input id="cGatExtraIn" placeholder="आणखी गट क्र. जोडा (उदा. 955)" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" />
@@ -263,28 +264,32 @@
         </div>
       </div>
       <div id="landBox" class="land-box hid">
-        <div style="font-weight:900;color:#15803D;font-size:13px;margin-bottom:4px;">📜 महाभूलेख पायरी-पायरीने निवडा (७/१२ व ८-अ):</div>
-        <div class="land-step">१) राज्य व विभाग (State &amp; Division) *</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <select id="lState" onchange="onLandStateChg()"><option value="महाराष्ट्र">महाराष्ट्र</option><option value="इतर राज्य">इतर राज्य</option></select>
-          <select id="lDiv" onchange="onLandDivChg()"></select>
+        <div id="landSecBar" class="sec-bar">📜 महाभूलेख तपशील (७/१२ व ८-अ)</div>
+        <div class="dyn-grid">
+          <div class="dyn-field"><label>राज्य *</label><select id="lState" onchange="onLandStateChg()"><option value="महाराष्ट्र">महाराष्ट्र</option><option value="इतर राज्य">इतर राज्य</option></select></div>
+          <div class="dyn-field"><label>विभाग *</label><select id="lDiv" onchange="onLandDivChg()"></select></div>
+          <div id="lCustomStateWrap" class="dyn-field dyn-full hid"><label>राज्याचे नाव *</label><input id="lStateCust" placeholder="राज्याचे नाव टाका" oninput="updateLandPreview()" /></div>
+          <div class="dyn-field"><label>जिल्हा *</label><select id="lDist" onchange="onLandDistChg()"></select></div>
+          <div class="dyn-field"><label>तालुका *</label><select id="lTal" onchange="onLandTalChg()"></select></div>
+          <div id="lCustomTalWrap" class="dyn-field dyn-full hid"><label>तालुक्याचे नाव लिहा *</label><input id="lTalCust" placeholder="तालुक्याचे नाव लिहा *" oninput="updateLandPreview()" /></div>
+          <div class="dyn-field"><label>गाव निवडा (यादी)</label><select id="lVilSel" class="hid" onchange="onPickVilSel(this)"></select></div>
+          <div class="dyn-field"><label class="lbl-tools"><span>किंवा गावाचे नाव लिहा *</span><span class="lbl-btns"><button type="button" class="tr-mini-btn" onclick="toggleFieldScript('lVil');updateLandPreview();">A↔अ</button><button type="button" class="mic-mini-btn" onclick="startFieldMic('lVil')">🎤</button></span></label><input id="lVil" placeholder="उदा. काळमवाडी" oninput="updateLandPreview()" /></div>
+          <div class="dyn-field dyn-full">
+            <label>शोध प्रकार निवडा *</label>
+            <div class="tabs" style="margin:2px 0 0;">
+              <button type="button" id="sbGat" class="tab act" onclick="setLandSearch('सर्व्हे / गट क्र.')">🔢 सर्व्हे / गट क्र.</button>
+              <button type="button" id="sbKhata" class="tab" onclick="setLandSearch('खाते क्रमांक')">📒 खाते क्र. / नाव</button>
+            </div>
+          </div>
+          <div class="dyn-field dyn-full">
+            <label id="lQueryLbl">सर्व्हे क्र. / गट क्रमांक टाका *</label>
+            <input id="lQuery" placeholder="उदा. 114/2 किंवा 955, 979" oninput="updateLandPreview()" />
+            <div style="display:flex;gap:5px;margin-top:5px;">
+              <input id="lQueryExtraIn" placeholder="आणखी गट क्र. जोडा" style="margin:0;flex:1;padding:5px 7px;font-size:11.5px;" />
+              <button type="button" class="cat" style="padding:4px 8px;font-size:10.5px;border-color:#15803D;color:#15803D;flex-shrink:0;" onclick="appendExtraGatNo('lQuery','lQueryExtraIn');updateLandPreview();">+ गट</button>
+            </div>
+          </div>
         </div>
-        <div id="lCustomStateWrap" class="hid"><input id="lStateCust" placeholder="राज्याचे नाव टाका" style="margin-top:6px;" oninput="updateLandPreview()" /></div>
-        <div class="land-step">२) जिल्हा निवडा (District) *</div>
-        <select id="lDist" onchange="onLandDistChg()"></select>
-        <div class="land-step">३) तालुका निवडा (Taluka) *</div>
-        <select id="lTal" onchange="onLandTalChg()"></select>
-        <div id="lCustomTalWrap" class="hid"><input id="lTalCust" placeholder="तालुक्याचे नाव लिहा *" style="margin-top:6px;" oninput="updateLandPreview()" /></div>
-        <div class="land-step">४) गाव निवडा / टाका (Village) *</div>
-        <select id="lVilSel" class="hid" onchange="onPickVilSel(this)" style="margin-bottom:5px;"></select>
-        <input id="lVil" placeholder="गावाचे नाव टाका (उदा. काळमवाडी)" oninput="updateLandPreview()" />
-        <div class="land-step">५) शोध प्रकार निवडा (Search By) *</div>
-        <div class="tabs" style="margin:4px 0 6px;">
-          <button type="button" id="sbGat" class="tab act" onclick="setLandSearch('सर्व्हे / गट क्र.')">🔢 सर्व्हे / गट क्र.</button>
-          <button type="button" id="sbKhata" class="tab" onclick="setLandSearch('खाते क्रमांक')">📒 खाते क्र. / नाव</button>
-        </div>
-        <div id="lQueryLbl" class="land-step">६) सर्व्हे क्र. / गट क्रमांक टाका *</div>
-        <input id="lQuery" placeholder="उदा. 114/2 किंवा 955, 979" oninput="updateLandPreview()" />
         <div id="landPreview" class="land-prev">📍 जिल्हा → तालुका → गाव • गट क्र.</div>
       </div>
       <div id="addrWrap">
@@ -1842,7 +1847,7 @@ const PAN_REG_SECTIONS = (modeKind) => {
         fEmail("email", "Email ID (e-PAN मिळण्यासाठी) *", true),
         fTel("aadhaarNo", "Aadhaar Number (१२ अंकी) *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी)", "10 अंकी नंबर", 10, false),
-        fTel("pincode", "Pin Code (As Per Aadhaar) *", "415409", 6, true)
+        fTel("pincode", "Pin Code (As Per Aadhaar) *", "415409", 6, true, true)
       ]
     },
     {
@@ -2009,7 +2014,7 @@ const FORM_SCHEMAS = {
           fSel("entType", "Type of Enterprise / Business *", ["Proprietor (एकल मालकी)", "Partnership (भागीदारी)", "Private Limited", "HUF", "Trust / Society"], true),
           fSel("premisesOwn", "Ownership of Premises *", ["Self Owned (स्वतःची जागा)", "Rented (भाड्याची जागा)", "Leave & License (करार)"], true),
           fDate("startDate", "Date of Start (दुकान सुरू दिनांक) *", true),
-          fTel("empTotal", "Total Employees *", "0", 4, true),
+          fTel("empTotal", "Total Employees *", "0", 4, true, true),
           fTel("empMale", "No of Male Employees *", "0", 4, true),
           fTel("empFemale", "No of Female Employees *", "0", 4, true),
           fTxt("remark", "Remark (असल्यास)", "ऐच्छिक टीप", false, true)
@@ -2060,7 +2065,7 @@ const FORM_SCHEMAS = {
       fields: [
         fTxt("shopNameEng", "व्यवसाय / ट्रेड नेम (Trade Name) *", "Business Trade Name", true),
         fSel("entType", "व्यवसाय प्रकार *", ["Proprietorship", "Partnership", "Private Limited"], true),
-        fTxt("bizType", "विक्री होणाऱ्या वस्तू / सेवा (HSN/SAC) *", "उदा. Hardware / Electronics / Transport", true),
+        fTxt("bizType", "विक्री होणाऱ्या वस्तू / सेवा (HSN/SAC) *", "उदा. Hardware / Electronics / Transport", true, true),
         fTxt("panNo", "PAN कार्ड नंबर *", "ABCDE1234F", true),
         fTel("aadhaarNo", "आधार नंबर (OTP साठी) *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल *", "10 अंकी नंबर", 10, true),
@@ -2099,8 +2104,8 @@ const FORM_SCHEMAS = {
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
         fSel("casteCat", "शेतकरी प्रवर्ग *", ["General / Maratha", "OBC", "SC", "ST", "VJNT / SBC"], true),
-        ...fGeoCols({ gat: true, addr: false }),
-        fTxt("bankAccNo", "लिंक बँक खाते व IFSC (असल्यास)", "ऐच्छिक", false, true)
+        fTxt("bankAccNo", "लिंक बँक खाते व IFSC (ऐच्छिक)", "ऐच्छिक", false),
+        ...fGeoCols({ gat: true, addr: false })
       ]
     }]
   },
@@ -2109,7 +2114,7 @@ const FORM_SCHEMAS = {
     sections: [{
       title: "FARMER ID गट नंबर जोडणे / दुरुस्ती",
       fields: [
-        fTxt("docNo", "जुना Farmer ID क्र. (असल्यास)", "MH-FARM-xxxx"),
+        fTxt("docNo", "जुना Farmer ID क्र. (असल्यास)", "MH-FARM-xxxx", false, true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
         ...fGeoCols({ gat: true, gatLbl: "नवीन जोडायचा सर्व्हे / गट क्र. *", addr: false })
@@ -2150,7 +2155,7 @@ const FORM_SCHEMAS = {
       fields: [
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fDate("dob", "जन्मतारीख *", true)
+        fDate("dob", "जन्मतारीख *", true, true)
       ]
     }]
   },
@@ -2163,12 +2168,12 @@ const FORM_SCHEMAS = {
         fSel("relType", "नाते प्रकार *", ["Father (वडील)", "Husband (पती)", "Mother (आई)"], true),
         fSel("gender", "Gender *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
         fDate("dob", "जन्मतारीख *", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "OTP साठी मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
         fTxt("birthDistrict", "जन्म जिल्हा *", "उदा. सांगली", true),
         fTxt("birthTaluka", "जन्म तालुका *", "उदा. वाळवा", true),
         fTxt("birthVillage", "जन्म गाव *", "उदा. काळमवाडी", true),
-        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
-        fTel("linkedMobile", "OTP साठी मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
-        fTxt("assembly", "विधानसभा मतदारसंघ *", "उदा. इस्लामपूर", true, true),
+        fTxt("assembly", "विधानसभा मतदारसंघ *", "उदा. इस्लामपूर", true),
         fChk("sameBirthAsCurr", "सध्याचे गाव/तालुका/जिल्हा हेच जन्मठिकाण आहे (१-क्लिक भरा)"),
         ...fGeoCols({ pin: true, addrReq: true, addrLbl: "घर क्र., गल्ली व सविस्तर पत्ता *" })
       ]
@@ -2179,7 +2184,7 @@ const FORM_SCHEMAS = {
     sections: [{
       title: "VOTER ID मोबाईल नंबर लिंक (FORM-8)",
       fields: [
-        fTxt("docNo", "मतदार ओळखपत्र क्र. (EPIC No.) *", "उदा. XXXXXXXXXX", true),
+        fTxt("docNo", "मतदार ओळखपत्र क्र. (EPIC No.) *", "उदा. XXXXXXXXXX", true, true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "लिंक करायचा नवीन मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true)
       ]
@@ -2194,7 +2199,10 @@ const FORM_SCHEMAS = {
         fSel("corrItems", "काय दुरुस्ती / बदल करायचा? *", ["नाव दुरुस्ती", "पत्ता / मतदारसंघ बदल", "जन्मतारीख / वय", "फोटो बदल", "नातेवाईक नाव"], true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "OTP मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
-        ...fGeoCols({ req: false, addrReq: true, addrLbl: "दुरुस्त करायचा अचूक तपशील / नवीन पत्ता *", addrPh: "नवीन पत्ता किंवा बरोबर स्पेलिंग लिहा" })
+        fTxt("district", "जिल्हा", "उदा. सांगली", false),
+        fTxt("taluka", "तालुका", "उदा. वाळवा", false),
+        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false, true),
+        fArea("address", "दुरुस्त करायचा अचूक तपशील / नवीन पत्ता *", "नवीन पत्ता किंवा बरोबर स्पेलिंग लिहा", true)
       ]
     }]
   },
@@ -2205,11 +2213,11 @@ const FORM_SCHEMAS = {
       fields: [
         fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
         fDate("dob", "जन्मतारीख / वय *", true),
+        fTel("aadhaarNo", "आधार क्र. (असल्यास)", "1234 5678 9012", 14, false),
+        fTxt("assembly", "विधानसभा मतदारसंघ *", "उदा. इस्लामपूर", true),
         fTxt("district", "जिल्हा *", "उदा. सांगली", true),
         fTxt("taluka", "तालुका *", "उदा. वाळवा", true),
-        fTxt("village", "गावाचे नाव *", "उदा. काळमवाडी", true),
-        fTxt("assembly", "विधानसभा मतदारसंघ *", "उदा. इस्लामपूर", true),
-        fTel("aadhaarNo", "आधार क्र. (असल्यास)", "1234 5678 9012", 14, false)
+        fTxt("village", "गावाचे नाव *", "उदा. काळमवाडी", true, true)
       ]
     }]
   },
@@ -2218,7 +2226,7 @@ const FORM_SCHEMAS = {
     sections: [{
       title: "हरवलेले मतदार कार्ड REPLACEMENT (PVC)",
       fields: [
-        fTxt("docNo", "मतदार ओळखपत्र क्र. (EPIC No.) *", "उदा. XXXXXXXXXX", true),
+        fTxt("docNo", "मतदार ओळखपत्र क्र. (EPIC No.) *", "उदा. XXXXXXXXXX", true, true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
         ...fGeoCols({ pin: true, addrReq: true, addrLbl: "कार्ड डिलिव्हरी घर क्र. / गल्ली पत्ता *" })
@@ -2234,7 +2242,9 @@ const FORM_SCHEMAS = {
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
         fDate("dob", "जन्मतारीख", false),
         fSel("gender", "Gender", ["Male", "Female", "Other"], false),
-        ...fGeoCols({ req: false, addr: false })
+        fTxt("district", "जिल्हा", "उदा. सांगली", false),
+        fTxt("taluka", "तालुका", "उदा. वाळवा", false),
+        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false, true)
       ]
     }]
   },
@@ -2245,7 +2255,7 @@ const FORM_SCHEMAS = {
       fields: [
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fTxt("docNo", "१२ अंकी रेशन कार्ड नंबर *", "27xxxxxxxxxx", true),
+        fTxt("docNo", "१२ अंकी रेशन कार्ड नंबर *", "27xxxxxxxxxx", true, true),
         fArea("familyNames", "कुटुंबातील इतर सदस्यांची नावे (असल्यास)", "ऐच्छिक")
       ]
     }]
@@ -2257,10 +2267,10 @@ const FORM_SCHEMAS = {
       fields: [
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fDate("dob", "जन्मतारीख *", true),
+        fDate("dob", "जन्मतारीख *", true, true),
         fTxt("bankAccNo", "बँक खाते क्रमांक *", "Account No.", true),
         fTxt("bankIfsc", "IFSC कोड *", "IFSC Code", true),
-        fTxt("occupation", "व्यवसाय / काम (उदा. शेती / मजुरी / सिलाई) *", "कामाचा प्रकार", true),
+        fTxt("occupation", "व्यवसाय / काम (उदा. शेती / मजुरी / सिलाई) *", "कामाचा प्रकार", true, true),
         fTxt("nominee", "वारसाचे नाव व नाते *", "उदा. सुनीता (पत्नी)", true, true)
       ]
     }]
@@ -2292,7 +2302,7 @@ const FORM_SCHEMAS = {
       fields: [
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
-        fTxt("fatherName", "C/O नाव (वडील / पती) *", "Care Of Name", true),
+        fTxt("fatherName", "C/O नाव (वडील / पती) *", "Care Of Name", true, true),
         fTxt("houseNo", "House / Flat / घर क्र. *", "घर क्र.", true),
         fTxt("street", "रस्ता / गल्ली / पोस्ट ऑफिस *", "रस्ता / वार्ड", true),
         fTxt("district", "जिल्हा *", "उदा. सांगली", true),
@@ -2308,7 +2318,7 @@ const FORM_SCHEMAS = {
       title: "आधार पावती (EID / SRN) स्टेटस",
       fields: [
         fTxt("docNo", "२८ अंकी EID / SRN नंबर व तारीख-वेळ *", "1234/56789/00123 DDMMYYYY HHMMSS", true, true),
-        fTel("linkedMobile", "पावतीवर दिलेला मोबाईल नंबर *", "10 अंकी नंबर", 10, true)
+        fTel("linkedMobile", "पावतीवर दिलेला मोबाईल नंबर *", "10 अंकी नंबर", 10, true, true)
       ]
     }]
   },
@@ -2344,8 +2354,10 @@ const FORM_SCHEMAS = {
         fDate("dob", "नवीन सदस्याची जन्मतारीख *", true),
         fSel("relType", "कुटुंबप्रमुखाशी नाते *", ["मुलगा / मुलगी (Child)", "पत्नी (Wife)", "सून / इतर (Other)"], true),
         fTel("aadhaarNo", "नवीन सदस्याचा आधार क्र. *", "1234 5678 9012", 14, true),
-        ...fGeoCols({ req: false, addr: false }),
-        fTxt("fpsNo", "स्वस्त धान्य दुकान क्र. (FPS No.)", "उदा. 270123 / दुकानदार नाव")
+        fTxt("fpsNo", "स्वस्त धान्य दुकान क्र. (FPS No.)", "उदा. 270123 / दुकानदार नाव"),
+        fTxt("district", "जिल्हा", "उदा. सांगली", false),
+        fTxt("taluka", "तालुका", "उदा. वाळवा", false),
+        fTxt("village", "गाव / शहर", "उदा. काळमवाडी", false, true)
       ]
     }]
   },
@@ -2366,7 +2378,7 @@ const FORM_SCHEMAS = {
     sections: [{
       title: "रेशन कार्ड e-KYC / मोबाईल लिंक",
       fields: [
-        fTxt("docNo", "१२ अंकी रेशन कार्ड नं. *", "27xxxxxxxxxx", true),
+        fTxt("docNo", "१२ अंकी रेशन कार्ड नं. *", "27xxxxxxxxxx", true, true),
         fTel("aadhaarNo", "सदस्याचा आधार क्र. *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "OTP साठी मोबाईल नंबर *", "10 अंकी नंबर", 10, true)
       ]
@@ -2433,7 +2445,7 @@ const FORM_SCHEMAS = {
         fDate("dob", "जन्मतारीख *", true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTxt("rationNo", "१२ अंकी रेशन कार्ड नं. (असल्यास)", "27xxxxxxxxxx"),
-        fTxt("docNo", "वार्षिक उत्पन्न रक्कम (₹) *", "उदा. ₹90,000", true),
+        fTxt("docNo", "वार्षिक उत्पन्न रक्कम (₹) *", "उदा. ₹90,000", true, true),
         fSel("purpose", "दाखला कशासाठी हवा? *", ["शैक्षणिक / शिष्यवृत्ती (Scholarship)", "शाळा / कॉलेज प्रवेश (EBC)", "शासकीय योजना / नोकरी", "इतर काम"], true),
         fSel("occupation", "कुटुंबाचा व्यवसाय *", ["शेती (Agriculture)", "मजुरी / कामगार", "नोकरी (Service)", "लहान व्यवसाय (Business)"], true),
         ...fGeoCols({ pin: true, addrReq: true })
@@ -2447,12 +2459,12 @@ const FORM_SCHEMAS = {
       fields: [
         fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
         fDate("dob", "जन्मतारीख *", true),
-        fTxt("birthDistrict", "जन्म जिल्हा *", "उदा. सांगली", true),
-        fTxt("birthTaluka", "जन्म तालुका *", "उदा. वाळवा", true),
-        fTxt("birthVillage", "जन्म गाव *", "उदा. काळमवाडी", true),
         fTel("resYears", "महाराष्ट्रात किती वर्षांपासून रहिवासी? *", "उदा. 18", 3, true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTxt("rationNo", "रेशन कार्ड नंबर (असल्यास)", "27xxxxxxxxxx", false, true),
+        fTxt("birthDistrict", "जन्म जिल्हा *", "उदा. सांगली", true),
+        fTxt("birthTaluka", "जन्म तालुका *", "उदा. वाळवा", true),
+        fTxt("birthVillage", "जन्म गाव *", "उदा. काळमवाडी", true, true),
         fChk("sameBirthAsCurr", "सध्याचे गाव/तालुका/जिल्हा हेच जन्मठिकाण आहे (१-क्लिक भरा)"),
         ...fGeoCols({ pin: true, addrReq: true })
       ]
@@ -2468,11 +2480,11 @@ const FORM_SCHEMAS = {
         fSel("casteCat", "प्रवर्ग (Category) *", ["OBC (इतर मागास)", "SC (अनुसूचित जाती)", "ST (अनुसूचित जमाती)", "VJNT / NT-B/C/D", "SBC", "SEBC / EWS"], true),
         fTxt("docNo", "जात व पोटजात (Caste & Sub-Caste) *", "उदा. कुंभार / महार / धनगर / मराठा", true),
         fTxt("religion", "धर्म (Religion) *", "उदा. हिंदू / बौद्ध / मुस्लिम", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTxt("nativeDistrict", "वडिलांचे मूळ जिल्हा *", "उदा. सांगली", true),
         fTxt("nativeTaluka", "वडिलांचे मूळ तालुका *", "उदा. वाळवा", true),
         fTxt("nativeVillage", "वडिलांचे मूळ गाव *", "उदा. काळमवाडी", true),
-        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
-        fTxt("proofYear", "१९५० / १९६७ पुराव्याचा तपशील", "उदा. वडिलांचा शाळा दाखला सन १९६५", false, true),
+        fTxt("proofYear", "१९५० / १९६७ पुराव्याचा तपशील", "उदा. वडिलांचा शाळा दाखला सन १९६५", false),
         fChk("sameNativeAsCurr", "सध्याचे गाव/तालुका/जिल्हा हेच वडिलांचे मूळ गाव आहे (१-क्लिक भरा)"),
         ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
@@ -2489,7 +2501,7 @@ const FORM_SCHEMAS = {
         fTxt("casteCertNo", "जातीचा दाखला क्र. व तारीख", "असल्यास नंबर लिहा"),
         fTxt("income3Yr", "मागील ३ वर्षांचे वार्षिक उत्पन्न *", "उदा. 85000, 90000, 95000", true),
         fTxt("fatherOcc", "वडिलांचा व्यवसाय / नोकरी पद *", "उदा. शेती / खाजगी काम", true),
-        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true, true),
         ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
     }]
@@ -2502,10 +2514,10 @@ const FORM_SCHEMAS = {
         fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
         fDate("dob", "जन्मतारीख *", true),
         fSel("gender", "Gender *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
+        fSel("changeReason", "नाव बदलण्याचे कारण *", ["नावातील स्पेलिंग दुरुस्ती", "लग्नानंतर नाव बदल (After Marriage)", "नवीन नाव धारण करणे", "दत्तक / इतर कारण"], true),
         fTxt("oldName", "जुने पूर्ण नाव (Old Name - अचूक) *", "दस्तावेजांवरील जुने नाव", true),
         fTxt("newName", "नवीन पूर्ण नाव (New Name - अचूक) *", "बदलायचे नवीन नाव", true),
-        fSel("changeReason", "नाव बदलण्याचे कारण *", ["नावातील स्पेलिंग दुरुस्ती", "लग्नानंतर नाव बदल (After Marriage)", "नवीन नाव धारण करणे", "दत्तक / इतर कारण"], true),
-        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true, true),
         ...fGeoCols({ pin: true, addrReq: true })
       ]
     }]
@@ -2875,16 +2887,24 @@ function render() {
     const sch = getFormSchema(act);
     const useCust = !!(sch && sch.customForm && MODE === "no_pdf" && !isLand);
     renderDynServiceFields(act);
-    aadWrap.className = (useCust || isLand || act.hideAad) ? "hid" : "";
-    lmobWrap.className = (useCust || isLand || act.hideLmob) ? "hid" : "";
-    dobWrap.className = (useCust || isLand) ? "hid" : "";
+    const showStaticFields = !useCust && !isLand && MODE === "no_pdf";
+    if (typeof staticFallbackHdr !== "undefined") {
+      staticFallbackHdr.textContent = `📋 ${act.lbl || "सेवा"} — अर्ज तपशील`;
+      staticFallbackHdr.className = showStaticFields ? "sec-bar" : "sec-bar hid";
+    }
+    aadWrap.className = (useCust || isLand || act.hideAad) ? "dyn-field hid" : "dyn-field";
+    lmobWrap.className = (useCust || isLand || act.hideLmob) ? "dyn-field hid" : "dyn-field";
+    dobWrap.className = (useCust || isLand) ? "dyn-field hid" : "dyn-field";
     addrWrap.className = (useCust || isLand) ? "hid" : "";
     gatWrap.className = (!useCust && id === "farmercard") ? "" : "hid";
     landBox.className = (isLand && MODE === "no_pdf") ? "land-box" : "land-box hid";
+    if (isLand && typeof landSecBar !== "undefined") {
+      landSecBar.textContent = id === "aath_a" ? "📜 महाभूलेख डिजिटल ८-अ तपशील" : "📜 महाभूलेख डिजिटल ७/१२ तपशील";
+    }
     if (isLand) setLandSearch(id === "aath_a" ? "खाते क्रमांक" : "सर्व्हे / गट क्र.");
-    relWrap.className = (!useCust && ["pan", "newpan", "voterpvc", "newvoter", "mahasarathi", "income", "domicile", "caste", "ncl", "gazette"].includes(id)) ? "" : "hid";
+    relWrap.className = (!useCust && ["pan", "newpan", "voterpvc", "newvoter", "mahasarathi", "income", "domicile", "caste", "ncl", "gazette"].includes(id)) ? "dyn-field" : "dyn-field hid";
     const showDocId = !useCust && !!(act.docIdLbl || ["pan", "voterpvc", "rcdl", "rationcard", "abha", "eshram", "ayushman", "income", "caste", "ncl", "shopact", "udyam", "fssai", "gst", "itr", "gazette"].includes(id));
-    docIdWrap.className = showDocId ? "" : "hid";
+    docIdWrap.className = showDocId ? "dyn-field" : "dyn-field hid";
     docIdLbl.textContent = act.docIdLbl ? act.docIdLbl
       : id === "income" ? "वार्षिक उत्पन्न व कारण (उदा. ₹90,000 शिक्षण)"
       : id === "caste" || id === "ncl" ? "जात / पोटजात व तालुका"
