@@ -8,6 +8,8 @@
     colorMode: "bw", // "bw" | "color"
     sides: "single", // "single" | "duplex"
     paperSize: "A4",
+    cardLayout: false,
+    binding: false,
     payKind: "upi", // "upi" | "cash_counter" | "razorpay"
     upiProof: null, // { dataUrl, name }
     pdfJsMod: null,
@@ -92,17 +94,67 @@
   function getPrintRates() {
     const bw = Math.max(1, Number(window.CFG?.printBwRate) || 2);
     const color = Math.max(2, Number(window.CFG?.printColorRate) || 10);
-    return { bw, color };
+    const duplex = Math.max(1, Number(window.CFG?.printDuplexRate) || 3);
+    const legal = Math.max(1, Number(window.CFG?.printLegalRate) || 3);
+    const a3 = Math.max(2, Number(window.CFG?.printA3Rate) || 15);
+    const binding = Math.max(0, Number(window.CFG?.printBindingRate) || 30);
+    return { bw, color, duplex, legal, a3, binding };
   }
 
   function computeScanPrintSummary() {
     const rates = getPrintRates();
-    const rawPages = sp.files.reduce((s, f) => s + (Number(f.pages) || 1), 0);
-    const rng = document.getElementById("spPageRangeIn")?.value || "";
+    const paperSz = document.getElementById("spPaperSel")?.value || sp.paperSize || "A4";
+    const rawPages = sp.cardLayout ? Math.max(1, Math.ceil(sp.files.length / 2)) : sp.files.reduce((s, f) => s + (Number(f.pages) || 1), 0);
+    const rng = sp.cardLayout ? "" : (document.getElementById("spPageRangeIn")?.value || "");
     const billablePages = sp.files.length ? parsePageRangeCount(rng, rawPages) : 0;
-    const perPage = sp.colorMode === "color" ? rates.color : rates.bw;
-    const total = Math.max(0, billablePages * sp.copies * perPage);
-    return { rawPages, billablePages, perPage, total };
+    let pageCost = 0;
+    let perLabel = `₹${rates.bw}`;
+    if (paperSz === "A3") {
+      const u = rates.a3 * (sp.colorMode === "color" ? 2 : 1);
+      pageCost = billablePages * u;
+      perLabel = `A3 ₹${u}/पान`;
+    } else if (sp.colorMode === "color") {
+      pageCost = billablePages * rates.color;
+      perLabel = `Color ₹${rates.color}/पान`;
+    } else if (paperSz === "Legal") {
+      pageCost = billablePages * rates.legal;
+      perLabel = `Legal ₹${rates.legal}/पान`;
+    } else if (sp.sides === "duplex") {
+      pageCost = Math.ceil(billablePages / 2) * rates.duplex;
+      perLabel = `Duplex ₹${rates.duplex}/शीट`;
+    } else {
+      pageCost = billablePages * rates.bw;
+      perLabel = `B&W ₹${rates.bw}/पान`;
+    }
+    const bindAdd = sp.files.length && sp.binding ? rates.binding : 0;
+    const total = sp.files.length ? Math.max(1, Math.round(pageCost * sp.copies + bindAdd)) : 0;
+    return { rawPages, billablePages, perPage: sp.colorMode === "color" ? rates.color : rates.bw, perLabel, bindAdd, total };
+  }
+
+  async function buildCardSizeA4DataUrl(fileList) {
+    const imgs = [];
+    for (const f of fileList.slice(0, 2)) {
+      const src = String(f.previewUrl || f.dataUrl || "");
+      if (!src.startsWith("data:image/")) continue;
+      try {
+        const im = await new Promise((res, rej) => { const x = new Image(); x.onload = () => res(x); x.onerror = rej; x.src = src; });
+        imgs.push(im);
+      } catch {}
+    }
+    if (!imgs.length) return "";
+    // Real A4 1240x1754 at ~150 DPI -> PVC Card 85.6mm x 54mm = ~505 x 318 px
+    const cv = document.createElement("canvas");
+    cv.width = 1240; cv.height = 1754;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, 1240, 1754);
+    const cw = 505, ch = 318, x = Math.round((1240 - cw) / 2);
+    imgs.forEach((im, idx) => {
+      const y = idx === 0 ? 150 : 520;
+      ctx.drawImage(im, x, y, cw, ch);
+      ctx.strokeStyle = "#94A3B8"; ctx.setLineDash([8, 6]); ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, cw, ch); ctx.setLineDash([]);
+    });
+    return cv.toDataURL("image/jpeg", 0.92);
   }
 
   function ensureScanPrintModal() {
@@ -163,7 +215,11 @@
                 <input id="spPageRangeIn" placeholder="सर्व (उदा. 1-4)" style="margin:0;padding:6px;font-size:12px;" />
               </div>
             </div>
-            <input id="spNoteIn" placeholder="प्रिंट टीप (उदा. स्पिरल बाइंडिंग / स्टेपल / लॅमिनेशन)" style="margin-top:7px;padding:7px;font-size:12px;" />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px;">
+              <button type="button" id="spCardLayoutBtn" class="cat" style="padding:7px;font-size:11.5px;">🪪 कार्ड साईझ A4 (8.56×5.4cm)</button>
+              <label class="cat" style="padding:7px;font-size:11.5px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;margin:0;"><input id="spBindChk" type="checkbox" style="width:auto;margin:0;" /> 📚 बाइंडिंग (+₹<span id="spBindLbl">30</span>)</label>
+            </div>
+            <input id="spNoteIn" placeholder="प्रिंट टीप (उदा. स्टेपल / लॅमिनेशन)" style="margin-top:2px;padding:7px;font-size:12px;" />
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
@@ -233,11 +289,12 @@
     const rates = getPrintRates();
     const bwEl = document.getElementById("spBwLbl"); if (bwEl) bwEl.textContent = rates.bw;
     const colEl = document.getElementById("spColLbl"); if (colEl) colEl.textContent = rates.color;
+    const bindEl = document.getElementById("spBindLbl"); if (bindEl) bindEl.textContent = rates.binding;
     const sum = computeScanPrintSummary();
     const banner = document.getElementById("spPriceBanner");
     if (banner) {
       banner.innerHTML = sp.files.length
-        ? `📄 पाने: <b>${sum.billablePages}</b> × कॉपी: <b>${sp.copies}</b> × ₹${sum.perPage} (${sp.colorMode === "color" ? "Color" : "B&W"}, ${sp.sides === "duplex" ? "Duplex" : "Single"}) = <span style="font-size:15px;color:#15803D;">₹${sum.total}</span>`
+        ? `📄 पाने: <b>${sum.billablePages}</b> × कॉपी: <b>${sp.copies}</b> (${sum.perLabel}${sum.bindAdd ? `, +बाइंडिंग ₹${sum.bindAdd}` : ""}${sp.cardLayout ? ", 🪪 Card A4" : ""}) = <span style="font-size:15px;color:#15803D;">₹${sum.total}</span>`
         : "एकूण खर्च: ₹0 (कृपया PDF किंवा फोटो निवडा)";
     }
     const cv = document.getElementById("spUpiQrCv");
@@ -279,6 +336,7 @@
     document.getElementById("spModeColBtn")?.classList.toggle("act", sp.colorMode === "color");
     document.getElementById("spSideSingleBtn")?.classList.toggle("act", sp.sides === "single");
     document.getElementById("spSideDuplexBtn")?.classList.toggle("act", sp.sides === "duplex");
+    document.getElementById("spCardLayoutBtn")?.classList.toggle("act", !!sp.cardLayout);
     document.getElementById("spPayUpiBtn")?.classList.toggle("act", sp.payKind === "upi");
     document.getElementById("spPayCashBtn")?.classList.toggle("act", sp.payKind === "cash_counter");
     document.getElementById("spPayRzpBtn")?.classList.toggle("act", sp.payKind === "razorpay");
@@ -297,6 +355,9 @@
     document.getElementById("spModeColBtn").onclick = () => { sp.colorMode = "color"; syncSpToggles(); };
     document.getElementById("spSideSingleBtn").onclick = () => { sp.sides = "single"; syncSpToggles(); };
     document.getElementById("spSideDuplexBtn").onclick = () => { sp.sides = "duplex"; syncSpToggles(); };
+    document.getElementById("spCardLayoutBtn").onclick = () => { sp.cardLayout = !sp.cardLayout; syncSpToggles(); };
+    document.getElementById("spBindChk").onchange = (e) => { sp.binding = !!e.target.checked; updateScanPrintTotals(); };
+    document.getElementById("spPaperSel").onchange = () => updateScanPrintTotals();
     document.getElementById("spPayUpiBtn").onclick = () => { sp.payKind = "upi"; syncSpToggles(); };
     document.getElementById("spPayCashBtn").onclick = () => { sp.payKind = "cash_counter"; syncSpToggles(); };
     document.getElementById("spPayRzpBtn").onclick = () => { sp.payKind = "razorpay"; syncSpToggles(); };
@@ -352,12 +413,19 @@
       if (!sp.files.length) { errEl.textContent = "कृपया किमान १ PDF किंवा फोटो निवडा."; return; }
       if (!nm || mob.length !== 10) { errEl.textContent = "कृपया तुमचे नाव व १० अंकी WhatsApp नंबर टाका."; return; }
       const sum = computeScanPrintSummary();
+      let sendFiles = sp.files.map((x) => ({ name: x.name, mime: x.mime, dataUrl: x.dataUrl }));
+      if (sp.cardLayout) {
+        const cardA4 = await buildCardSizeA4DataUrl(sp.files);
+        if (cardA4) sendFiles = [{ name: "CardSize_A4_Ready.jpg", mime: "image/jpeg", dataUrl: cardA4 }];
+      }
       const printSpec = {
         mode: sp.colorMode,
         sides: sp.sides,
         paperSize: document.getElementById("spPaperSel").value || "A4",
-        pageRange: (document.getElementById("spPageRangeIn").value || "All").trim() || "All",
+        pageRange: sp.cardLayout ? "Card-A4" : ((document.getElementById("spPageRangeIn").value || "All").trim() || "All"),
         copies: sp.copies,
+        cardLayout: !!sp.cardLayout,
+        binding: !!sp.binding,
         pagesPerCopy: sum.billablePages,
         totalPages: sum.billablePages * sp.copies,
         perPageRate: sum.perPage,
@@ -374,10 +442,10 @@
         payMethod: sp.payKind,
         utr: (document.getElementById("spUtrIn")?.value || "").trim(),
         payProofUrl: sp.upiProof?.dataUrl || "",
-        fileName: sp.files[0].name,
-        mime: sp.files[0].mime,
-        dataUrl: sp.files[0].dataUrl,
-        attachments: sp.files.map((x) => ({ name: x.name, mime: x.mime, dataUrl: x.dataUrl })),
+        fileName: sendFiles[0].name,
+        mime: sendFiles[0].mime,
+        dataUrl: sendFiles[0].dataUrl,
+        attachments: sendFiles,
         details: { printSpec, note: printSpec.note }
       };
 

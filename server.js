@@ -2069,6 +2069,25 @@ async function saveDb() {
 loadDb();
 const cloudHydratePromise = hydrateCloudDb();
 
+function calcScanPrintServerRate(ps) {
+  const s = ps || {};
+  const bwR = Math.max(1, Number(DB.meta.printBwRate) || 2);
+  const colR = Math.max(2, Number(DB.meta.printColorRate) || 10);
+  const dupR = Math.max(1, Number(DB.meta.printDuplexRate) || 3);
+  const legR = Math.max(1, Number(DB.meta.printLegalRate) || 3);
+  const a3R = Math.max(2, Number(DB.meta.printA3Rate) || 15);
+  const bindR = Math.max(0, Number(DB.meta.printBindingRate) || 30);
+  const pg = Math.max(1, Math.min(500, Math.round(Number(s.pagesPerCopy) || 1)));
+  const cp = Math.max(1, Math.min(100, Math.round(Number(s.copies) || 1)));
+  let pageCost = 0;
+  if (s.paperSize === "A3") pageCost = pg * a3R * (s.mode === "color" ? 2 : 1);
+  else if (s.mode === "color") pageCost = pg * colR;
+  else if (s.paperSize === "Legal") pageCost = pg * legR;
+  else if (s.sides === "duplex") pageCost = Math.ceil(pg / 2) * dupR;
+  else pageCost = pg * bwR;
+  return Math.max(1, Math.round(pageCost * cp + (s.binding ? bindR : 0)));
+}
+
 function getEffectiveCards() {
   const customList = Array.isArray(DB.customCards) ? DB.customCards : [];
   const mergedBase = [...CARDS];
@@ -2831,6 +2850,10 @@ const server = http.createServer(async (req, res) => {
         expressFee: Number(DB.meta.expressFee) || 20,
         printBwRate: Number(DB.meta.printBwRate) || 2,
         printColorRate: Number(DB.meta.printColorRate) || 10,
+        printDuplexRate: Number(DB.meta.printDuplexRate) || 3,
+        printLegalRate: Number(DB.meta.printLegalRate) || 3,
+        printA3Rate: Number(DB.meta.printA3Rate) || 15,
+        printBindingRate: Number(DB.meta.printBindingRate) || 30,
         dailyOrderCap: Number(DB.meta.dailyOrderCap) || 0,
         todayOrdersCount: ORDERS.filter((o) => o.ts && new Date(Number(o.ts)).toDateString() === new Date().toDateString()).length,
         ratesCount: Object.keys(DB.rates).length,
@@ -3219,11 +3242,7 @@ const server = http.createServer(async (req, res) => {
         }, 0);
         amt = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, body.buyerMobile || "", baseTot).finalRate;
       } else if (body.cardType === "scan_print") {
-        const ps = body.details?.printSpec || {};
-        const pg = Math.max(1, Math.min(500, Math.round(Number(ps.pagesPerCopy) || 1)));
-        const cp = Math.max(1, Math.min(100, Math.round(Number(ps.copies) || 1)));
-        const per = ps.mode === "color" ? (Number(DB.meta.printColorRate) || 10) : (Number(DB.meta.printBwRate) || 2);
-        amt = Math.max(1, pg * cp * per);
+        amt = calcScanPrintServerRate(body.details?.printSpec);
       } else {
         const card = cardsNow.find((c) => c.id === body.cardType) || cardsNow[0];
         const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
@@ -3257,11 +3276,7 @@ const server = http.createServer(async (req, res) => {
       const sub = !isScanPrint && Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
       let effRate = 0, baseRate = 0, discount = 0, couponCode = "", calcRefMob = "", calcLoyaltyUsed = 0;
       if (isScanPrint) {
-        const ps = body.details?.printSpec || {};
-        const pg = Math.max(1, Math.min(500, Math.round(Number(ps.pagesPerCopy) || 1)));
-        const cp = Math.max(1, Math.min(100, Math.round(Number(ps.copies) || 1)));
-        const per = ps.mode === "color" ? (Number(DB.meta.printColorRate) || 10) : (Number(DB.meta.printBwRate) || 2);
-        effRate = Math.max(1, pg * cp * per);
+        effRate = calcScanPrintServerRate(body.details?.printSpec);
         baseRate = effRate;
       } else {
         const calc = computeOrderRateWithCoupon(card, sub, body.couponCode, body.mobile || "", null, !!body.useLoyalty);
@@ -3560,6 +3575,9 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.manualUpiDisabled === "boolean") DB.meta.manualUpiDisabled = body.manualUpiDisabled;
       if (typeof body.strictUpiMatch === "boolean") DB.meta.strictUpiMatch = body.strictUpiMatch;
       if (body.expressFee != null && !isNaN(Number(body.expressFee))) DB.meta.expressFee = Math.max(0, Math.round(Number(body.expressFee)));
+      ["printBwRate", "printColorRate", "printDuplexRate", "printLegalRate", "printA3Rate", "printBindingRate"].forEach((pk) => {
+        if (body[pk] != null && !isNaN(Number(body[pk]))) DB.meta[pk] = Math.max(0, Math.round(Number(body[pk])));
+      });
       if (body.dailyOrderCap != null && !isNaN(Number(body.dailyOrderCap))) DB.meta.dailyOrderCap = Math.max(0, Math.round(Number(body.dailyOrderCap)));
       if (typeof body.tgBotToken === "string" && body.tgBotToken.trim()) {
         DB.meta.tgBotToken = body.tgBotToken.trim();
