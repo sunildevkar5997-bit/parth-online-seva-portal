@@ -1768,15 +1768,140 @@ function loadDb() {
   }
 }
 
-function saveDb() {
+const UPSTASH_URL = String(process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/\/+$/, "");
+const UPSTASH_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || "").trim();
+const FIREBASE_URL = String(process.env.FIREBASE_DB_URL || "").trim().replace(/\/+$/, "");
+const FIREBASE_SECRET = String(process.env.FIREBASE_DB_SECRET || "").trim();
+
+function getCloudDbKind() {
+  if (UPSTASH_URL && UPSTASH_TOKEN) return "upstash";
+  if (FIREBASE_URL) return "firebase";
+  return "local";
+}
+
+function cloudJsonReq(urlStr, method, headers = {}, bodyStr = null, timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    try {
+      const u = new URL(urlStr);
+      const lib = u.protocol === "http:" ? http : https;
+      const buf = bodyStr != null ? Buffer.from(bodyStr, "utf8") : null;
+      const req = lib.request({
+        hostname: u.hostname,
+        port: u.port || (u.protocol === "http:" ? 80 : 443),
+        path: u.pathname + u.search,
+        method,
+        headers: { ...headers, ...(buf ? { "Content-Length": buf.length } : {}) },
+        timeout: timeoutMs
+      }, (r) => {
+        const ch = [];
+        r.on("data", (d) => ch.push(d));
+        r.on("end", () => {
+          try { resolve({ ok: r.statusCode >= 200 && r.statusCode < 300, status: r.statusCode, text: Buffer.concat(ch).toString("utf8") }); }
+          catch { resolve({ ok: false, status: r.statusCode, text: "" }); }
+        });
+      });
+      req.on("error", () => resolve({ ok: false, status: 0, text: "" }));
+      req.on("timeout", () => { try { req.destroy(); } catch {} resolve({ ok: false, status: 0, text: "" }); });
+      if (buf) req.write(buf);
+      req.end();
+    } catch {
+      resolve({ ok: false, status: 0, text: "" });
+    }
+  });
+}
+
+async function cloudDbGet(key) {
+  const kind = getCloudDbKind();
+  if (kind === "upstash") {
+    const r = await cloudJsonReq(`${UPSTASH_URL}/get/${encodeURIComponent(key)}`, "GET", { Authorization: `Bearer ${UPSTASH_TOKEN}` });
+    if (!r.ok) return null;
+    try {
+      const j = JSON.parse(r.text || "{}");
+      if (typeof j.result === "string") return JSON.parse(j.result);
+      return j.result || null;
+    } catch { return null; }
+  }
+  if (kind === "firebase") {
+    const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
+    const r = await cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "GET");
+    if (!r.ok) return null;
+    try { return JSON.parse(r.text || "null"); } catch { return null; }
+  }
+  return null;
+}
+
+async function cloudDbSet(key, valObj) {
+  const kind = getCloudDbKind();
+  const str = JSON.stringify(valObj);
+  if (kind === "upstash") {
+    return cloudJsonReq(`${UPSTASH_URL}/set/${encodeURIComponent(key)}`, "POST", {
+      Authorization: `Bearer ${UPSTASH_TOKEN}`,
+      "Content-Type": "text/plain; charset=utf-8"
+    }, str, 4500);
+  }
+  if (kind === "firebase") {
+    const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
+    return cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "PUT", {
+      "Content-Type": "application/json; charset=utf-8"
+    }, str, 4500);
+  }
+  return { ok: true };
+}
+
+async function hydrateCloudDb() {
+  if (getCloudDbKind() === "local") return;
+  try {
+    const [m, o] = await Promise.all([
+      cloudDbGet("parth_portal_meta_v1"),
+      cloudDbGet("parth_portal_orders_v1")
+    ]);
+    if (m && typeof m === "object") {
+      if (m.meta && typeof m.meta === "object") Object.assign(DB.meta, m.meta);
+      if (m.rates && typeof m.rates === "object") Object.assign(DB.rates, m.rates);
+    }
+    if (Array.isArray(o) && o.length) {
+      DB.orders.length = 0;
+      DB.orders.push(...o.slice(0, 200));
+    }
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, orders: DB.orders.slice(0, 200) }), "utf8");
+    } catch {}
+  } catch (e) {
+    console.error("Cloud DB hydrate warn:", e.message);
+  }
+}
+
+function buildCompactOrdersForCloud() {
+  let list = DB.orders.slice(0, 60);
+  if (JSON.stringify(list).length > 750000) {
+    list = list.map((o, idx) => (o.status === "Done" || idx >= 15)
+      ? { ...o, dataUrl: undefined, payProofUrl: undefined, attachments: Array.isArray(o.attachments) ? o.attachments.map((a) => ({ name: a.name, mime: a.mime })) : [] }
+      : o);
+  }
+  return list;
+}
+
+async function saveDb() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, orders: DB.orders.slice(0, 200) }), "utf8");
   } catch (e) {
     console.error("DB save warn:", e.message);
   }
+  if (getCloudDbKind() !== "local") {
+    try {
+      await Promise.all([
+        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates }),
+        cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
+      ]);
+    } catch (e) {
+      console.error("Cloud DB save warn:", e.message);
+    }
+  }
 }
 loadDb();
+const cloudHydratePromise = hydrateCloudDb();
 
 function getEffectiveCards() {
   return CARDS.map((c) => ({
@@ -2018,8 +2143,9 @@ const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
 
     if (req.method === "GET" && u.pathname === "/health") {
-      return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", orders: ORDERS.length });
+      return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", orders: ORDERS.length, cloudDb: getCloudDbKind() });
     }
+    await cloudHydratePromise;
 
     if (req.method === "GET" && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
       const html = fs.readFileSync(path.join(__dirname, "public", "index.html"));
@@ -2193,7 +2319,7 @@ const server = http.createServer(async (req, res) => {
         ts: Date.now()
       };
       ORDERS.unshift(order);
-      saveDb();
+      await saveDb();
       notifyOwnerWhatsApp(order).catch(() => {});
       sendCloudWaNotice(mob, `नमस्कार ${order.customerName}, ${DB.meta.shop || SHOP_NAME} कडे तुमची ${order.cardLabel} ऑर्डर (#${token}) नोंदवली गेली आहे. स्टेटस व डाउनलोड लिंक: /track`);
       return sendJson(res, 200, { ok: true, token, id: order.id });
@@ -2229,7 +2355,8 @@ const server = http.createServer(async (req, res) => {
         ntfyTopic: wa.ntfyTopic,
         tgChatId: wa.tgChatId,
         tgBotToken: undefined,
-        tgTokenSet: !!(wa.tgBotToken && wa.tgChatId)
+        tgTokenSet: !!(wa.tgBotToken && wa.tgChatId),
+        cloudDb: getCloudDbKind()
       };
       const out = ORDERS.slice(0, 100).map((o) => ({ ...o, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl), readyFileName: o.readyFile?.name || "", readyFile: undefined }));
       return sendJson(res, 200, { ok: true, meta: safeMeta, orders: out });
@@ -2280,7 +2407,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
       if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();
-      saveDb();
+      await saveDb();
       return sendJson(res, 200, { ok: true, cardsCount: CARDS.length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
     }
 
@@ -2303,7 +2430,7 @@ const server = http.createServer(async (req, res) => {
       if (!ord) return sendJson(res, 404, { ok: false, error: "Order not found" });
       if (body.status) ord.status = String(body.status);
       if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
-      saveDb();
+      await saveDb();
       return sendJson(res, 200, { ok: true });
     }
 
@@ -2324,7 +2451,7 @@ const server = http.createServer(async (req, res) => {
       delete ord.dataUrl;
       delete ord.payProofUrl;
       delete ord.attachments;
-      saveDb();
+      await saveDb();
       sendCloudWaNotice(ord.mobile, `नमस्कार ${ord.customerName}, तुमचे *${ord.cardLabel}* (#${ord.token}) तयार झाले आहे ✅! पोर्टलवर टोकन/मोबाईल नं. टाकून PDF डाउनलोड करा.`);
       return sendJson(res, 200, { ok: true });
     }
@@ -2338,7 +2465,7 @@ const server = http.createServer(async (req, res) => {
         delete ord.dataUrl;
         delete ord.payProofUrl;
         delete ord.attachments;
-        saveDb();
+        await saveDb();
       }
       return sendJson(res, 200, { ok: true });
     }

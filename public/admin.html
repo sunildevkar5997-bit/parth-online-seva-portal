@@ -80,6 +80,7 @@
 
       <div id="paneCfg" class="hid">
         <div class="card">
+          <div id="cloudDbBanner" style="padding:8px 10px;border-radius:10px;font-size:12px;font-weight:800;margin-bottom:10px;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;">☁️ Cloud Database: तपासत आहे...</div>
           <h3 style="margin:0 0 10px;color:#1D4ED8;">🏪 दुकान माहिती व योजना बॅनर (Live Update)</h3>
           <label style="font-size:12px;font-weight:800;">दुकानाचे नाव</label><input id="mShop" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">📢 वरती दिसणारी योजना / सूचना पट्टी (Banner)</label><input id="mBanner" class="inp" />
@@ -159,6 +160,15 @@ function logout() {
 }
 
 function applyMeta(m) {
+  if (typeof cloudDbBanner !== "undefined") {
+    const ok = m.cloudDb && m.cloudDb !== "local";
+    cloudDbBanner.style.background = ok ? "#DCFCE7" : "#FEF3C7";
+    cloudDbBanner.style.color = ok ? "#166534" : "#92400E";
+    cloudDbBanner.style.borderColor = ok ? "#86EFAC" : "#FDE68A";
+    cloudDbBanner.textContent = ok
+      ? `☁️ कायमस्वरूपी Cloud Database जोडलेला आहे (${m.cloudDb.toUpperCase()}) — सर्व्हर रीस्टार्ट झाला तरी दर, UPI, WhatsApp व ऑर्डर्स सुरक्षित राहतील.`
+      : "⚠️ तात्पुरता लोकल डेटाबेस — Render Environment मध्ये UPSTASH_REDIS_REST_URL व TOKEN (किंवा FIREBASE_DB_URL) जोडल्यास डेटा कधीच पुसला जाणार नाही.";
+  }
   mShop.value = m.shop || ""; mBanner.value = m.banner || ""; mUpi.value = m.upi || "";
   mPhone.value = m.phone || ""; mAddr.value = m.address || ""; mMap.value = m.mapUrl || "";
   mRzpId.value = m.razorpayKeyId || "";
