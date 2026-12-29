@@ -13,53 +13,84 @@
   }
 
   // ==========================================================
-  // 1. AADHAAR QR (XML + Secure QR) & SMART DATA PARSER
+  // 1. AADHAAR QR (XML + Secure QR V1..V5 + jsQR Multi-Crop)
   // ==========================================================
   async function decodeSecureAadhaarBigInt(numStr) {
+    const digits = String(numStr || "").replace(/\s+/g, "");
+    if (!/^\d{60,}$/.test(digits)) return null;
     try {
-      let n = BigInt(numStr);
-      if (n <= 0n) return null;
-      let hex = n.toString(16);
-      if (hex.length % 2) hex = "0" + hex;
-      const bytes = new Uint8Array(hex.length / 2);
-      for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-      if (typeof DecompressionStream === "undefined") return null;
-      const ds = new DecompressionStream("deflate");
-      const wr = ds.writable.getWriter();
-      wr.write(bytes);
-      wr.close();
-      const decBuf = await new Response(ds.readable).arrayBuffer();
-      const u8 = new Uint8Array(decBuf);
-      const td = new TextDecoder("latin1");
-      const fields = [];
-      let start = 0;
-      const isV2 = u8[0] === 86 && (u8[1] === 50 || u8[1] === 51);
-      const offsetFlag = isV2 ? 1 : 0;
-      for (let i = 0; i < u8.length && fields.length < 18; i++) {
-        if (u8[i] === 255) {
-          fields.push(td.decode(u8.slice(start, i)));
-          start = i + 1;
+      let n = BigInt(digits);
+      if (n > 0n) {
+        let hex = n.toString(16);
+        if (hex.length % 2) hex = "0" + hex;
+        const bytes = new Uint8Array(hex.length / 2);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+        if (typeof DecompressionStream !== "undefined") {
+          for (const fmt of ["deflate", "deflate-raw"]) {
+            try {
+              const ds = new DecompressionStream(fmt);
+              const wr = ds.writable.getWriter();
+              wr.write(bytes).catch(() => {});
+              wr.close().catch(() => {});
+              const reader = ds.readable.getReader();
+              const chunks = [];
+              let total = 0;
+              try {
+                while (total < 16384) {
+                  const { done, value } = await reader.read();
+                  if (value && value.length) { chunks.push(value); total += value.length; }
+                  if (done) break;
+                }
+              } catch {}
+              if (total > 20) {
+                const u8 = new Uint8Array(total);
+                let off = 0;
+                chunks.forEach((ch) => { u8.set(ch, off); off += ch.length; });
+                const td = new TextDecoder("latin1");
+                const fields = [];
+                let start = 0;
+                for (let i = 0; i < u8.length && fields.length < 18; i++) {
+                  if (u8[i] === 255) {
+                    fields.push(td.decode(u8.slice(start, i)).trim());
+                    start = i + 1;
+                  }
+                }
+                if (fields.length >= 6) {
+                  const vOff = /^V\d+$/i.test(fields[0] || "") ? 1 : 0;
+                  const idx = (k) => fields[k + vOff] || "";
+                  const refId = idx(1);
+                  const last4 = refId.slice(0, 4).replace(/\D/g, "");
+                  const addr = [idx(8), idx(13), idx(7), idx(9), idx(11)].filter(Boolean).join(", ");
+                  return {
+                    last4,
+                    name: idx(2),
+                    dob: idx(3),
+                    gender: idx(4),
+                    fatherName: idx(5).replace(/^(S\/O|D\/O|W\/O|C\/O)[:\s]*/i, "").trim(),
+                    district: idx(6),
+                    pincode: idx(10).replace(/\D/g, "").slice(0, 6),
+                    state: idx(12),
+                    taluka: idx(14),
+                    village: idx(15) || idx(11) || idx(9),
+                    address: addr
+                  };
+                }
+              }
+            } catch {}
+          }
         }
       }
-      if (fields.length < 10) return null;
-      const idx = (base) => fields[base + offsetFlag] || "";
-      return {
-        aadhaar: (idx(2) || "").replace(/\D/g, "").slice(-4) ? `XXXX-XXXX-${idx(2).slice(0, 4)}` : "",
-        name: idx(3),
-        dob: idx(4),
-        gender: idx(5),
-        fatherName: idx(6).replace(/^(S\/O|D\/O|W\/O|C\/O)[:\s]*/i, "").trim(),
-        district: idx(7),
-        house: idx(9),
-        street: idx(10),
-        pincode: idx(11),
-        state: idx(13),
-        taluka: idx(15),
-        village: idx(16) || idx(12)
-      };
-    } catch {
-      return null;
-    }
+    } catch {}
+    // Reliable Server-Side Node Zlib Fallback
+    try {
+      const r = await fetch("/api/decode-aadhaar-qr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw: digits })
+      }).then((x) => x.json());
+      if (r && r.ok && r.info) return r.info;
+    } catch {}
+    return null;
   }
 
   function parseAadhaarQrText(raw) {
@@ -86,8 +117,9 @@
         pincode: attr("pc")
       };
     }
-    if (/^\d{300,}$/.test(txt)) {
-      return { __secureDigits: txt };
+    const cleanDigits = txt.replace(/\s+/g, "");
+    if (/^\d{60,}$/.test(cleanDigits)) {
+      return { __secureDigits: cleanDigits };
     }
     const uidM = txt.match(/\b(\d{4}\s?\d{4}\s?\d{4})\b/);
     const pinM = txt.match(/\b([1-9]\d{5})\b/);
@@ -149,8 +181,14 @@
       if (typeof DYN_VALS !== "undefined") DYN_VALS.taluka = mrTal;
     }
     if (info.village) {
-      if (typeof cAddrVil !== "undefined") cAddrVil.value = info.village;
-      if (typeof DYN_VALS !== "undefined") DYN_VALS.village = info.village;
+      let vilVal = info.village;
+      if (mrDist && mrTal && typeof findTalVillages === "function" && typeof translitEnToMr === "function" && typeof normTal === "function") {
+        const mrV = /^[a-zA-Z\s-]+$/.test(vilVal) ? translitEnToMr(vilVal) : vilVal;
+        const vHit = findTalVillages(mrDist, mrTal).find((x) => normTal(x) === normTal(mrV));
+        if (vHit) vilVal = vHit;
+      }
+      if (typeof cAddrVil !== "undefined") cAddrVil.value = vilVal;
+      if (typeof DYN_VALS !== "undefined") DYN_VALS.village = vilVal;
     }
     if (info.address) {
       if (typeof cAddr !== "undefined") cAddr.value = info.address;
@@ -162,30 +200,61 @@
     if (info.pincode && typeof _pinLooked !== "undefined") {
       cAddrPin?.dispatchEvent?.(new Event("input", { bubbles: true }));
     }
-    setStatus("qrAutoFillMsg", outMsg.length ? `✅ QR मधून ऑटो-फिल झाले: ${outMsg.join(", ")}` : "✅ आधार डेटा लागू केला!", "#15803D");
+    const lastNote = info.last4 ? ` (आधार शेवटचे ४ अंक: ${info.last4} — १२ अंकी आधार क्र. तपासून भरा)` : "";
+    setStatus("qrAutoFillMsg", (outMsg.length ? `✅ QR मधून ऑटो-फिल झाले: ${outMsg.join(", ")}` : "✅ आधार डेटा लागू केला!") + lastNote, "#15803D");
+  }
+
+  async function detectQrMultiPass(img) {
+    if ("BarcodeDetector" in window) {
+      try {
+        const bd = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const codes = await bd.detect(img);
+        if (codes && codes[0]?.rawValue) return codes[0].rawValue;
+      } catch {}
+    }
+    if (typeof window.jsQR !== "function") return "";
+    const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    if (!W || !H) return "";
+    const cv = document.createElement("canvas"), ctx = cv.getContext("2d", { willReadFrequently: true });
+    // Try full image (at 2 resolutions) and 6 strategic crops where Aadhaar QR commonly sits
+    const regions = [
+      [0, 0, W, H, 1400],
+      [0, 0, W, H, 900],
+      [Math.floor(W * 0.45), Math.floor(H * 0.35), Math.ceil(W * 0.55), Math.ceil(H * 0.65), 1100],
+      [0, Math.floor(H * 0.35), Math.ceil(W * 0.55), Math.ceil(H * 0.65), 1100],
+      [Math.floor(W * 0.5), 0, Math.ceil(W * 0.5), H, 1100],
+      [0, Math.floor(H * 0.45), W, Math.ceil(H * 0.55), 1200],
+      [Math.floor(W * 0.15), Math.floor(H * 0.15), Math.ceil(W * 0.7), Math.ceil(H * 0.7), 1100]
+    ];
+    for (const [sx, sy, sw, sh, target] of regions) {
+      const sc = Math.min(2, target / Math.max(sw, sh));
+      const dw = Math.max(60, Math.round(sw * sc)), dh = Math.max(60, Math.round(sh * sc));
+      cv.width = dw; cv.height = dh;
+      ctx.fillStyle = "#FFF"; ctx.fillRect(0, 0, dw, dh);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+      const imd = ctx.getImageData(0, 0, dw, dh);
+      const res = window.jsQR(imd.data, dw, dh, { inversionAttempts: "attemptBoth" });
+      if (res && res.data) return res.data;
+    }
+    return "";
   }
 
   window.scanAadhaarQrFile = async (inp) => {
     const f = inp?.files?.[0];
     if (inp) inp.value = "";
     if (!f) return;
-    setStatus("qrAutoFillMsg", "🔍 QR कोड तपासत आहे...", "#1D4ED8");
+    setStatus("qrAutoFillMsg", "🔍 QR कोड स्कॅन करत आहे (कृपया २ सेकंद थांबा)...", "#1D4ED8");
     try {
       const url = URL.createObjectURL(f);
       const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
-      if ("BarcodeDetector" in window) {
-        const bd = new window.BarcodeDetector({ formats: ["qr_code"] });
-        const codes = await bd.detect(img);
-        URL.revokeObjectURL(url);
-        if (codes && codes[0]?.rawValue) {
-          let parsed = parseAadhaarQrText(codes[0].rawValue);
-          if (parsed && parsed.__secureDigits) parsed = await decodeSecureAadhaarBigInt(parsed.__secureDigits);
-          if (parsed) return applyParsedIdentity(parsed);
-        }
-      } else {
-        URL.revokeObjectURL(url);
+      const rawVal = await detectQrMultiPass(img);
+      URL.revokeObjectURL(url);
+      if (rawVal) {
+        let parsed = parseAadhaarQrText(rawVal);
+        if (parsed && parsed.__secureDigits) parsed = await decodeSecureAadhaarBigInt(parsed.__secureDigits);
+        if (parsed) return applyParsedIdentity(parsed);
       }
-      setStatus("qrAutoFillMsg", "⚠️ या ब्राउझरमध्ये थेट इमेज QR वाचता आला नाही — Google Lens ने QR कॉपी करून 'पेस्ट करा' वापरा.", "#B45309");
+      setStatus("qrAutoFillMsg", "⚠️ फोटोमधील QR अस्पष्ट आहे — फक्त QR चा झूम फोटो निवडा किंवा Google Lens ने कॉपी करून पेस्ट करा.", "#B45309");
     } catch {
       setStatus("qrAutoFillMsg", "⚠️ स्पष्ट QR फोटो निवडा किंवा QR मजकूर पेस्ट करा.", "#DC2626");
     }

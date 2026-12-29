@@ -2610,6 +2610,64 @@ const server = http.createServer(async (req, res) => {
       return res.end(js);
     }
 
+    if (req.method === "GET" && u.pathname === "/jsQR.min.js") {
+      const pj = path.join(__dirname, "public", "jsQR.min.js");
+      const js = fs.existsSync(pj) ? fs.readFileSync(pj) : Buffer.from("");
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=86400", "Content-Length": js.length });
+      return res.end(js);
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/decode-aadhaar-qr") {
+      const body = await readJsonBody(req, 32 * 1024);
+      const digits = String(body.raw || "").replace(/\s+/g, "");
+      if (!/^\d{60,}$/.test(digits)) {
+        return sendJson(res, 400, { ok: false, error: "वैध आधार Secure QR संख्या नाही." });
+      }
+      try {
+        let n = BigInt(digits);
+        let hex = n.toString(16);
+        if (hex.length % 2) hex = "0" + hex;
+        const bytes = Buffer.from(hex, "hex");
+        const zlib = require("zlib");
+        let dec = null;
+        for (const fn of [() => zlib.inflateSync(bytes), () => zlib.inflateRawSync(bytes), () => zlib.unzipSync(bytes)]) {
+          try { dec = fn(); if (dec && dec.length) break; } catch {}
+        }
+        if (!dec || !dec.length) return sendJson(res, 400, { ok: false, error: "आधार QR डेटा डिकोड होऊ शकला नाही." });
+        const fields = [];
+        let start = 0;
+        for (let i = 0; i < dec.length && fields.length < 18; i++) {
+          if (dec[i] === 255) {
+            fields.push(dec.slice(start, i).toString("latin1"));
+            start = i + 1;
+          }
+        }
+        const vOff = /^V\d+$/i.test(fields[0] || "") ? 1 : 0;
+        const idx = (k) => String(fields[k + vOff] || "").trim();
+        const refId = idx(1);
+        const last4 = refId.slice(0, 4).replace(/\D/g, "");
+        const addr = [idx(8), idx(13), idx(7), idx(9), idx(11)].filter(Boolean).join(", ");
+        return sendJson(res, 200, {
+          ok: true,
+          info: {
+            last4,
+            name: idx(2),
+            dob: idx(3),
+            gender: idx(4),
+            fatherName: idx(5).replace(/^(S\/O|D\/O|W\/O|C\/O)[:\s]*/i, "").trim(),
+            district: idx(6),
+            pincode: idx(10).replace(/\D/g, "").slice(0, 6),
+            state: idx(12),
+            taluka: idx(14),
+            village: idx(15) || idx(11) || idx(9),
+            address: addr
+          }
+        });
+      } catch {
+        return sendJson(res, 400, { ok: false, error: "आधार Secure QR फॉरमॅट अवैध आहे." });
+      }
+    }
+
     if (req.method === "GET" && u.pathname === "/manifest.json") {
       const mf = fs.readFileSync(path.join(__dirname, "public", "manifest.json"));
       res.writeHead(200, { "Content-Type": "application/manifest+json; charset=utf-8", "Content-Length": mf.length });
