@@ -748,7 +748,7 @@
     }
     const qt = document.getElementById("qtoolsBar");
     if (qt && !document.getElementById("btnQtoolCallback")) {
-      qt.insertAdjacentHTML("beforeend", `<button id="btnQtoolCallback" type="button" class="qtool" style="background:#FFF7ED;border-color:#EA580C;color:#9A3412;" onclick="document.getElementById('cbLeadModalBg')?.classList.add('open')">📞 मोफत सल्ला / कॉल-बॅक</button><button type="button" class="qtool" style="background:#FAF5FF;border-color:#9333EA;color:#6B21A8;" onclick="document.getElementById('statusHubModalBg')?.classList.add('open')">🔍 स्टेटस तपासा</button><button id="btnQtoolAdPoster" type="button" class="qtool" style="background:#FEF3C7;border-color:#D97706;color:#92400E;" onclick="openPortalAdPosterModal()">📢 जाहिरात पोस्टर</button><a class="qtool" style="text-decoration:none;background:#ECFDF5;border-color:#059669;color:#065F46;" href="/card" target="_blank">🪪 डिजिटल व्हिजिटिंग कार्ड</a>`);
+      qt.insertAdjacentHTML("beforeend", `<button id="btnQtoolCallback" type="button" class="qtool" style="background:#FFF7ED;border-color:#EA580C;color:#9A3412;" onclick="document.getElementById('cbLeadModalBg')?.classList.add('open')">📞 मोफत सल्ला / कॉल-बॅक</button><button type="button" class="qtool" style="background:#FAF5FF;border-color:#9333EA;color:#6B21A8;" onclick="document.getElementById('statusHubModalBg')?.classList.add('open')">🔍 स्टेटस तपासा</button><a class="qtool" style="text-decoration:none;background:#ECFDF5;border-color:#059669;color:#065F46;" href="/card" target="_blank">🪪 डिजिटल व्हिजिटिंग कार्ड</a>`);
     }
     const toolsCard = document.querySelector("#toolsModalBg .sample-modal-card");
     if (toolsCard && !document.getElementById("toolMaskFile")) {
