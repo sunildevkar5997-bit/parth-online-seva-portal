@@ -1858,10 +1858,10 @@ function loadDb() {
   }
 }
 
-const UPSTASH_URL = String(process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/\/+$/, "");
-const UPSTASH_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || "").trim();
-const FIREBASE_URL = String(process.env.FIREBASE_DB_URL || "").trim().replace(/\/+$/, "");
-const FIREBASE_SECRET = String(process.env.FIREBASE_DB_SECRET || "").trim();
+const UPSTASH_URL = String(process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/^['"]+|['"]+$/g, "").replace(/\/+$/, "");
+const UPSTASH_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || "").trim().replace(/^['"]+|['"]+$/g, "");
+const FIREBASE_URL = String(process.env.FIREBASE_DB_URL || "").trim().replace(/^['"]+|['"]+$/g, "").replace(/\/+$/, "");
+const FIREBASE_SECRET = String(process.env.FIREBASE_DB_SECRET || "").trim().replace(/^['"]+|['"]+$/g, "");
 
 function getCloudDbKind() {
   if (UPSTASH_URL && UPSTASH_TOKEN) return "upstash";
@@ -1887,15 +1887,15 @@ function cloudJsonReq(urlStr, method, headers = {}, bodyStr = null, timeoutMs = 
         r.on("data", (d) => ch.push(d));
         r.on("end", () => {
           try { resolve({ ok: r.statusCode >= 200 && r.statusCode < 300, status: r.statusCode, text: Buffer.concat(ch).toString("utf8") }); }
-          catch { resolve({ ok: false, status: r.statusCode, text: "" }); }
+          catch { resolve({ ok: false, status: r.statusCode, text: "", err: "read_err" }); }
         });
       });
-      req.on("error", () => resolve({ ok: false, status: 0, text: "" }));
-      req.on("timeout", () => { try { req.destroy(); } catch {} resolve({ ok: false, status: 0, text: "" }); });
+      req.on("error", (e) => resolve({ ok: false, status: 0, text: "", err: String(e?.code || e?.message || "net_err").slice(0, 40) }));
+      req.on("timeout", () => { try { req.destroy(); } catch {} resolve({ ok: false, status: 0, text: "", err: "timeout" }); });
       if (buf) req.write(buf);
       req.end();
-    } catch {
-      resolve({ ok: false, status: 0, text: "" });
+    } catch (e) {
+      resolve({ ok: false, status: 0, text: "", err: String(e?.code || e?.message || "url_err").slice(0, 40) });
     }
   });
 }
@@ -1904,7 +1904,7 @@ async function cloudDbGetDetailed(key) {
   const kind = getCloudDbKind();
   if (kind === "upstash") {
     const r = await cloudJsonReq(`${UPSTASH_URL}/get/${encodeURIComponent(key)}`, "GET", { Authorization: `Bearer ${UPSTASH_TOKEN}` });
-    if (!r.ok) return { ok: false, val: null, st: r.status, err: String(r.text || "").slice(0, 80) };
+    if (!r.ok) return { ok: false, val: null, st: r.status, err: r.err || String(r.text || "").slice(0, 60) };
     try {
       const j = JSON.parse(r.text || "{}");
       if (typeof j.result === "string") return { ok: true, val: JSON.parse(j.result), st: r.status };
