@@ -152,19 +152,17 @@
   };
   const CAT_EN_MAP = {
     all: "All Services", combo: "📦 Combo Packs", online: "🌐 Online / 7-12",
-    card: "🪪 Cards / PVC", cert: "🏛️ Setu Certificates", biz: "🏢 Business / ITR / Gazette"
+    card: "🪪 Cards / PVC", cert: "🏛️ Setu Certificates", biz: "🏢 Business / Licences"
   };
   const CARD_EN_MAP = {
     farmercard: "Farmer ID", mahasarathi: "Maha ID / Sarathi", newpan: "PAN Card Services",
     newvoter: "Voter ID Services", abha: "ABHA Health ID", satbara: "Digital 7/12",
     aath_a: "Digital 8-A", npci: "NPCI Bank Check", aadhaar: "Aadhaar Services / Cut",
     pan: "e-PAN Print / Info", ayushman: "Ayushman Card", eshram: "e-Shram Card",
-    voterpvc: "Voter ID Print", rationcard: "Ration Card Services", rcdl: "RC / DL Vehicle",
-    income: "Income Certificate", domicile: "Domicile Certificate", caste: "Caste Certificate",
+    voterpvc: "Voter ID Print", rcdl: "RC / DL Vehicle",
     ncl: "Non-Creamy Layer", mahila_shetkari: "Mahila Shetkari Cert.", idautocut: "ID Auto-Cut PVC", a4combo: "A4 Family Combo",
     shopact: "Shop Act Licence", udyam: "Udyam MSME", fssai: "FSSAI Food Licence",
-    gst: "GST Services", itr: "ITR Tax Filing", gazette: "Gazette Name Change",
-    combo_farmer: "Farmer Combo Pack", combo_student: "Student Cert Pack", combo_family: "Family Smart Pack"
+    combo_farmer: "Farmer Combo Pack", combo_family: "Family Smart Pack"
   };
   window.getPortalCatLabel = (c) => (PORTAL_LANG === "en" && CAT_EN_MAP[c?.id]) ? CAT_EN_MAP[c.id] : (c?.lbl || "");
   window.getPortalCardLabel = (c) => (PORTAL_LANG === "en" && CARD_EN_MAP[c?.id]) ? CARD_EN_MAP[c.id] : (c?.lbl || "");
