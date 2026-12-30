@@ -1858,10 +1858,12 @@ function loadDb() {
   }
 }
 
-const UPSTASH_URL = String(process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/^['"]+|['"]+$/g, "").replace(/\/+$/, "");
-const UPSTASH_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || "").trim().replace(/^['"]+|['"]+$/g, "");
-const FIREBASE_URL = String(process.env.FIREBASE_DB_URL || "").trim().replace(/^['"]+|['"]+$/g, "").replace(/\/+$/, "");
-const FIREBASE_SECRET = String(process.env.FIREBASE_DB_SECRET || "").trim().replace(/^['"]+|['"]+$/g, "");
+const cleanEnvUrl = (v) => String(v || "").replace(/^[\s'"]+|[,\s'"]+$/g, "").replace(/^(?:UPSTASH_REDIS_REST_URL|FIREBASE_DB_URL)=/i, "").replace(/[\s\u0000-\u001F\u007F'"]+/g, "").replace(/\/+$/, "");
+const cleanEnvToken = (v) => String(v || "").replace(/^(?:UPSTASH_REDIS_REST_TOKEN|FIREBASE_DB_SECRET)=/i, "").replace(/^Bearer\s+/i, "").replace(/[\s\u0000-\u001F\u007F-\uFFFF'"]+/g, "");
+const UPSTASH_URL = cleanEnvUrl(process.env.UPSTASH_REDIS_REST_URL);
+const UPSTASH_TOKEN = cleanEnvToken(process.env.UPSTASH_REDIS_REST_TOKEN);
+const FIREBASE_URL = cleanEnvUrl(process.env.FIREBASE_DB_URL);
+const FIREBASE_SECRET = cleanEnvToken(process.env.FIREBASE_DB_SECRET);
 
 function getCloudDbKind() {
   if (UPSTASH_URL && UPSTASH_TOKEN) return "upstash";
