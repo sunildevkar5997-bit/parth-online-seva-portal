@@ -1904,20 +1904,20 @@ async function cloudDbGetDetailed(key) {
   const kind = getCloudDbKind();
   if (kind === "upstash") {
     const r = await cloudJsonReq(`${UPSTASH_URL}/get/${encodeURIComponent(key)}`, "GET", { Authorization: `Bearer ${UPSTASH_TOKEN}` });
-    if (!r.ok) return { ok: false, val: null };
+    if (!r.ok) return { ok: false, val: null, st: r.status, err: String(r.text || "").slice(0, 80) };
     try {
       const j = JSON.parse(r.text || "{}");
-      if (typeof j.result === "string") return { ok: true, val: JSON.parse(j.result) };
-      return { ok: true, val: j.result || null };
-    } catch { return { ok: false, val: null }; }
+      if (typeof j.result === "string") return { ok: true, val: JSON.parse(j.result), st: r.status };
+      return { ok: true, val: j.result || null, st: r.status };
+    } catch (e) { return { ok: false, val: null, st: r.status, err: "parse:" + e.message }; }
   }
   if (kind === "firebase") {
     const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
     const r = await cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "GET");
-    if (!r.ok) return { ok: false, val: null };
-    try { return { ok: true, val: JSON.parse(r.text || "null") }; } catch { return { ok: false, val: null }; }
+    if (!r.ok) return { ok: false, val: null, st: r.status, err: String(r.text || "").slice(0, 80) };
+    try { return { ok: true, val: JSON.parse(r.text || "null"), st: r.status }; } catch (e) { return { ok: false, val: null, st: r.status, err: "parse:" + e.message }; }
   }
-  return { ok: true, val: null };
+  return { ok: true, val: null, st: 200 };
 }
 
 async function cloudDbGet(key) {
@@ -1944,7 +1944,9 @@ async function cloudDbSet(key, valObj) {
 }
 
 let cloudHydratedOk = getCloudDbKind() === "local";
+let ratesHydratedOk = getCloudDbKind() === "local";
 let cloudHydrateRetryAt = 0;
+let lastCloudDiag = {};
 
 function applyRatesPayload(src) {
   if (!src || typeof src !== "object") return;
@@ -1978,6 +1980,10 @@ async function hydrateCloudDb() {
         cloudDbGetDetailed("parth_portal_orders_v1"),
         cloudDbGetDetailed("parth_portal_vault_v1")
       ]);
+      lastCloudDiag = {
+        rOk: rRes.ok, rSt: rRes.st || 0, rHas: !!(rRes.val && rRes.val.rates), rErr: rRes.err || "",
+        mOk: mRes.ok, mSt: mRes.st || 0, mHas: !!(mRes.val && mRes.val.rates), mErr: mRes.err || ""
+      };
       const m = mRes.ok ? mRes.val : null;
       const rDoc = rRes.ok ? rRes.val : null;
       const o = oRes.ok ? oRes.val : null;
@@ -2012,8 +2018,12 @@ async function hydrateCloudDb() {
         DB.orders.length = 0;
         DB.orders.push(...o.slice(0, 200));
       }
+      if (rRes.ok && rDoc && rDoc.rates && Object.keys(rDoc.rates).length > 0) {
+        ratesHydratedOk = true;
+      }
       if (rRes.ok && mRes.ok) {
         cloudHydratedOk = true;
+        ratesHydratedOk = true;
         try {
           fs.mkdirSync(DATA_DIR, { recursive: true });
           fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
@@ -2707,7 +2717,9 @@ const server = http.createServer(async (req, res) => {
         ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || 0,
         customCards: (DB.customCards || []).length,
         cloudDb: getCloudDbKind(),
-        cloudHydrated: cloudHydratedOk
+        cloudHydrated: cloudHydratedOk,
+        ratesHydrated: ratesHydratedOk,
+        cloudDiag: lastCloudDiag
       });
     }
 
