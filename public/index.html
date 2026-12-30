@@ -27,7 +27,7 @@
       body { padding: 10px 22px 124px; }
       .hero { margin: 0 0 14px; border-radius: 16px; padding: 16px 22px; }
       .grid { grid-template-columns: repeat(4, 1fr) !important; gap: 12px !important; }
-      .trend-strip { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 10px !important; }
+      .trend-strip { display: grid !important; grid-template-columns: repeat(5, 1fr) !important; gap: 10px !important; }
       #noPdfFields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
       #noPdfFields #landBox, #noPdfFields #addrWrap, #noPdfFields #dynServiceFieldsWrap { grid-column: 1 / -1; }
       .dyn-grid { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
@@ -42,7 +42,7 @@
     html.desktop-force body { max-width: 1180px !important; padding: 10px 22px 124px !important; }
     html.desktop-force .hero { margin: 0 0 14px !important; border-radius: 16px !important; }
     html.desktop-force .grid { grid-template-columns: repeat(5, 1fr) !important; gap: 12px !important; }
-    html.desktop-force .trend-strip { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 10px !important; }
+    html.desktop-force .trend-strip { display: grid !important; grid-template-columns: repeat(5, 1fr) !important; gap: 10px !important; }
     html.desktop-force .sticky-jump, html.desktop-force .portal-bnav { max-width: 1136px !important; }
     h2 { color: #FFF; margin: 0; font-size: 18px; }
     .sub { color: #475569; font-size: 11px; margin: 0 0 6px; font-weight: 700; display: none; }
@@ -197,7 +197,6 @@
     <button type="button" class="qtool" onclick="jumpService('satbara','')">📜 ७/१२ उतारा</button>
     <button type="button" class="qtool" onclick="jumpService('rcdl','challan')">🚨 ई-चलान / RC-DL</button>
     <button type="button" class="qtool" onclick="jumpService('npci','ifsc')">🏛️ IFSC चेक</button>
-    <button type="button" class="qtool" onclick="jumpService('gst','det')">🧾 GST तपशील</button>
   </div>
   <p id="homeSubHint" class="sub">सेवा निवडा → कागदपत्रे व खर्च पहा → कागदपत्र अपलोड/सही करा → पेमेंट करून ऑर्डर पाठवा!</p>
   <div id="orderPageWrap">
@@ -212,7 +211,8 @@
     <button type="button" class="trend-card" style="background:linear-gradient(135deg,#15803D,#16A34A);" onclick="pick('farmercard',true)">🌾 Farmer ID</button>
     <button type="button" class="trend-card" style="background:linear-gradient(135deg,#1D4ED8,#2563EB);" onclick="pick('newpan',true)">🪪 PAN कार्ड</button>
     <button type="button" class="trend-card" style="background:linear-gradient(135deg,#EA580C,#D97706);" onclick="pick('satbara',true)">📜 ७/१२ व ८-अ</button>
-    <button type="button" class="trend-card" style="background:linear-gradient(135deg,#7C3AED,#6D28D9);" onclick="pick('income',true)">🏛️ सेतू दाखले</button>
+    <button type="button" class="trend-card" style="background:linear-gradient(135deg,#7C3AED,#6D28D9);" onclick="pick('mahila_shetkari',true)">👩‍🌾 महिला शेतकरी</button>
+    <button type="button" class="trend-card" style="background:linear-gradient(135deg,#0369A1,#0284C7);" onclick="pick('mahasarathi',true)">🏛️ Maha ID</button>
   </div>
   <div class="svc-search-wrap">
     <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" style="padding-right:66px;" />
@@ -1033,7 +1033,7 @@ let SVC_Q = "";
 let ORDER_SUBPAGE = "list";
 let WIZ_STEP = 1;
 const K_CUST_PROFS = "parth_cust_profiles_v1";
-const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "income", "aadhaar"]);
+const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "mahila_shetkari", "mahasarathi", "aadhaar"]);
 const normSearchStr = (s) => String(s || "").replace(/[०-९]/g, (ch) => String("०१२३४५६७८९".indexOf(ch))).toLowerCase();
 function getServiceEta(id) {
   if (["satbara", "aath_a", "pan", "npci", "abha", "ayushman", "rcdl"].includes(id)) return "⚡ १५-३० मि.";
