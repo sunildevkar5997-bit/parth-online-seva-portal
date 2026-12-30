@@ -1869,7 +1869,7 @@ function getCloudDbKind() {
   return "local";
 }
 
-function cloudJsonReq(urlStr, method, headers = {}, bodyStr = null, timeoutMs = 4000) {
+function cloudJsonReq(urlStr, method, headers = {}, bodyStr = null, timeoutMs = 7000) {
   return new Promise((resolve) => {
     try {
       const u = new URL(urlStr);
@@ -1900,24 +1900,29 @@ function cloudJsonReq(urlStr, method, headers = {}, bodyStr = null, timeoutMs = 
   });
 }
 
-async function cloudDbGet(key) {
+async function cloudDbGetDetailed(key) {
   const kind = getCloudDbKind();
   if (kind === "upstash") {
     const r = await cloudJsonReq(`${UPSTASH_URL}/get/${encodeURIComponent(key)}`, "GET", { Authorization: `Bearer ${UPSTASH_TOKEN}` });
-    if (!r.ok) return null;
+    if (!r.ok) return { ok: false, val: null };
     try {
       const j = JSON.parse(r.text || "{}");
-      if (typeof j.result === "string") return JSON.parse(j.result);
-      return j.result || null;
-    } catch { return null; }
+      if (typeof j.result === "string") return { ok: true, val: JSON.parse(j.result) };
+      return { ok: true, val: j.result || null };
+    } catch { return { ok: false, val: null }; }
   }
   if (kind === "firebase") {
     const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
     const r = await cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "GET");
-    if (!r.ok) return null;
-    try { return JSON.parse(r.text || "null"); } catch { return null; }
+    if (!r.ok) return { ok: false, val: null };
+    try { return { ok: true, val: JSON.parse(r.text || "null") }; } catch { return { ok: false, val: null }; }
   }
-  return null;
+  return { ok: true, val: null };
+}
+
+async function cloudDbGet(key) {
+  const r = await cloudDbGetDetailed(key);
+  return r.ok ? r.val : null;
 }
 
 async function cloudDbSet(key, valObj) {
@@ -1927,54 +1932,109 @@ async function cloudDbSet(key, valObj) {
     return cloudJsonReq(`${UPSTASH_URL}/set/${encodeURIComponent(key)}`, "POST", {
       Authorization: `Bearer ${UPSTASH_TOKEN}`,
       "Content-Type": "text/plain; charset=utf-8"
-    }, str, 4500);
+    }, str, 7000);
   }
   if (kind === "firebase") {
     const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
     return cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "PUT", {
       "Content-Type": "application/json; charset=utf-8"
-    }, str, 4500);
+    }, str, 7000);
   }
   return { ok: true };
 }
 
-async function hydrateCloudDb() {
-  if (getCloudDbKind() === "local") return;
-  try {
-    const [m, o] = await Promise.all([
-      cloudDbGet("parth_portal_meta_v1"),
-      cloudDbGet("parth_portal_orders_v1")
-    ]);
-    if (m && typeof m === "object") {
-      if (m.meta && typeof m.meta === "object") Object.assign(DB.meta, m.meta);
-      if (m.rates && typeof m.rates === "object") Object.assign(DB.rates, m.rates);
-      if (Array.isArray(m.customCards)) DB.customCards = m.customCards;
-      if (m.customSubOpts && typeof m.customSubOpts === "object") DB.customSubOpts = m.customSubOpts;
-      if (Array.isArray(m.agents)) DB.agents = m.agents;
-      if (m.refCredits && typeof m.refCredits === "object") DB.refCredits = m.refCredits;
-      if (m.loyaltyPoints && typeof m.loyaltyPoints === "object") DB.loyaltyPoints = m.loyaltyPoints;
-      if (Array.isArray(m.upiReceipts)) DB.upiReceipts = m.upiReceipts.slice(0, 80);
-      if (m.vault && typeof m.vault === "object") DB.vault = m.vault;
-      if (m.trackPins && typeof m.trackPins === "object") DB.trackPins = m.trackPins;
-      if (Array.isArray(m.agentPayouts)) DB.agentPayouts = m.agentPayouts;
-      if (Array.isArray(m.leads)) DB.leads = m.leads;
-      if (Array.isArray(m.archivedOrders)) DB.archivedOrders = m.archivedOrders.slice(0, 200);
-      if (Array.isArray(m.feedbacks)) {
-        DB.feedbacks.length = 0;
-        DB.feedbacks.push(...m.feedbacks.slice(0, 100));
-      }
-    }
-    if (Array.isArray(o) && o.length) {
-      DB.orders.length = 0;
-      DB.orders.push(...o.slice(0, 200));
-    }
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
-    } catch {}
-  } catch (e) {
-    console.error("Cloud DB hydrate warn:", e.message);
+let cloudHydratedOk = getCloudDbKind() === "local";
+let cloudHydrateRetryAt = 0;
+
+function applyRatesPayload(src) {
+  if (!src || typeof src !== "object") return;
+  const incomingRates = (src.rates && typeof src.rates === "object") ? src.rates : {};
+  const incomingTs = Number(src.ratesUpdatedAt ?? src.meta?.ratesUpdatedAt ?? 0) || 0;
+  const curTs = Number(DB.meta.ratesUpdatedAt) || 0;
+  const hasCur = Object.keys(DB.rates).length > 0;
+  const hasInc = Object.keys(incomingRates).length > 0;
+  if (hasInc && (!hasCur || incomingTs >= curTs)) {
+    Object.assign(DB.rates, incomingRates);
+    if (incomingTs > curTs) DB.meta.ratesUpdatedAt = incomingTs;
   }
+  if (Array.isArray(src.customCards) && src.customCards.length && (!DB.customCards.length || incomingTs >= curTs)) {
+    DB.customCards = src.customCards;
+  }
+  if (src.customSubOpts && typeof src.customSubOpts === "object" && Object.keys(src.customSubOpts).length && (!Object.keys(DB.customSubOpts).length || incomingTs >= curTs)) {
+    DB.customSubOpts = src.customSubOpts;
+  }
+}
+
+async function hydrateCloudDb() {
+  if (getCloudDbKind() === "local") {
+    cloudHydratedOk = true;
+    return true;
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const [rRes, mRes, oRes, vRes] = await Promise.all([
+        cloudDbGetDetailed("parth_portal_rates_v1"),
+        cloudDbGetDetailed("parth_portal_meta_v1"),
+        cloudDbGetDetailed("parth_portal_orders_v1"),
+        cloudDbGetDetailed("parth_portal_vault_v1")
+      ]);
+      const m = mRes.ok ? mRes.val : null;
+      const rDoc = rRes.ok ? rRes.val : null;
+      const o = oRes.ok ? oRes.val : null;
+      const vDoc = vRes.ok ? vRes.val : null;
+      if (m && typeof m === "object") {
+        if (m.meta && typeof m.meta === "object") Object.assign(DB.meta, m.meta);
+        applyRatesPayload(m);
+        if (Array.isArray(m.agents)) DB.agents = m.agents;
+        if (m.refCredits && typeof m.refCredits === "object") DB.refCredits = m.refCredits;
+        if (m.loyaltyPoints && typeof m.loyaltyPoints === "object") DB.loyaltyPoints = m.loyaltyPoints;
+        if (Array.isArray(m.upiReceipts)) DB.upiReceipts = m.upiReceipts.slice(0, 80);
+        if (m.vault && typeof m.vault === "object") Object.assign(DB.vault, m.vault);
+        if (m.trackPins && typeof m.trackPins === "object") DB.trackPins = m.trackPins;
+        if (Array.isArray(m.agentPayouts)) DB.agentPayouts = m.agentPayouts;
+        if (Array.isArray(m.leads)) DB.leads = m.leads;
+        if (Array.isArray(m.archivedOrders)) DB.archivedOrders = m.archivedOrders.slice(0, 200);
+        if (Array.isArray(m.feedbacks)) {
+          DB.feedbacks.length = 0;
+          DB.feedbacks.push(...m.feedbacks.slice(0, 100));
+        }
+      }
+      if (rDoc && typeof rDoc === "object") {
+        applyRatesPayload(rDoc);
+        ["printBwRate", "printColorRate", "printDuplexRate", "printLegalRate", "printA3Rate", "printBindingRate"].forEach((pk) => {
+          if (rDoc[pk] != null && DB.meta[pk] == null) DB.meta[pk] = rDoc[pk];
+        });
+      }
+      if (vDoc && typeof vDoc === "object") {
+        Object.assign(DB.vault, vDoc);
+      }
+      if (Array.isArray(o) && o.length) {
+        DB.orders.length = 0;
+        DB.orders.push(...o.slice(0, 200));
+      }
+      if (rRes.ok && mRes.ok) {
+        cloudHydratedOk = true;
+        try {
+          fs.mkdirSync(DATA_DIR, { recursive: true });
+          fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+        } catch {}
+        return true;
+      }
+    } catch (e) {
+      console.error("Cloud DB hydrate warn:", e.message);
+    }
+    if (attempt < 2) await new Promise((res) => setTimeout(res, 500 * (attempt + 1)));
+  }
+  return false;
+}
+
+async function ensureCloudHydrated() {
+  await cloudHydratePromise;
+  if (cloudHydratedOk || getCloudDbKind() === "local") return;
+  const now = Date.now();
+  if (now - cloudHydrateRetryAt < 4000) return;
+  cloudHydrateRetryAt = now;
+  await hydrateCloudDb();
 }
 
 function computeExpectedReadyStr(cardType, reqMode, isUrgent) {
@@ -2048,7 +2108,21 @@ function buildCompactOrdersForCloud() {
   return list;
 }
 
-async function saveDb() {
+function buildCompactVaultForCloud() {
+  const out = {};
+  let approxLen = 2;
+  const entries = Object.entries(DB.vault && typeof DB.vault === "object" ? DB.vault : {});
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const [mob, list] = entries[i];
+    const s = JSON.stringify(list);
+    if (approxLen + s.length > 680000) break;
+    out[mob] = list;
+    approxLen += s.length + mob.length + 6;
+  }
+  return out;
+}
+
+async function saveDb(opts = {}) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
@@ -2057,10 +2131,31 @@ async function saveDb() {
   }
   if (getCloudDbKind() !== "local") {
     try {
-      await Promise.all([
-        cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), feedbacks: DB.feedbacks.slice(0, 100) }),
-        cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud())
-      ]);
+      const hasRates = Object.keys(DB.rates).length > 0 || DB.customCards.length > 0 || Object.keys(DB.customSubOpts).length > 0;
+      const tasks = [];
+      if (hasRates || opts.forceRates) {
+        tasks.push(cloudDbSet("parth_portal_rates_v1", {
+          rates: DB.rates,
+          customCards: DB.customCards,
+          customSubOpts: DB.customSubOpts,
+          ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || Date.now(),
+          printBwRate: DB.meta.printBwRate,
+          printColorRate: DB.meta.printColorRate,
+          printDuplexRate: DB.meta.printDuplexRate,
+          printLegalRate: DB.meta.printLegalRate,
+          printA3Rate: DB.meta.printA3Rate,
+          printBindingRate: DB.meta.printBindingRate
+        }));
+      }
+      // Never overwrite cloud meta/orders if startup hydration failed (unless explicit sync-config)
+      if (cloudHydratedOk || opts.forceMeta) {
+        tasks.push(
+          cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), feedbacks: DB.feedbacks.slice(0, 100) }),
+          cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud()),
+          cloudDbSet("parth_portal_vault_v1", buildCompactVaultForCloud())
+        );
+      }
+      if (tasks.length) await Promise.all(tasks);
     } catch (e) {
       console.error("Cloud DB save warn:", e.message);
     }
@@ -2088,6 +2183,16 @@ function calcScanPrintServerRate(ps) {
   return Math.max(1, Math.round(pageCost * cp + (s.binding ? bindR : 0)));
 }
 
+function resolveCardRate(overrideVal, fallbackVal) {
+  if (overrideVal != null && overrideVal !== "" && !isNaN(Number(overrideVal)) && Number(overrideVal) >= 0) {
+    return Number(overrideVal);
+  }
+  if (fallbackVal != null && fallbackVal !== "" && !isNaN(Number(fallbackVal)) && Number(fallbackVal) >= 0) {
+    return Number(fallbackVal);
+  }
+  return 50;
+}
+
 function getEffectiveCards() {
   const customList = Array.isArray(DB.customCards) ? DB.customCards : [];
   const mergedBase = [...CARDS];
@@ -2106,11 +2211,11 @@ function getEffectiveCards() {
     });
     return {
       ...c,
-      rate: Number(DB.rates[c.id] ?? c.rate) || Number(c.rate) || 50,
+      rate: resolveCardRate(DB.rates[c.id], c.rate),
       subOpts: allSubs.length
         ? allSubs.map((s) => ({
             ...s,
-            rate: Number(DB.rates[`${c.id}__${s.sid}`] ?? s.rate) || Number(s.rate) || 50
+            rate: resolveCardRate(DB.rates[`${c.id}__${s.sid}`], s.rate)
           }))
         : undefined
     };
@@ -2130,6 +2235,7 @@ function sendJson(res, status, obj) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": body.length,
+    "Cache-Control": "no-store, no-cache, must-revalidate",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type, X-Shop-Pin"
   });
@@ -2591,15 +2697,17 @@ const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
 
-    await cloudHydratePromise;
+    await ensureCloudHydrated();
     if (req.method === "GET" && (u.pathname === "/health" || u.pathname === "/api/health")) {
       return sendJson(res, 200, {
         ok: true,
         service: "parth-online-seva-portal",
         orders: ORDERS.length,
         ratesCount: Object.keys(DB.rates).length,
+        ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || 0,
         customCards: (DB.customCards || []).length,
-        cloudDb: getCloudDbKind()
+        cloudDb: getCloudDbKind(),
+        cloudHydrated: cloudHydratedOk
       });
     }
 
@@ -3652,7 +3760,7 @@ const server = http.createServer(async (req, res) => {
         updatedRates = true;
       }
       if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();
-      await saveDb();
+      await saveDb({ forceMeta: true, forceRates: updatedRates });
       return sendJson(res, 200, { ok: true, cardsCount: getEffectiveCards().length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
     }
 
