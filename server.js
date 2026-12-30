@@ -109,15 +109,10 @@ const CARDS = [
         "docIdLbl": "PM-KISAN Reg No. (असल्यास)",
         "docIdPh": "उदा. MHxxxxxxxxx",
         "docs": [
-          "आधार कार्ड",
+          "१२ अंकी आधार नंबर",
           "आधार लिंक मोबाईल (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "dl",
@@ -128,15 +123,10 @@ const CARDS = [
         "docIdLbl": "Farmer ID क्र. (असल्यास)",
         "docIdPh": "उदा. MH-FARM-xxxx",
         "docs": [
-          "आधार कार्ड व लिंक मोबाईल OTP",
-          "जमीन ७/१२ गट क्र. (आवश्यक असल्यास)"
+          "१२ अंकी आधार नंबर",
+          "आधार लिंक मोबाईल (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
-          }
-        ]
+        "docSlots": []
       }
     ],
     "rate": 50
@@ -149,42 +139,24 @@ const CARDS = [
     "defMode": "no_pdf",
     "feeNote": "महासार्थी / MahaID नोंदणी, पिन रीसेट व स्मार्ट कार्ड",
     "docs": [
-      "आधार कार्ड",
+      "१२ अंकी आधार नंबर",
       "आधार लिंक मोबाईल (OTP)",
-      "पासपोर्ट फोटो व पत्ता"
+      "जन्मतारीख व पत्ता माहिती"
     ],
-    "docSlots": [
-      {
-        "k": "आधार",
-        "l": "🪪 आधार कार्ड *"
-      },
-      {
-        "k": "फोटो",
-        "l": "📷 पासपोर्ट फोटो *"
-      }
-    ],
+    "docSlots": [],
     "subOpts": [
       {
         "sid": "new",
         "lbl": "🆕 नवीन Maha ID",
         "rate": 50,
         "mode": "no_pdf",
-        "feeNote": "महासार्थी नवीन नोंदणी व स्मार्ट कार्ड",
+        "feeNote": "महासार्थी नवीन नोंदणी व स्मार्ट कार्ड (फक्त आधार नं. + OTP)",
         "docs": [
-          "आधार कार्ड",
-          "आधार लिंक मोबाईल OTP",
-          "फोटो व पत्ता"
+          "१२ अंकी आधार नंबर",
+          "आधार लिंक मोबाईल (OTP)",
+          "जन्मतारीख व पत्ता माहिती"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
-          },
-          {
-            "k": "फोटो",
-            "l": "📷 पासपोर्ट फोटो *"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "find",
@@ -193,15 +165,11 @@ const CARDS = [
         "mode": "no_pdf",
         "feeNote": "आधारवरून Maha ID नंबर शोधणे व पासवर्ड/पिन रीसेट",
         "docs": [
-          "आधार कार्ड",
-          "आधार लिंक मोबाईल OTP"
+          "१२ अंकी आधार नंबर",
+          "आधार लिंक मोबाईल (OTP)",
+          "जन्मतारीख"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "corr",
@@ -210,19 +178,10 @@ const CARDS = [
         "mode": "no_pdf",
         "feeNote": "Maha ID मधील मोबाईल नंबर, पत्ता किंवा प्रोफाइल माहिती अपडेट",
         "docs": [
-          "आधार कार्ड व नवीन मोबाईल OTP",
-          "जुना Maha ID क्र. (असल्यास)"
+          "१२ अंकी आधार नंबर",
+          "नवीन / लिंक मोबाईल (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
-          },
-          {
-            "k": "फोटो",
-            "l": "📷 पासपोर्ट फोटो (फोटो बदलासाठी)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "pvc",
@@ -417,15 +376,10 @@ const CARDS = [
         "docIdLbl": "PAN नंबर (फक्त Details हवे असल्यास)",
         "docIdPh": "हरवलेला असेल तर रिकामा सोडा",
         "docs": [
-          "आधार कार्ड व लिंक मोबाईल (OTP)",
+          "१२ अंकी आधार नंबर व लिंक मोबाईल (OTP)",
           "पूर्ण नाव व जन्मतारीख (किंवा PAN नंबर)"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "link",
@@ -462,15 +416,10 @@ const CARDS = [
         "docIdPh": "उदा. ABCDE1234F किंवा 15-digit Ack",
         "docIdReq": true,
         "docs": [
-          "PAN नंबर किंवा Acknowledgement नं.",
-          "आधार कार्ड व लिंक मोबाईल OTP"
+          "१० अंकी PAN नंबर किंवा पावती क्र.",
+          "जन्मतारीख व आधार लिंक मोबाईल (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "PAN_आधार",
-            "l": "💳 PAN / पावती प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       }
     ],
     "rate": 150
@@ -581,18 +530,9 @@ const CARDS = [
         "docIdReq": true,
         "docs": [
           "EPIC (मतदार कार्ड) नंबर",
-          "आधार कार्ड व नवीन मोबाईल (OTP साठी)"
+          "१२ अंकी आधार नंबर व नवीन मोबाईल (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड *"
-          },
-          {
-            "k": "जुनेEPIC",
-            "l": "🗳️ जुने मतदार कार्ड / स्लिप (असल्यास)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "corr",
@@ -640,15 +580,10 @@ const CARDS = [
         "docIdLbl": "मतदारसंघ / गाव / बूथ नाव",
         "docIdPh": "उदा. इस्लामपूर / वाळवा",
         "docs": [
-          "नाव, वडील/पती नाव व वय",
-          "आधार कार्ड व लिंक मोबाईल OTP"
+          "पूर्ण नाव, वडील/पतीचे नाव व जन्मतारीख",
+          "विधानसभा मतदारसंघ व गाव"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "rep",
@@ -661,14 +596,10 @@ const CARDS = [
         "docIdReq": true,
         "docs": [
           "EPIC नंबर",
-          "आधार कार्ड व मोबाईल OTP"
+          "आधार नंबर व लिंक मोबाईल (OTP)",
+          "कार्ड डिलिव्हरी पत्ता"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       }
     ],
     "rate": 50
@@ -681,15 +612,10 @@ const CARDS = [
     "defMode": "no_pdf",
     "feeNote": "आयुष्मान भारत हेल्थ ID (ABHA) काढणे/प्रिंट",
     "docs": [
-      "आधार कार्ड",
+      "१२ अंकी आधार नंबर",
       "आधार लिंक मोबाईल (OTP)"
     ],
-    "docSlots": [
-      {
-        "k": "आधार",
-        "l": "🪪 आधार कार्ड *"
-      }
-    ],
+    "docSlots": [],
     "rate": 50
   },
   {
@@ -731,12 +657,7 @@ const CARDS = [
       "१२ अंकी आधार नंबर",
       "आधार लिंक मोबाईल (OTP)"
     ],
-    "docSlots": [
-      {
-        "k": "आधार",
-        "l": "🪪 आधार कार्ड प्रत (ऐच्छिक)"
-      }
-    ],
+    "docSlots": [],
     "subOpts": [
       {
         "sid": "seed",
@@ -748,12 +669,7 @@ const CARDS = [
           "१२ अंकी आधार नंबर",
           "आधार लिंक मोबाईल OTP"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार कार्ड प्रत (ऐच्छिक)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "ifsc",
@@ -849,15 +765,10 @@ const CARDS = [
         "docIdPh": "उदा. 1234/56789/00123 DDMMYYYY",
         "docIdReq": true,
         "docs": [
-          "२८ अंकी EID / अपडेट SRN पावती",
-          "आधार लिंक मोबाईल (OTP)"
+          "२८ अंकी EID / अपडेट SRN नंबर",
+          "पावतीवर दिलेला मोबाईल नंबर (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "पावती",
-            "l": "📄 आधार पावती (EID Slip) *"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "pvc",
@@ -869,12 +780,7 @@ const CARDS = [
           "१२ अंकी आधार नंबर",
           "कोणताही चालू मोबाईल नंबर (OTP साठी)"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 आधार प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "dl",
@@ -886,12 +792,7 @@ const CARDS = [
           "१२ अंकी आधार नंबर",
           "आधार लिंक मोबाईल OTP"
         ],
-        "docSlots": [
-          {
-            "k": "आधार",
-            "l": "🪪 जुने आधार प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "docupd",
@@ -967,14 +868,9 @@ const CARDS = [
         "docIdReq": true,
         "docs": [
           "१० अंकी PAN नंबर",
-          "आधार कार्ड व जन्मतारीख"
+          "जन्मतारीख व आधार नंबर"
         ],
-        "docSlots": [
-          {
-            "k": "आधार_PAN",
-            "l": "🪪 आधार / PAN फोटो (असल्यास)"
-          }
-        ]
+        "docSlots": []
       }
     ],
     "rate": 50
@@ -987,20 +883,10 @@ const CARDS = [
     "defMode": "no_pdf",
     "feeNote": "PM-JAY आयुष्मान ५ लाख मोफत उपचार कार्ड (नवीन e-KYC / डाउनलोड)",
     "docs": [
-      "आधार कार्ड",
-      "रेशन कार्ड",
-      "लिंक मोबाईल (OTP)"
+      "१२ अंकी आधार नंबर व लिंक मोबाईल (OTP)",
+      "१२ अंकी रेशन कार्ड नंबर"
     ],
-    "docSlots": [
-      {
-        "k": "आधार",
-        "l": "🪪 आधार कार्ड *"
-      },
-      {
-        "k": "रेशन",
-        "l": "🍚 रेशन कार्ड *"
-      }
-    ],
+    "docSlots": [],
     "rate": 50
   },
   {
@@ -1011,20 +897,10 @@ const CARDS = [
     "defMode": "no_pdf",
     "feeNote": "असंघटित कामगार e-Shram UAN कार्ड नोंदणी व डाउनलोड",
     "docs": [
-      "आधार कार्ड",
-      "बँक खाते पासबुक",
-      "लिंक मोबाईल (OTP)"
+      "१२ अंकी आधार नंबर व लिंक मोबाईल (OTP)",
+      "बँक खाते क्र., IFSC व वारसाचे नाव"
     ],
-    "docSlots": [
-      {
-        "k": "आधार",
-        "l": "🪪 आधार कार्ड *"
-      },
-      {
-        "k": "बँकपासबुक",
-        "l": "🏦 बँक खाते पासबुक *"
-      }
-    ],
+    "docSlots": [],
     "rate": 50
   },
   {
@@ -1072,14 +948,9 @@ const CARDS = [
         "docIdReq": true,
         "docs": [
           "EPIC नंबर",
-          "लिंक मोबाईल OTP"
+          "लिंक मोबाईल (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "ओळख",
-            "l": "🗳️ जुने मतदार कार्ड प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       }
     ],
     "rate": 50
@@ -1133,14 +1004,9 @@ const CARDS = [
         "docs": [
           "गाडी रजिस्ट्रेशन नंबर",
           "चेसिस व इंजिन नंबरचे शेवटचे ५ अंक",
-          "मालकाचा मोबाईल OTP"
+          "मालकाचा मोबाईल (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "जुनीRC",
-            "l": "🚗 जुनी RC / विमा प्रत (असल्यास)"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "rcmob",
@@ -1153,18 +1019,9 @@ const CARDS = [
         "docIdReq": true,
         "docs": [
           "गाडी रजिस्ट्रेशन नंबर + चेसिस व इंजिन शेवटचे ५ अंक",
-          "वाहन मालकाचे आधार कार्ड व लिंक करायचा नवीन मोबाईल (OTP)"
+          "वाहन मालकाचे आधार नंबर व नवीन मोबाईल (OTP)"
         ],
-        "docSlots": [
-          {
-            "k": "जुनीRC",
-            "l": "🚗 जुनी RC प्रत *"
-          },
-          {
-            "k": "आधार",
-            "l": "🪪 मालकाचे आधार कार्ड *"
-          }
-        ]
+        "docSlots": []
       },
       {
         "sid": "dlren",
@@ -1424,24 +1281,11 @@ const CARDS = [
     "defMode": "no_pdf",
     "feeNote": "केंद्र शासन Udyam नोंदणी व डिजिटल प्रमाणपत्र",
     "docs": [
-      "आधार कार्ड (लिंक मोबाईल OTP सह)",
-      "PAN कार्ड व बँक खाते तपशील (IFSC)",
+      "मालकाचे १२ अंकी आधार नंबर + OTP",
+      "PAN नंबर व बँक खाते तपशील (IFSC)",
       "व्यवसायाचे नाव, पत्ता व सुरुवात तारीख"
     ],
-    "docSlots": [
-      {
-        "k": "आधार",
-        "l": "🪪 मालकाचे आधार कार्ड *"
-      },
-      {
-        "k": "PAN",
-        "l": "💳 PAN कार्ड *"
-      },
-      {
-        "k": "बँकपासबुक",
-        "l": "🏦 बँक पासबुक (IFSC साठी) *"
-      }
-    ],
+    "docSlots": [],
     "rate": 150
   },
   {
@@ -1518,6 +1362,8 @@ const DB = {
   rates: {},
   customCards: [],
   customSubOpts: {},
+  hiddenIds: [],
+  serviceOverrides: {},
   orders: [],
   feedbacks: [],
   agents: [],
@@ -1542,6 +1388,8 @@ function loadDb() {
       if (parsed.rates && typeof parsed.rates === "object") Object.assign(DB.rates, parsed.rates);
       if (Array.isArray(parsed.customCards)) DB.customCards = parsed.customCards;
       if (parsed.customSubOpts && typeof parsed.customSubOpts === "object") DB.customSubOpts = parsed.customSubOpts;
+      if (Array.isArray(parsed.hiddenIds)) DB.hiddenIds = parsed.hiddenIds.map(String);
+      if (parsed.serviceOverrides && typeof parsed.serviceOverrides === "object") DB.serviceOverrides = parsed.serviceOverrides;
       if (Array.isArray(parsed.agents)) DB.agents = parsed.agents;
       if (parsed.refCredits && typeof parsed.refCredits === "object") DB.refCredits = parsed.refCredits;
       if (parsed.loyaltyPoints && typeof parsed.loyaltyPoints === "object") DB.loyaltyPoints = parsed.loyaltyPoints;
@@ -1675,11 +1523,17 @@ function applyRatesPayload(src) {
     Object.assign(DB.rates, incomingRates);
     if (incomingTs > curTs) DB.meta.ratesUpdatedAt = incomingTs;
   }
-  if (Array.isArray(src.customCards) && src.customCards.length && (!DB.customCards.length || incomingTs >= curTs)) {
+  if (Array.isArray(src.customCards) && (incomingTs >= curTs || (!DB.customCards.length && src.customCards.length))) {
     DB.customCards = src.customCards;
   }
-  if (src.customSubOpts && typeof src.customSubOpts === "object" && Object.keys(src.customSubOpts).length && (!Object.keys(DB.customSubOpts).length || incomingTs >= curTs)) {
+  if (src.customSubOpts && typeof src.customSubOpts === "object" && (incomingTs >= curTs || (!Object.keys(DB.customSubOpts).length && Object.keys(src.customSubOpts).length))) {
     DB.customSubOpts = src.customSubOpts;
+  }
+  if (Array.isArray(src.hiddenIds) && (incomingTs >= curTs || (!DB.hiddenIds.length && src.hiddenIds.length))) {
+    DB.hiddenIds = src.hiddenIds.map(String);
+  }
+  if (src.serviceOverrides && typeof src.serviceOverrides === "object" && (incomingTs >= curTs || (!Object.keys(DB.serviceOverrides).length && Object.keys(src.serviceOverrides).length))) {
+    DB.serviceOverrides = src.serviceOverrides;
   }
 }
 
@@ -1742,7 +1596,7 @@ async function hydrateCloudDb() {
         ratesHydratedOk = true;
         try {
           fs.mkdirSync(DATA_DIR, { recursive: true });
-          fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+          fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
         } catch {}
         return true;
       }
@@ -1851,19 +1705,21 @@ function buildCompactVaultForCloud() {
 async function saveDb(opts = {}) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
   } catch (e) {
     console.error("DB save warn:", e.message);
   }
   if (getCloudDbKind() !== "local") {
     try {
-      const hasRates = Object.keys(DB.rates).length > 0 || DB.customCards.length > 0 || Object.keys(DB.customSubOpts).length > 0;
+      const hasRates = Object.keys(DB.rates).length > 0 || DB.customCards.length > 0 || Object.keys(DB.customSubOpts).length > 0 || DB.hiddenIds.length > 0 || Object.keys(DB.serviceOverrides).length > 0;
       const tasks = [];
       if (hasRates || opts.forceRates) {
         tasks.push(cloudDbSet("parth_portal_rates_v1", {
           rates: DB.rates,
           customCards: DB.customCards,
           customSubOpts: DB.customSubOpts,
+          hiddenIds: DB.hiddenIds,
+          serviceOverrides: DB.serviceOverrides,
           ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || Date.now(),
           printBwRate: DB.meta.printBwRate,
           printColorRate: DB.meta.printColorRate,
@@ -1876,7 +1732,7 @@ async function saveDb(opts = {}) {
       // Never overwrite cloud meta/orders if startup hydration failed (unless explicit sync-config)
       if (cloudHydratedOk || opts.forceMeta) {
         tasks.push(
-          cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), feedbacks: DB.feedbacks.slice(0, 100) }),
+          cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), trackPins: DB.trackPins, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), feedbacks: DB.feedbacks.slice(0, 100) }),
           cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud()),
           cloudDbSet("parth_portal_vault_v1", buildCompactVaultForCloud())
         );
@@ -1929,23 +1785,43 @@ function getEffectiveCards() {
       mergedBase.push(cc);
     }
   });
+  const hiddenSet = new Set(Array.isArray(DB.hiddenIds) ? DB.hiddenIds.map(String) : []);
+  const ovMap = (DB.serviceOverrides && typeof DB.serviceOverrides === "object") ? DB.serviceOverrides : {};
   const subMap = (DB.customSubOpts && typeof DB.customSubOpts === "object") ? DB.customSubOpts : {};
-  return mergedBase.map((c) => {
+  return mergedBase.filter((c) => c && c.id && !hiddenSet.has(c.id)).map((c) => {
+    const ov = (ovMap[c.id] && typeof ovMap[c.id] === "object") ? ovMap[c.id] : {};
     const baseSubs = Array.isArray(c.subOpts) ? c.subOpts : [];
     const extraSubs = Array.isArray(subMap[c.id]) ? subMap[c.id] : [];
     const allSubs = [...baseSubs];
     extraSubs.forEach((es) => {
       if (es && es.sid && !allSubs.some((x) => x.sid === es.sid)) allSubs.push(es);
     });
+    const visSubs = allSubs.filter((s) => s && s.sid && !hiddenSet.has(`${c.id}__${s.sid}`)).map((s) => {
+      const sov = (ovMap[`${c.id}__${s.sid}`] && typeof ovMap[`${c.id}__${s.sid}`] === "object") ? ovMap[`${c.id}__${s.sid}`] : {};
+      return {
+        ...s,
+        ...(sov.lbl ? { lbl: sov.lbl } : {}),
+        ...(sov.feeNote != null ? { feeNote: sov.feeNote } : {}),
+        ...(sov.mode ? { mode: sov.mode } : {}),
+        ...(Array.isArray(sov.docs) ? { docs: sov.docs } : {}),
+        ...(Array.isArray(sov.docSlots) ? { docSlots: sov.docSlots } : {}),
+        ...(Array.isArray(sov.customFields) ? { customFields: sov.customFields } : {}),
+        rate: resolveCardRate(DB.rates[`${c.id}__${s.sid}`], s.rate)
+      };
+    });
     return {
       ...c,
+      ...(ov.lbl ? { lbl: ov.lbl } : {}),
+      ...(ov.ic ? { ic: ov.ic } : {}),
+      ...(ov.cat ? { cat: ov.cat } : {}),
+      ...(ov.feeNote != null ? { feeNote: ov.feeNote } : {}),
+      ...(ov.mode ? { defMode: ov.mode } : {}),
+      ...(Array.isArray(ov.docs) ? { docs: ov.docs } : {}),
+      ...(Array.isArray(ov.docSlots) ? { docSlots: ov.docSlots } : {}),
+      ...(Array.isArray(ov.customFields) ? { customFields: ov.customFields } : {}),
+      ...(typeof ov.popular === "boolean" ? { popular: ov.popular } : {}),
       rate: resolveCardRate(DB.rates[c.id], c.rate),
-      subOpts: allSubs.length
-        ? allSubs.map((s) => ({
-            ...s,
-            rate: resolveCardRate(DB.rates[`${c.id}__${s.sid}`], s.rate)
-          }))
-        : undefined
+      subOpts: visSubs.length ? visSubs : undefined
     };
   });
 }
@@ -2701,6 +2577,8 @@ const server = http.createServer(async (req, res) => {
         recentReviews,
         customCards: Array.isArray(DB.customCards) ? DB.customCards : [],
         customSubOpts: (DB.customSubOpts && typeof DB.customSubOpts === "object") ? DB.customSubOpts : {},
+        hiddenIds: Array.isArray(DB.hiddenIds) ? DB.hiddenIds : [],
+        serviceOverrides: (DB.serviceOverrides && typeof DB.serviceOverrides === "object") ? DB.serviceOverrides : {},
         cards: getEffectiveCards()
       });
     }
@@ -3467,8 +3345,10 @@ const server = http.createServer(async (req, res) => {
             rate: Math.max(0, Number(c.rate) || 50),
             defMode: c.defMode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(c.feeNote || "").trim(),
-            docs: Array.isArray(c.docs) ? c.docs.map(String) : ["आधार कार्ड"],
-            docSlots: Array.isArray(c.docSlots) && c.docSlots.length ? c.docSlots : [{ k: "आधार", l: "🪪 आधार कार्ड / पुरावा *" }]
+            docs: Array.isArray(c.docs) ? c.docs.map(String) : [],
+            docSlots: Array.isArray(c.docSlots) ? c.docSlots.map((d) => ({ k: String(d?.k || "दस्तऐवज"), l: String(d?.l || "📄 कागदपत्र") })) : [],
+            ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String) } : {}),
+            ...(typeof c.popular === "boolean" ? { popular: c.popular } : {})
           }));
         updatedRates = true;
       }
@@ -3482,11 +3362,36 @@ const server = http.createServer(async (req, res) => {
             rate: Math.max(0, Number(s.rate) || 50),
             mode: s.mode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(s.feeNote || "").trim(),
-            docs: Array.isArray(s.docs) ? s.docs.map(String) : undefined
+            ...(Array.isArray(s.docs) ? { docs: s.docs.map(String) } : {}),
+            ...(Array.isArray(s.docSlots) ? { docSlots: s.docSlots.map((d) => ({ k: String(d?.k || "दस्तऐवज"), l: String(d?.l || "📄 कागदपत्र") })) } : {}),
+            ...(Array.isArray(s.customFields) ? { customFields: s.customFields.map(String) } : {})
           }));
           if (valid.length) cleanSubs[cid] = valid;
         });
         DB.customSubOpts = cleanSubs;
+        updatedRates = true;
+      }
+      if (Array.isArray(body.hiddenIds)) {
+        DB.hiddenIds = body.hiddenIds.map(String).filter(Boolean).slice(0, 120);
+        updatedRates = true;
+      }
+      if (body.serviceOverrides && typeof body.serviceOverrides === "object") {
+        const cleanOv = {};
+        Object.entries(body.serviceOverrides).forEach(([k, v]) => {
+          if (!k || !v || typeof v !== "object") return;
+          const row = {};
+          if (typeof v.lbl === "string" && v.lbl.trim()) row.lbl = v.lbl.trim().slice(0, 80);
+          if (typeof v.ic === "string" && v.ic.trim()) row.ic = v.ic.trim().slice(0, 12);
+          if (typeof v.cat === "string" && v.cat.trim()) row.cat = v.cat.trim().slice(0, 20);
+          if (typeof v.feeNote === "string") row.feeNote = v.feeNote.trim().slice(0, 200);
+          if (v.mode === "pdf" || v.mode === "no_pdf") row.mode = v.mode;
+          if (Array.isArray(v.docs)) row.docs = v.docs.map(String).filter(Boolean).slice(0, 12);
+          if (Array.isArray(v.docSlots)) row.docSlots = v.docSlots.map((d) => ({ k: String(d?.k || "दस्तऐवज"), l: String(d?.l || "📄 कागदपत्र") })).slice(0, 8);
+          if (Array.isArray(v.customFields)) row.customFields = v.customFields.map(String).filter(Boolean).slice(0, 16);
+          if (typeof v.popular === "boolean") row.popular = v.popular;
+          if (Object.keys(row).length) cleanOv[String(k)] = row;
+        });
+        DB.serviceOverrides = cleanOv;
         updatedRates = true;
       }
       if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();

@@ -319,12 +319,12 @@
     </div>
     <div class="wiz-nav">
       <button type="button" class="wiz-btn-prev" onclick="addCurrentToCart()">🛒 कार्टमध्ये जोडा</button>
-      <button type="button" class="wiz-btn-next" onclick="nextWizardStep(2)">पुढे: कागदपत्रे अपलोड →</button>
+      <button id="btnWizStep1Next" type="button" class="wiz-btn-next" onclick="nextWizardStep(2)">पुढे: कागदपत्रे अपलोड →</button>
     </div>
     </div>
 
     <div id="wizStep2" class="hid">
-      <label style="display:flex;align-items:center;gap:7px;background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:7px 10px;font-size:11.5px;font-weight:800;color:#1E3A8A;margin:0 0 8px;">
+      <label id="autoScanWrap" style="display:flex;align-items:center;gap:7px;background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:7px 10px;font-size:11.5px;font-weight:800;color:#1E3A8A;margin:0 0 8px;">
         <input id="chkPortalAutoScan" type="checkbox" checked style="width:auto;margin:0;" /> ✨ स्पष्ट स्कॅन मोड (अंधुक फोटो आपोआप उजळ व स्पष्ट करा)
       </label>
       <div id="portalDeclBox" class="hid" style="background:#FFFBEB;border:1.5px dashed #F59E0B;border-radius:11px;padding:8px 10px;margin-bottom:8px;">
@@ -1134,6 +1134,13 @@ function applySavedProfilePill() {
   if (typeof renderDynServiceFields === "function") renderDynServiceFields(getActiveCard());
   if (typeof custAutoFillBanner !== "undefined") custAutoFillBanner.style.display = "none";
 }
+function serviceNeedsStep2(act) {
+  if (!act) return true;
+  if (MODE === "pdf") return true;
+  const hasSlots = Array.isArray(act.docSlots) && act.docSlots.length > 0;
+  const needsDecl = ["ncl", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
+  return hasSlots || needsDecl;
+}
 function setWizardStep(step) {
   WIZ_STEP = Math.max(1, Math.min(3, Number(step) || 1));
   if (typeof wizStep1 !== "undefined") wizStep1.className = WIZ_STEP === 1 ? "" : "hid";
@@ -1145,13 +1152,16 @@ function setWizardStep(step) {
     el.className = "step-item" + (WIZ_STEP === n ? " act" : (WIZ_STEP > n ? " done" : ""));
     el.style.background = "";
   });
+  const actNow = getActiveCard();
+  const hasSlots = MODE === "no_pdf" && Array.isArray(actNow?.docSlots) && actNow.docSlots.length > 0;
+  if (typeof autoScanWrap !== "undefined") {
+    autoScanWrap.style.display = (MODE === "pdf" || hasSlots) ? "flex" : "none";
+  }
   if (typeof noDocsNeededNote !== "undefined") {
-    const act = getActiveCard();
-    const hasSlots = MODE === "no_pdf" && Array.isArray(act?.docSlots) && act.docSlots.length > 0;
     noDocsNeededNote.className = (MODE === "no_pdf" && !hasSlots) ? "" : "hid";
   }
   if (WIZ_STEP === 3 && typeof wizSummaryBox !== "undefined") {
-    const act = getActiveCard();
+    const act = actNow;
     const nm = cName.value.trim() || "ग्राहक";
     const mb = cMob.value.trim() || "-";
     const isLand = act && (act.id === "satbara" || act.id === "aath_a");
@@ -1173,6 +1183,7 @@ function setWizardStep(step) {
       det.fatherName ? ["वडील/पती", det.fatherName] : null
     ].filter(Boolean);
     const atts = getCurrentAttachments();
+    const showStep2Btn = serviceNeedsStep2(act);
     wizSummaryBox.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
         <span>🧾 <b>${escAttr(act?.lbl || "सेवा")}</b> • 👤 ${escAttr(nm)} (${escAttr(mb)})</span>
@@ -1183,7 +1194,7 @@ function setWizardStep(step) {
       ${atts.length ? `<div style="margin-top:4px;font-size:11px;color:#15803D;">📎 कागदपत्रे (${atts.length}): ${atts.map((a) => escAttr(a.name)).join(", ")}</div>` : ""}
       <div style="display:flex;gap:6px;margin-top:7px;">
         <button type="button" class="cat" style="padding:4px 9px;font-size:11px;" onclick="setWizardStep(1)">✏️ माहिती बदला</button>
-        <button type="button" class="cat" style="padding:4px 9px;font-size:11px;" onclick="setWizardStep(2)">📎 कागदपत्रे बदला</button>
+        ${showStep2Btn ? `<button type="button" class="cat" style="padding:4px 9px;font-size:11px;" onclick="setWizardStep(2)">📎 कागदपत्रे बदला</button>` : ""}
       </div>`;
   }
   updateStickyBar();
@@ -1191,13 +1202,13 @@ function setWizardStep(step) {
 }
 function nextWizardStep(target) {
   if (typeof errBox !== "undefined") errBox.textContent = "";
+  const act = getActiveCard();
   if (target >= 2) {
     const nm = cName.value.trim(), mb = cMob.value.replace(/\D/g, "").slice(-10);
     if (!nm || mb.length !== 10) {
       if (typeof errBox !== "undefined") errBox.textContent = "कृपया तुमचे पूर्ण नाव आणि १० अंकी WhatsApp नंबर भरा.";
       return;
     }
-    const act = getActiveCard();
     const isLand = act && (act.id === "satbara" || act.id === "aath_a");
     if (MODE === "no_pdf" && isLand) {
       const lf = getLandFields();
@@ -1218,6 +1229,10 @@ function nextWizardStep(target) {
         if (typeof errBox !== "undefined") errBox.textContent = `⚠️ कृपया '${act.docIdLbl}' भरा!`;
         return;
       }
+    }
+    if (target === 2 && !serviceNeedsStep2(act)) {
+      setWizardStep(3);
+      return;
     }
   }
   setWizardStep(target);
@@ -1309,7 +1324,7 @@ function updateStickyBar() {
   stickySvcName.textContent = `${act.ic || "📄"} ${act.lbl}`;
   stickySvcAmt.textContent = `एकूण शुल्क: ₹${amt}${COUPON.discount ? ` (सूट ₹${COUPON.discount})` : ""}`;
   const jb = stickyJumpBar.querySelector(".sticky-jump-btn");
-  if (jb) jb.textContent = WIZ_STEP === 1 ? "पुढे: कागदपत्रे →" : (WIZ_STEP === 2 ? "पुढे: पेमेंट →" : "💳 पेमेंट करा ↓");
+  if (jb) jb.textContent = WIZ_STEP === 1 ? (serviceNeedsStep2(act) ? "पुढे: कागदपत्रे →" : "पुढे: पेमेंट →") : (WIZ_STEP === 2 ? "पुढे: पेमेंट →" : "💳 पेमेंट करा ↓");
 }
 function setCat(c) { CAT = c; render(); }
 
@@ -2726,9 +2741,39 @@ const FORM_SCHEMAS = {
   }
 };
 
+function buildCustomFieldsSchema(title, fieldKeys) {
+  const fields = [];
+  const has = new Set(fieldKeys);
+  if (has.has("docNo")) fields.push(fTxt("docNo", "दस्तऐवज / कार्ड / गाडी नंबर *", "नंबर किंवा तपशील भरा", true));
+  if (has.has("panNo")) fields.push(fTxt("panNo", "१० अंकी PAN नंबर *", "ABCDE1234F", true));
+  if (has.has("aadhaarNo")) fields.push(fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true));
+  if (has.has("linkedMobile")) fields.push(fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true));
+  if (has.has("dob")) fields.push(fDate("dob", "जन्मतारीख *", true));
+  if (has.has("fatherName")) fields.push(fTxt("fatherName", "वडील / पतीचे पूर्ण नाव *", "पूर्ण नाव", true));
+  if (has.has("chassisEngine")) {
+    fields.push(fTxt("chassis5", "चेसिस नंबरचे शेवटचे ५ अंक *", "उदा. 56789", true));
+    fields.push(fTxt("engine5", "इंजिन नंबरचे शेवटचे ५ अंक *", "उदा. 12345", true));
+  }
+  if (has.has("bankAccNo")) {
+    fields.push(fTxt("bankAccNo", "बँक खाते क्रमांक *", "Account No.", true));
+    fields.push(fTxt("bankIfsc", "IFSC कोड *", "SBIN0001234", true));
+  }
+  if (has.has("email")) fields.push(fEmail("email", "Email ID", false));
+  if (has.has("gatNo") || has.has("address")) {
+    fields.push(...fGeoCols({ gat: has.has("gatNo"), pin: has.has("address"), pinReq: false, addr: has.has("address"), addrReq: has.has("address") }));
+  }
+  if (!fields.length) return null;
+  return { customForm: true, sections: [{ title: String(title || "अर्ज तपशील"), fields }] };
+}
 function getFormSchema(act) {
   if (!act || MODE === "pdf") return null;
+  if (SUB && Array.isArray(SUB.customFields) && SUB.customFields.length) {
+    return buildCustomFieldsSchema(SUB.lbl || act.lbl, SUB.customFields);
+  }
   if (SUB && FORM_SCHEMAS[`${act.id}__${SUB.sid}`]) return FORM_SCHEMAS[`${act.id}__${SUB.sid}`];
+  if (!SUB && Array.isArray(act.customFields) && act.customFields.length) {
+    return buildCustomFieldsSchema(act.lbl, act.customFields);
+  }
   if (FORM_SCHEMAS[act.id]) return FORM_SCHEMAS[act.id];
   return null;
 }
@@ -3135,11 +3180,15 @@ function render() {
     const hay = normSearchStr(`${c.id || ""} ${c.lbl || ""} ${_cardLbl(c)} ${c.feeNote || ""} ${subTxt}`);
     return hay.includes(sq);
   });
-  cardsGrid.innerHTML = vis.length ? vis.map((c) =>
-    `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}', true)">${POPULAR_IDS.has(c.id) ? `<span class="pop-tag">${_popTxt}</span>` : ""}<div class="ic-wrap"><span class="ic">${c.ic}</span></div><div class="tile-lbl">${_cardLbl(c)}</div><div class="tile-meta"><span class="pr">₹${c.rate}</span><span class="eta-tag">${_etaLbl(c.id)}</span></div></div>`
-  ).join("") : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${SVC_Q.replace(/</g, "")}" साठी कोणतीही सेवा आढळली नाही.</div>`;
+  cardsGrid.innerHTML = vis.length ? vis.map((c) => {
+    const isPop = typeof c.popular === "boolean" ? c.popular : POPULAR_IDS.has(c.id);
+    return `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}', true)">${isPop ? `<span class="pop-tag">${_popTxt}</span>` : ""}<div class="ic-wrap"><span class="ic">${c.ic}</span></div><div class="tile-lbl">${_cardLbl(c)}</div><div class="tile-meta"><span class="pr">₹${c.rate}</span><span class="eta-tag">${_etaLbl(c.id)}</span></div></div>`;
+  }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${SVC_Q.replace(/</g, "")}" साठी कोणतीही सेवा आढळली नाही.</div>`;
   const act = getActiveCard();
   if (act) {
+    if (typeof btnWizStep1Next !== "undefined") {
+      btnWizStep1Next.textContent = serviceNeedsStep2(act) ? "पुढे: कागदपत्रे अपलोड →" : "पुढे: पेमेंट व पाठवा →";
+    }
     selCardTitle.textContent = `${window.__PORTAL_LANG === "en" ? "Selected Service" : "निवडलेली सेवा"}: ${act.ic} ${_cardLbl(act)} (₹${act.rate})`;
     const subs = Array.isArray(SEL.subOpts) ? SEL.subOpts : [];
     subOptBox.className = subs.length ? "" : "hid";
