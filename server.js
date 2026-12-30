@@ -1439,6 +1439,27 @@ const CARDS = [
     "rate": 200
   },
   {
+    "id": "mahila_shetkari",
+    "cat": "cert",
+    "ic": "👩‍🌾",
+    "lbl": "महिला शेतकरी प्रमाणपत्र",
+    "defMode": "no_pdf",
+    "feeNote": "तलाठी / तहसील कार्यालय महिला शेतकरी प्रमाणपत्र अर्ज सेवा",
+    "docs": [
+      "आधार कार्ड व रेशन कार्ड",
+      "जमिनीचा ७/१२ व ८-अ उतारा",
+      "पती / वडिलांच्या नावाचा नाते पुरावा (रेशन कार्ड / लग्न दाखला)",
+      "पासपोर्ट फोटो व स्वयंघोषणापत्र"
+    ],
+    "docSlots": [
+      { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+      { "k": "७१२_८अ", "l": "📜 जमीन ७/१२ व ८-अ उतारा *" },
+      { "k": "रेशन_नाते", "l": "📄 रेशन कार्ड / विवाह पुरावा *" },
+      { "k": "फोटो", "l": "📷 पासपोर्ट फोटो *" }
+    ],
+    "rate": 50
+  },
+  {
     "id": "idautocut",
     "cat": "card",
     "ic": "✂️",
@@ -2209,6 +2230,8 @@ function getEffectiveCards() {
   const customList = Array.isArray(DB.customCards) ? DB.customCards : [];
   const mergedBase = [...CARDS];
   customList.forEach((cc) => {
+    // Skip legacy custom Mahila Shetkari card now superseded by built-in "mahila_shetkari"
+    if (cc && /mahila\s*shetkari|महिला\s*शेतकरी/i.test(String(cc.lbl || ""))) return;
     if (cc && cc.id && !mergedBase.some((x) => x.id === cc.id)) {
       mergedBase.push(cc);
     }

@@ -161,7 +161,7 @@
     pan: "e-PAN Print / Info", ayushman: "Ayushman Card", eshram: "e-Shram Card",
     voterpvc: "Voter ID Print", rationcard: "Ration Card Services", rcdl: "RC / DL Vehicle",
     income: "Income Certificate", domicile: "Domicile Certificate", caste: "Caste Certificate",
-    ncl: "Non-Creamy Layer", idautocut: "ID Auto-Cut PVC", a4combo: "A4 Family Combo",
+    ncl: "Non-Creamy Layer", mahila_shetkari: "Mahila Shetkari Cert.", idautocut: "ID Auto-Cut PVC", a4combo: "A4 Family Combo",
     shopact: "Shop Act Licence", udyam: "Udyam MSME", fssai: "FSSAI Food Licence",
     gst: "GST Services", itr: "ITR Tax Filing", gazette: "Gazette Name Change",
     combo_farmer: "Farmer Combo Pack", combo_student: "Student Cert Pack", combo_family: "Family Smart Pack"
