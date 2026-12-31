@@ -286,3 +286,50 @@ button, .tile, .cat, .tab, .qtool, .pbnav-btn, .trend-card, .back-btn, .wiz-btn-
     animation-duration: 140ms !important;
   }
 }
+
+/* Unified Lucide SVG Icon Component (standardized 24x24 grid, 1.9 stroke, active fill) */
+.pm-ico {
+  width: 1.08em;
+  height: 1.08em;
+  display: inline-block;
+  vertical-align: -0.17em;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+.pm-ico-sm { width: 15px; height: 15px; vertical-align: -0.2em; }
+.pm-ico-md { width: 17px; height: 17px; vertical-align: -0.22em; }
+.pm-ico-lg { width: 20px; height: 20px; vertical-align: -0.24em; }
+.pm-ico-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.pm-ico-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+}
+.pbnav-btn.act .pm-ico .pm-fill-target,
+.pm-ico.is-active .pm-fill-target,
+[aria-current="page"] .pm-ico .pm-fill-target {
+  fill: currentColor;
+  fill-opacity: 0.22;
+}
+.pbnav-btn.act .pm-ico .pm-fill-solid,
+.pm-ico.is-active .pm-fill-solid,
+[aria-current="page"] .pm-ico .pm-fill-solid {
+  fill: currentColor;
+  stroke: currentColor;
+}
+#btnVoiceSearch .pm-ico.is-recording {
+  color: #DC2626;
+}

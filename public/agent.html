@@ -66,22 +66,22 @@
 <body>
   <div class="hero">
     <div>
-      <div style="font-weight:900;font-size:17px;">👥 पार्टनर पॅनेल</div>
+      <div class="pm-ico-inline" style="font-weight:900;font-size:17px;"><span data-ico="users" data-ico-size="md"></span><span>पार्टनर पॅनेल</span></div>
       <div id="agShopSub" style="font-size:11.5px;opacity:0.9;">PARTH ONLINE SEVA • पार्टनर डॅशबोर्ड</div>
     </div>
     <div style="display:flex;gap:6px;">
-      <a href="/" class="btn" style="background:rgba(255,255,255,0.16);color:#FFF;">🌐 पोर्टल पहा</a>
-      <button id="btnAgLogout" class="btn hid" onclick="agLogout()" style="background:rgba(255,255,255,0.2);color:#FFF;">🔒 बाहेर पडा</button>
+      <a href="/" class="btn pm-ico-inline" style="background:rgba(255,255,255,0.16);color:#FFF;"><span data-ico="globe" data-ico-size="sm"></span><span>पोर्टल पहा</span></a>
+      <button id="btnAgLogout" class="btn hid pm-ico-inline" onclick="agLogout()" style="background:rgba(255,255,255,0.2);color:#FFF;"><span data-ico="log-out" data-ico-size="sm"></span><span>बाहेर पडा</span></button>
     </div>
   </div>
 
   <div id="agLoginBox" class="card" style="max-width:420px;margin:22px auto;">
-    <h3 style="margin:0 0 8px;color:#0b2543;">🔐 पार्टनर लॉगिन</h3>
+    <h3 class="pm-ico-inline" style="margin:0 0 8px;color:#0b2543;"><span data-ico="lock" data-ico-size="md"></span><span>पार्टनर लॉगिन</span></h3>
     <label>एजंट कोड (Agent Code) *</label>
     <input id="agCodeIn" placeholder="उदा. AG01" style="text-transform:uppercase;" />
     <label>पिन (PIN) *</label>
     <input id="agPinIn" type="password" placeholder="4 अंकी PIN" onkeydown="if(event.key==='Enter')agLogin()" />
-    <button class="btn btn-p" style="width:100%;justify-content:center;margin-top:12px;" onclick="agLogin()">🔓 लॉगिन करा</button>
+    <button class="btn btn-p pm-ico-inline" style="width:100%;justify-content:center;margin-top:12px;" onclick="agLogin()"><span data-ico="unlock" data-ico-size="sm"></span><span>लॉगिन करा</span></button>
     <div id="agLoginErr" style="color:#DC2626;font-size:12px;font-weight:800;margin-top:8px;"></div>
   </div>
 
@@ -92,7 +92,7 @@
         <div id="agMetaOut" style="font-size:12px;color:var(--focus);font-weight:800;"></div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <a id="agNewOrderLink" href="/" class="btn btn-o">📝 नवीन ऑर्डर</a>
+        <a id="agNewOrderLink" href="/" class="btn btn-o pm-ico-inline"><span data-ico="file-plus" data-ico-size="sm"></span><span>नवीन ऑर्डर</span></a>
         <button class="btn btn-g" onclick="copyAgLink()">🔗 लिंक कॉपी</button>
       </div>
     </div>

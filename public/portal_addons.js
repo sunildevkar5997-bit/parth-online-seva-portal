@@ -101,13 +101,25 @@
       rec.lang = "mr-IN";
       rec.interimResults = false;
       const btn = document.getElementById("btnVoiceSearch");
-      if (btn) btn.textContent = "🔴";
+      const setMicState = (recording) => {
+        if (!btn) return;
+        if (window.PortalMotion) {
+          window.PortalMotion.setBtnIcon(btn, "mic", "", {
+            size: "md",
+            className: recording ? "is-recording" : "",
+            ariaLabel: recording ? "ऐकत आहे... बोला" : "बोलून सेवा शोधा"
+          });
+        } else {
+          btn.textContent = recording ? "●" : "Mic";
+        }
+      };
+      setMicState(true);
       rec.onresult = (ev) => {
         const txt = String(ev.results?.[0]?.[0]?.transcript || "").trim();
         if (txt && typeof onSvcSearch === "function") onSvcSearch(txt);
       };
-      rec.onend = () => { if (btn) btn.textContent = "🎤"; };
-      rec.onerror = () => { if (btn) btn.textContent = "🎤"; };
+      rec.onend = () => setMicState(false);
+      rec.onerror = () => setMicState(false);
       rec.start();
     } catch {}
   };
@@ -134,17 +146,17 @@
   // Language Toggle (MR / EN)
   const LANG_MAP = {
     en: {
-      navOrder: "📝 New Order", navTrack: "🔍 Track / PDF", homeHint: "Select service → Check docs & fee → Upload/Fill details → Pay & submit!",
+      navOrder: "New Order", navTrack: "Track / PDF", homeHint: "Select service → Check docs & fee → Upload/Fill details → Pay & submit!",
       t1: "<b>1. Pick Service</b>Easy Menu", t2: "<b>2. Docs + UPI</b>Safe Payment", t3: "<b>3. WhatsApp PDF</b>Fast Delivery",
-      searchPh: "🔍 Search service (e.g. PAN, 7/12, Voter, Income)...",
+      searchPh: "Search service (e.g. PAN, 7/12, Voter, Income)...",
       s1: "1. Your Details", s2: "2. Documents", s3: "3. Payment",
       btnNextDocs: "Next: Upload Documents →", btnNextPay: "Next: Payment & Submit →",
       bOrder: "Services", bTrack: "Track/PDF", bRev: "Reviews", bWa: "WhatsApp"
     },
     mr: {
-      navOrder: "📝 नवीन अर्ज", navTrack: "🔍 ट्रॅक / डाउनलोड", homeHint: "सेवा निवडा → कागदपत्रे व खर्च पहा → कागदपत्र अपलोड/सही करा → पेमेंट करून ऑर्डर पाठवा!",
+      navOrder: "नवीन अर्ज", navTrack: "ट्रॅक / डाउनलोड", homeHint: "सेवा निवडा → कागदपत्रे व खर्च पहा → कागदपत्र अपलोड/सही करा → पेमेंट करून ऑर्डर पाठवा!",
       t1: "<b>१. सेवा निवडा</b>सोपी यादी", t2: "<b>२. कागदपत्र + UPI</b>सुरक्षित पेमेंट", t3: "<b>३. WhatsApp PDF</b>झटपट डिलिव्हरी",
-      searchPh: "🔍 सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)...",
+      searchPh: "सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)...",
       s1: "१. तुमची माहिती", s2: "२. कागदपत्रे", s3: "३. पेमेंट",
       btnNextDocs: "पुढे: कागदपत्रे अपलोड →", btnNextPay: "पुढे: पेमेंट व पाठवा →",
       bOrder: "सेवा", bTrack: "ट्रॅक/PDF", bRev: "रिव्ह्यू/पत्ता", bWa: "WhatsApp"
@@ -179,10 +191,17 @@
     try { localStorage.setItem(K_LANG, PORTAL_LANG); } catch {}
     const m = LANG_MAP[PORTAL_LANG];
     const lb = document.getElementById("btnLangToggle");
-    if (lb) lb.textContent = PORTAL_LANG === "en" ? "🌐 मराठी" : "🌐 EN";
+    if (lb) {
+      if (window.PortalMotion) window.PortalMotion.setBtnIcon(lb, "globe", PORTAL_LANG === "en" ? "मराठी" : "EN", { size: "sm" });
+      else lb.textContent = PORTAL_LANG === "en" ? "मराठी" : "EN";
+    }
     const setTxt = (id, t, html) => { const e = document.getElementById(id); if (e) e[html ? "innerHTML" : "textContent"] = t; };
-    setTxt("navOrderBtn", m.navOrder);
-    setTxt("navTrackBtn", m.navTrack);
+    const no = document.getElementById("navOrderBtn");
+    const nt = document.getElementById("navTrackBtn");
+    if (no && window.PortalMotion) window.PortalMotion.setBtnIcon(no, "file-plus", m.navOrder, { size: "sm" });
+    else setTxt("navOrderBtn", m.navOrder);
+    if (nt && window.PortalMotion) window.PortalMotion.setBtnIcon(nt, "search", m.navTrack, { size: "sm" });
+    else setTxt("navTrackBtn", m.navTrack);
     setTxt("homeSubHint", m.homeHint);
     const ts = document.querySelectorAll(".trust-step");
     if (ts.length >= 3) { ts[0].innerHTML = m.t1; ts[1].innerHTML = m.t2; ts[2].innerHTML = m.t3; }
@@ -203,7 +222,11 @@
   window.applyPortalTheme = (dark) => {
     document.documentElement.classList.toggle("dark-theme", !!dark);
     const tb = document.getElementById("btnThemeToggle");
-    if (tb) tb.textContent = dark ? "☀️" : "🌙";
+    if (tb) {
+      const lbl = dark ? "लाईट मोड चालू करा" : "डार्क मोड चालू करा";
+      if (window.PortalMotion) window.PortalMotion.setBtnIcon(tb, dark ? "sun" : "moon", "", { size: "md", ariaLabel: lbl, title: dark ? "Light Mode" : "Dark Mode" });
+      else { tb.textContent = dark ? "Light" : "Dark"; tb.setAttribute("aria-label", lbl); }
+    }
     try { localStorage.setItem(K_THEME, dark ? "dark" : "light"); } catch {}
   };
   window.togglePortalTheme = () => window.applyPortalTheme(!document.documentElement.classList.contains("dark-theme"));
@@ -219,7 +242,8 @@
     if (!b) return;
     let cntEl = b.querySelector("[data-pm-cart-cnt]");
     if (!cntEl) {
-      b.innerHTML = `🛒 कार्ट (<span data-pm-cart-cnt style="font-variant-numeric:tabular-nums;">0</span>)`;
+      const cartSvg = window.PortalMotion ? window.PortalMotion.icon("shopping-cart", { size: "sm" }) : "";
+      b.innerHTML = `${cartSvg}<span>कार्ट (<span data-pm-cart-cnt style="font-variant-numeric:tabular-nums;">0</span>)</span>`;
       cntEl = b.querySelector("[data-pm-cart-cnt]");
     }
     if (window.PortalMotion?.rollNumber) window.PortalMotion.rollNumber(cntEl, String(PORTAL_CART.length));
@@ -810,7 +834,7 @@
       ["📝 स्वयंघोषणापत्र कुठून आणायचे?", "कागदपत्रे अपलोड पेजवरच 'भरलेले स्वयंघोषणापत्र डाउनलोड / थेट जोडा' बटण दिले आहे."]
     ];
     box.innerHTML = `<div class="card" style="margin-top:12px;">
-      <div style="font-weight:900;color:#0b2543;font-size:13.5px;margin-bottom:6px;">❓ सामान्य प्रश्न व मदत (FAQ)</div>
+      <div style="font-weight:900;color:#0b2543;font-size:13.5px;margin-bottom:6px;">सामान्य प्रश्न व मदत (FAQ)</div>
       ${items.map(([q, a]) => `<details style="border-bottom:1px solid #E2E8F0;padding:6px 0;font-size:12px;"><summary style="font-weight:800;cursor:pointer;color:#1E293B;">${q}</summary><div style="color:#475569;margin-top:4px;line-height:1.45;">${a}</div></details>`).join("")}
     </div>`;
   }
