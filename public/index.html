@@ -48,6 +48,11 @@
       --info: #1E3A8A;
       --info-soft: #EFF6FF;
       --info-border: #1D4ED8;
+      --fs-page: 18px;
+      --fs-section: 14px;
+      --fs-body: 13px;
+      --fs-label: 12px;
+      --fs-meta: 11px;
     }
     html.dark-theme {
       --bg: #0B1220;
@@ -102,7 +107,8 @@
     html.desktop-force .grid { grid-template-columns: repeat(5, 1fr) !important; gap: 12px !important; }
     html.desktop-force .trend-strip { display: grid !important; grid-template-columns: repeat(5, 1fr) !important; gap: 10px !important; }
     html.desktop-force .sticky-jump, html.desktop-force .portal-bnav { max-width: 1136px !important; }
-    h2 { color: #FFF; margin: 0; font-size: 18px; }
+    h2 { color: #FFF; margin: 0; font-size: var(--fs-page); line-height: 1.25; }
+    h3 { margin: 0 0 6px; font-size: var(--fs-section); line-height: 1.3; }
     .sub { color: var(--text-muted); font-size: 11px; margin: 0 0 6px; font-weight: 700; display: none; }
     .svc-search-wrap { position: relative; margin-bottom: 7px; }
     .svc-search-wrap input { padding-block: 9px; padding-inline: 13px 66px; border: 1.5px solid var(--border-strong); border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--surface); color: var(--text); box-shadow: 0 2px 8px rgba(15,23,42,0.05); }
@@ -258,7 +264,7 @@
     <button type="button" class="qtool" onclick="jumpService('rcdl','challan')">🚨 ई-चलान / RC-DL</button>
     <button type="button" class="qtool" onclick="jumpService('npci','ifsc')">🏛️ IFSC चेक</button>
   </div>
-  <p id="homeSubHint" class="sub">सेवा निवडा → कागदपत्रे व खर्च पहा → कागदपत्र अपलोड/सही करा → पेमेंट करून ऑर्डर पाठवा!</p>
+  <p id="homeSubHint" class="sub">सेवा निवडा, कागदपत्रे जोडा आणि पेमेंट करून अर्ज पाठवा.</p>
   <div id="orderPageWrap">
   <div id="svcListPage">
   <div id="recentOrderChip" class="recent-ord-pill"></div>
@@ -284,7 +290,7 @@
   </div>
   <div id="formCard" class="card hid">
     <div class="form-top-nav">
-      <button type="button" id="btnBackToServices" class="back-btn" onclick="showServiceListPage(true)">← सर्व सेवा (मागे जा)</button>
+      <button type="button" id="btnBackToServices" class="back-btn" onclick="showServiceListPage(true)">← सर्व सेवा</button>
       <div style="display:flex;align-items:center;gap:6px;">
         <button type="button" class="back-btn" style="padding:4px 9px;font-size:11px;" onclick="copyDirectSvcLink()">🔗 लिंक शेअर</button>
         <span style="font-size:11px;font-weight:800;color:#64748B;">पायरी २ / ३</span>
@@ -301,8 +307,8 @@
     <div id="subOptBox" class="hid"><div style="font-size:11px;font-weight:900;color:#1E40AF;margin-bottom:5px;">📌 कामाचा प्रकार / उप-सेवा निवडा:</div><div id="subOptBar" class="subs"></div></div>
     <div id="reqDocsBox" class="docs-box"></div>
     <div class="tabs">
-      <button type="button" id="tabNoPdf" class="tab act" onclick="setMode('no_pdf')">📝 नवीन काढणे / ऑनलाइन अर्ज</button>
-      <button type="button" id="tabPdf" class="tab" onclick="setMode('pdf')">📄 तयार PDF आहे (फक्त प्रिंट)</button>
+      <button type="button" id="tabNoPdf" class="tab act" onclick="setMode('no_pdf')">📝 नवीन अर्ज</button>
+      <button type="button" id="tabPdf" class="tab" onclick="setMode('pdf')">📄 तयार PDF प्रिंट</button>
     </div>
     <div id="custAutoFillBanner" class="autofill-pill">
       <span id="custAutoFillTxt">✨ जुनी ग्राहक माहिती सापडली</span>
@@ -379,7 +385,7 @@
     </div>
     <div class="wiz-nav">
       <button type="button" class="wiz-btn-prev" onclick="addCurrentToCart()">🛒 कार्टमध्ये जोडा</button>
-      <button id="btnWizStep1Next" type="button" class="wiz-btn-next" onclick="nextWizardStep(2)">पुढे: कागदपत्रे अपलोड →</button>
+      <button id="btnWizStep1Next" type="button" class="wiz-btn-next" onclick="nextWizardStep(2)">पुढे: कागदपत्रे →</button>
     </div>
     </div>
 
@@ -388,10 +394,10 @@
         <input id="chkPortalAutoScan" type="checkbox" checked style="width:auto;margin:0;" /> ✨ स्पष्ट स्कॅन मोड (अंधुक फोटो आपोआप उजळ व स्पष्ट करा)
       </label>
       <div id="portalDeclBox" class="hid" style="background:#FFFBEB;border:1.5px dashed #F59E0B;border-radius:11px;padding:8px 10px;margin-bottom:8px;">
-        <div style="font-size:11.5px;font-weight:900;color:#92400E;margin-bottom:5px;">📝 भरलेले स्वयंघोषणापत्र (Self-Declaration) थेट डाउनलोड करा किंवा अर्जासोबत जोडा:</div>
+        <div style="font-size:11.5px;font-weight:900;color:#92400E;margin-bottom:5px;">📝 स्वयंघोषणापत्र तयार करा किंवा जोडा:</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="cat" style="background:#0b2543;color:#FFF;border-color:#0b2543;font-size:11px;" onclick="buildCustomerPortalDecl('download')">⬇️ घोषणापत्र डाउनलोड करा</button>
-          <button type="button" class="cat" style="background:#15803D;color:#FFF;border-color:#15803D;font-size:11px;" onclick="buildCustomerPortalDecl('attach')">📎 घोषणापत्र थेट जोडा</button>
+          <button type="button" class="cat" style="background:#0b2543;color:#FFF;border-color:#0b2543;font-size:11px;" onclick="buildCustomerPortalDecl('download')">⬇️ डाउनलोड</button>
+          <button type="button" class="cat" style="background:#15803D;color:#FFF;border-color:#15803D;font-size:11px;" onclick="buildCustomerPortalDecl('attach')">📎 अर्जात जोडा</button>
         </div>
         <div id="portalDeclMsg" style="font-size:11px;font-weight:800;color:#15803D;margin-top:4px;"></div>
       </div>
@@ -402,12 +408,12 @@
         <div id="passWrap"><label>PDF पासवर्ड (असल्यास)</label><input id="cPass" placeholder="e-Aadhaar / e-PAN पासवर्ड" /></div>
       </div>
       <div id="noDocsNeededNote" class="hid" style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:11px;padding:12px;font-size:12.5px;font-weight:800;color:#1E40AF;text-align:start;line-height:1.45;">
-        ✅ या सेवेसाठी अतिरिक्त कागदपत्र अपलोड आवश्यक नाही — थेट पुढील पेमेंट स्टेपवर जा!
+        ✅ अतिरिक्त कागदपत्र आवश्यक नाही — थेट पेमेंट करा.
       </div>
       <div class="wiz-nav">
         <button type="button" class="wiz-btn-prev" onclick="setWizardStep(1)">← मागे</button>
         <button type="button" class="wiz-btn-prev" onclick="addCurrentToCart()">🛒 कार्ट</button>
-        <button type="button" class="wiz-btn-next" onclick="nextWizardStep(3)">पुढे: पेमेंट व पाठवा →</button>
+        <button type="button" class="wiz-btn-next" onclick="nextWizardStep(3)">पुढे: पेमेंट →</button>
       </div>
     </div>
 
@@ -415,7 +421,7 @@
     <div id="wizSummaryBox" style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12px;font-weight:800;color:#0F172A;"></div>
 
     <div id="payGateBox" style="margin-top:12px;border:1.5px solid #16A34A;background:#F0FDF4;border-radius:12px;padding:10px 11px;">
-      <div style="font-weight:900;color:#166534;font-size:13px;margin-bottom:4px;">💳 पेमेंट पडताळणी (Payment Verification) *</div>
+      <div style="font-weight:900;color:#166534;font-size:13px;margin-bottom:4px;">💳 पेमेंट पडताळणी *</div>
       <div style="font-size:11px;color:#B91C1C;font-weight:800;margin-bottom:6px;">⚠️ Payment Failed / Insufficient Funds असल्यास ऑर्डर स्वीकारली जाणार नाही!</div>
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
         <input id="cCouponIn" placeholder="🎟️ ऑफर कूपन कोड (असल्यास)" style="margin:0;flex:1;padding:7px 9px;font-size:12px;" />
@@ -430,7 +436,7 @@
         <button id="pmUpiBtn" type="button" class="tab" onclick="setPayMode('upi')">📷 UPI QR / GPay (०% फी)</button>
       </div>
       <div id="rzpInfoBox" class="hid" style="background:#EFF6FF;border:1.5px solid #93C5FD;border-radius:10px;padding:9px 10px;font-size:12px;color:#1E3A8A;margin-bottom:8px;">
-        <b>⚡ त्वरित ऑटो-व्हेरिफाय पेमेंट (Razorpay):</b> खालील बटण दाबून <b>UPI QR, PhonePe, GPay, Card किंवा NetBanking</b> ने पेमेंट करा. यशस्वी होताच ऑर्डर आपोआप सबमिट होईल (UTR / स्क्रीनशॉट अपलोडची गरज नाही).
+        <b>⚡ Razorpay ऑटो-व्हेरिफाय:</b> UPI, Card किंवा NetBanking ने पेमेंट करा. पेमेंट होताच ऑर्डर आपोआप सबमिट होईल.
       </div>
       <div id="upiManualBox">
         <div id="upiQrCard" style="background:#FFF;border:1.5px solid #CBD5E1;border-radius:12px;padding:10px;text-align:center;margin-bottom:8px;">
@@ -443,7 +449,7 @@
           </div>
           <div id="upiQrCopyMsg" style="font-size:11px;font-weight:800;color:#15803D;margin-top:4px;"></div>
         </div>
-        <a id="upiBtn" class="btn btn-pay" href="#" style="margin-top:4px;background:#1D4ED8;" onclick="onUpiPayClick()">💳 १) GPay / PhonePe अ‍ॅपने ₹50 पेमेंट करा</a>
+        <a id="upiBtn" class="btn btn-pay" href="#" style="margin-top:4px;background:#1D4ED8;" onclick="onUpiPayClick()">💳 GPay / PhonePe ने ₹50 भरा</a>
         <label>UPI UTR / Transaction ID (अचूक १२ अंक) *</label>
         <input id="cUtr" inputmode="numeric" maxlength="25" placeholder="यशस्वी पेमेंटचा १२ अंकी UTR क्र. (उदा. 436312345678)" />
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-2px 0 6px;">
@@ -457,37 +463,37 @@
         <div id="payProofSlotWrap" style="margin-top:6px;"></div>
         <label style="display:flex;align-items:flex-start;gap:6px;font-size:11px;margin-top:8px;color:#1E293B;">
           <input id="chkPayOk" type="checkbox" style="width:auto;margin-top:2px;" />
-          <span>माझे पेमेंट यशस्वी (Paid) झाले आहे. Payment Failed असल्यास ऑर्डर रद्द होईल हे मला मान्य आहे.</span>
+          <span>माझे पेमेंट यशस्वी झाले आहे. पेमेंट फेल झाल्यास ऑर्डर रद्द होईल हे मान्य आहे.</span>
         </label>
       </div>
-      <button id="paySubmitBtn" class="btn btn-pay" onclick="payAndSubmit()">✅ २) पेमेंटसह ऑर्डर सबमिट करा</button>
+      <button id="paySubmitBtn" class="btn btn-pay" onclick="payAndSubmit()">✅ ऑर्डर सबमिट करा</button>
     </div>
     <div class="wiz-nav" style="margin-top:8px;">
-      <button type="button" class="wiz-btn-prev" style="width:100%;" onclick="setWizardStep(2)">← मागे: कागदपत्रे तपासा</button>
+      <button type="button" class="wiz-btn-prev" style="width:100%;" onclick="setWizardStep(2)">← कागदपत्रे</button>
     </div>
     </div>
     <div id="errBox" role="alert" style="color:var(--error);font-weight:800;margin-top:8px;font-size:13px;"></div>
   </div>
   <div id="doneBox" class="ok" style="text-align:center;">
     <div style="display:inline-block;background:#DCFCE7;color:#15803D;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:900;margin-bottom:4px;">✅ डिजिटल कन्फर्म तिकीट</div>
-    <h3 style="margin:2px 0;">ऑर्डर व पेमेंट नोंदवले गेले!</h3>
+    <h3 style="margin:2px 0;">ऑर्डर नोंदवली</h3>
     <div id="tkOut" style="font-size:30px;font-weight:900;margin:6px 0;color:#0b2543;"></div>
     <div id="doneSvcMeta" style="font-size:12px;font-weight:800;color:#334155;margin-bottom:8px;"></div>
     <canvas id="doneTicketQrCanvas" width="136" height="136" style="display:block;margin:0 auto 8px;border:1.5px solid #86EFAC;border-radius:10px;background:#FFF;"></canvas>
-    <p style="font-size:12px;max-width:460px;margin:8px auto;text-align:start;line-height:1.45;">तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
+    <p style="font-size:12px;max-width:460px;margin:8px auto;text-align:start;line-height:1.45;">सेवा पूर्ण होताच WhatsApp वर येईल. खालील बटणावरून स्टेटस व PDF तपासा.</p>
     <div id="doneReferralStrip" class="hid" style="margin:8px auto 4px;padding:9px 11px;border-radius:10px;background:#FEF3C7;border:1.5px dashed #F59E0B;max-width:460px;font-size:12px;font-weight:800;color:#92400E;text-align:start;line-height:1.45;">
-      🎁 तुमचा रेफरल कोड: <b id="doneRefCodeTxt" style="color:#0b2543;"></b> — मित्राला शेअर केल्यास त्याला ₹१५ सूट व तुम्हाला ₹२० बक्षीस!
-      <button type="button" class="cat act" style="margin-top:5px;" onclick="shareMyReferralCode()">📲 WhatsApp वर कोड शेअर करा</button>
+      🎁 तुमचा रेफरल कोड: <b id="doneRefCodeTxt" style="color:#0b2543;"></b> — मित्राला ₹१५ सूट व तुम्हाला ₹२० बक्षीस.
+      <button type="button" class="cat act" style="margin-top:5px;" onclick="shareMyReferralCode()">📲 कोड शेअर करा</button>
     </div>
-    <button type="button" onclick="setPortalPage('track', tkOut.textContent.split(',')[0].replace('#','').trim())" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 ऑर्डर स्टेटस / पावती / डाउनलोड</button>
-    <button type="button" onclick="sharePortalReferral()" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-weight:900;cursor:pointer;">📲 मित्राला पोर्टल शेअर करा</button>
-    <button type="button" onclick="showServiceListPage(true)" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#0b2543;color:#FFF;font-weight:900;cursor:pointer;">📝 नवीन सेवा निवडा</button>
+    <button type="button" onclick="setPortalPage('track', tkOut.textContent.split(',')[0].replace('#','').trim())" style="margin-top:8px;padding:9px 16px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 स्टेटस व PDF</button>
+    <button type="button" onclick="sharePortalReferral()" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-weight:900;cursor:pointer;">📲 शेअर करा</button>
+    <button type="button" onclick="showServiceListPage(true)" style="margin-top:8px;padding:9px 14px;border:none;border-radius:10px;background:#0b2543;color:#FFF;font-weight:900;cursor:pointer;">📝 नवीन अर्ज</button>
   </div>
   </div>
 
   <div id="trackPageWrap" class="card hid">
-    <h3 style="margin:0 0 6px;color:#1D4ED8;">🔍 ऑर्डर स्टेटस व तयार PDF डाउनलोड</h3>
-    <p style="font-size:12px;color:#475569;margin:0 0 8px;">तुमचा १० अंकी WhatsApp मोबाईल नंबर किंवा टोकन क्रमांक (उदा. <b>WEB-100</b>) टाका:</p>
+    <h3 style="margin:0 0 6px;color:#1D4ED8;">🔍 ऑर्डर ट्रॅक करा</h3>
+    <p style="font-size:12px;color:#475569;margin:0 0 8px;">१० अंकी मोबाईल क्र. किंवा टोकन (उदा. <b>WEB-100</b>) टाका:</p>
     <div style="display:flex;gap:6px;">
       <input id="trackQIn" placeholder="मोबाईल क्र. किंवा WEB-100" style="flex:1;" />
       <button type="button" onclick="runTrackSearch()" style="flex:0 0 auto;padding:0 14px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 शोधा</button>
@@ -3248,7 +3254,7 @@ function render() {
   const act = getActiveCard();
   if (act) {
     if (typeof btnWizStep1Next !== "undefined") {
-      btnWizStep1Next.textContent = serviceNeedsStep2(act) ? "पुढे: कागदपत्रे अपलोड →" : "पुढे: पेमेंट व पाठवा →";
+      btnWizStep1Next.textContent = serviceNeedsStep2(act) ? "पुढे: कागदपत्रे →" : "पुढे: पेमेंट →";
     }
     selCardTitle.textContent = `${window.__PORTAL_LANG === "en" ? "Selected Service" : "निवडलेली सेवा"}: ${act.ic} ${_cardLbl(act)} (₹${act.rate})`;
     const subs = Array.isArray(SEL.subOpts) ? SEL.subOpts : [];

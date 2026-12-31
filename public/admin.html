@@ -51,7 +51,7 @@
   <div class="top">
     <div>
       <div id="topTitle" style="font-size:17px;font-weight:900;">🖥️ PARTH ONLINE SEVA • Admin Panel</div>
-      <div style="font-size:12px;opacity:0.9;">ऑनलाईन वेबसाइट ऑर्डर्स, दस्तऐवज डाउनलोड व कस्टमर पीडीएफ अपलोड</div>
+      <div style="font-size:12px;opacity:0.9;">ऑर्डर्स, कागदपत्रे व तयार PDF व्यवस्थापन</div>
     </div>
     <div style="display:flex;gap:6px;">
       <a class="btn" href="/" style="background:rgba(255,255,255,0.2);color:#FFF;border-color:rgba(255,255,255,0.35);">🌐 पोर्टल पहा</a>
@@ -61,8 +61,8 @@
 
   <div class="wrap">
     <div id="loginBox" class="card" style="max-width:400px;margin:40px auto;">
-      <h3 style="margin:0 0 8px;color:#1D4ED8;">🔐 दुकानदार लॉगिन (Shop Sync PIN)</h3>
-      <p style="font-size:13px;color:#475569;margin:0 0 10px;">वेबसाइटवरील ऑर्डर्स पाहण्यासाठी तुमचा <b>SHOP_PIN</b> (उदा. 4321) टाका:</p>
+      <h3 style="margin:0 0 8px;color:#1D4ED8;">🔐 Admin लॉगिन</h3>
+      <p style="font-size:13px;color:#475569;margin:0 0 10px;">ऑर्डर्स पाहण्यासाठी तुमचा <b>SHOP_PIN</b> टाका:</p>
       <input id="pinIn" type="password" class="inp" placeholder="Shop PIN टाका" onkeydown="if(event.key==='Enter')login()" />
       <button class="btn btn-p" style="width:100%;justify-content:center;margin-top:10px;padding:11px;" onclick="login()">🔓 Admin उघडा</button>
       <div id="loginErr" style="color:#B91C1C;font-size:12px;font-weight:800;margin-top:8px;"></div>
@@ -78,12 +78,12 @@
 
       <div class="tabs">
         <button class="tab act" id="tOrd" onclick="showTab('orders')">⚡ ऑर्डर्स</button>
-        <button class="tab" id="tRep" onclick="showTab('rep')">📊 नफा / कमिशन / गाव कॅम्प</button>
-        <button class="tab" id="tCfg" onclick="showTab('cfg')">🏪 दुकान व बॅनर सेटिंग्ज</button>
+        <button class="tab" id="tRep" onclick="showTab('rep')">📊 हिशोब व कॅम्प</button>
+        <button class="tab" id="tCfg" onclick="showTab('cfg')">🏪 सेटिंग्ज</button>
         <button class="tab" onclick="loadOrders()">🔄 रिफ्रेश</button>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <label style="font-size:12px;font-weight:900;color:#1E3A8A;display:flex;align-items:center;gap:5px;"><input id="chkAdminAutoPoll" type="checkbox" checked style="width:auto;" /> 🔔 Auto-Alert (दर १० सेकंदांनी नवीन ऑर्डर तपासणी + आवाज)</label>
+        <label style="font-size:12px;font-weight:900;color:#1E3A8A;display:flex;align-items:center;gap:5px;"><input id="chkAdminAutoPoll" type="checkbox" checked style="width:auto;" /> 🔔 नवीन ऑर्डर अलर्ट (दर १० से. + आवाज)</label>
         <a class="btn" href="/?mode=print" target="_blank" style="background:#EFF6FF;color:#1D4ED8;font-size:11.5px;">🖨️ ग्राहक Scan &amp; Print लिंक</a>
       </div>
       <div id="admNewOrdAlert" class="hid" style="background:#ECFDF5;border:2px solid #16A34A;border-radius:12px;padding:10px 12px;margin-bottom:10px;display:none;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"></div>
@@ -116,12 +116,12 @@
         <div class="card" id="repVilCard">🏘️ गाव-निहाय कॅम्प सारांश लोड होत आहे...</div>
         <div class="card" id="repLeadsCard">📞 मोफत कॉल-बॅक व कागदपत्र तपासणी लीड्स लोड होत आहेत...</div>
         <div class="card">
-          <h3 style="margin:0 0 8px;color:#0b2543;">🏫 शाळा/कॅम्प बल्क CSV अपलोड व ✈️ Telegram क्लाउड बॅकअप</h3>
+          <h3 style="margin:0 0 8px;color:#0b2543;">🏫 बल्क CSV व बॅकअप</h3>
           <div style="font-size:12px;color:#475569;margin-bottom:6px;">CSV फॉरमॅट (प्रत्येक ओळ): <code>नाव,मोबाईल,सेवा(income/farmercard),दर,जिल्हा,तालुका,गाव,गट क्र.,आधार</code></div>
           <textarea id="bulkCsvIn" class="inp" rows="3" placeholder="सुनील देवकर,9503974005,farmercard,50,सांगली,वाळवा,काळमवाडी,114/2,570233821626"></textarea>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-            <button type="button" class="btn btn-p" onclick="submitBulkCsvOrders()">📥 सर्व बल्क ऑर्डर्स जोडा</button>
-            <button type="button" class="btn btn-g" onclick="triggerTgBackup()">✈️ Telegram क्लाउड बॅकअप पाठवा</button>
+            <button type="button" class="btn btn-p" onclick="submitBulkCsvOrders()">📥 बल्क जोडा</button>
+            <button type="button" class="btn btn-g" onclick="triggerTgBackup()">✈️ Telegram बॅकअप</button>
             <a class="btn" href="/card" target="_blank">🪪 डिजिटल कार्ड (/card)</a>
             <a class="btn" href="/display" target="_blank">📺 लाईव्ह टीव्ही डिस्प्ले</a>
           </div>
@@ -132,10 +132,10 @@
       <div id="paneCfg" class="hid">
         <div class="card">
           <div id="cloudDbBanner" style="padding:8px 10px;border-radius:10px;font-size:12px;font-weight:800;margin-bottom:10px;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;">☁️ Cloud Database: तपासत आहे...</div>
-          <h3 style="margin:0 0 10px;color:#1D4ED8;">🏪 दुकान माहिती व योजना बॅनर (Live Update)</h3>
+          <h3 style="margin:0 0 10px;color:#1D4ED8;">🏪 दुकान व बॅनर माहिती</h3>
           <label style="font-size:12px;font-weight:800;">दुकानाचे नाव</label><input id="mShop" class="inp" />
-          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">📢 वरती दिसणारी योजना / सूचना पट्टी (Banner)</label><input id="mBanner" class="inp" />
-          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">🏖️ सुट्टी / तातडीची सूचना पट्टी (रिकामी ठेवल्यास दिसणार नाही)</label><input id="mHoliday" class="inp" placeholder="उदा. आज केंद्र बंद आहे / सर्व्हर देखभाल सुरू आहे" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">📢 सूचना बॅनर</label><input id="mBanner" class="inp" />
+          <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">🏖️ सुट्टी सूचना (ऐच्छिक)</label><input id="mHoliday" class="inp" placeholder="उदा. आज केंद्र बंद आहे / सर्व्हर देखभाल सुरू आहे" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">UPI ID</label><input id="mUpi" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">संपर्क / WhatsApp नंबर (१० अंक)</label><input id="mPhone" class="inp" />
           <label style="font-size:12px;font-weight:800;margin-top:8px;display:block;">दुकानाचा पत्ता</label><input id="mAddr" class="inp" />
