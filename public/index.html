@@ -1378,46 +1378,75 @@ function scrollToOrderForm() {
     formCard?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }
 }
+let __lastListScrollY = 0;
 function openServicePage(pushHist = true) {
-  PORTAL_PARTIAL_DOCS = false;
-  ORDER_SUBPAGE = "form";
-  if (typeof errBox !== "undefined") errBox.textContent = "";
-  if (typeof qtoolsBar !== "undefined") qtoolsBar.className = "qtools hid";
-  if (typeof homeSubHint !== "undefined") homeSubHint.className = "sub hid";
-  if (typeof svcListPage !== "undefined") svcListPage.className = "hid";
-  if (typeof doneBox !== "undefined") doneBox.style.display = "none";
-  if (typeof formCard !== "undefined") {
-    formCard.className = "card";
-    formCard.style.display = "block";
-  }
-  const lastP = loadCustProfiles().__last__;
-  if (lastP && typeof cName !== "undefined" && !cName.value.trim() && typeof custAutoFillBanner !== "undefined") {
-    custAutoFillBanner.style.display = "flex";
-    custAutoFillTxt.textContent = `✨ ${lastP.name} (${lastP.mob})`;
-  } else if (typeof custAutoFillBanner !== "undefined") {
-    custAutoFillBanner.style.display = "none";
-  }
-  setWizardStep(1);
-  if (pushHist && typeof history !== "undefined" && history.pushState && SEL?.id) {
-    const h = "#apply-" + SEL.id;
-    if (location.hash !== h) {
-      try { history.pushState({ page: "form", id: SEL.id }, "", h); } catch {}
+  __lastListScrollY = window.scrollY || 0;
+  const srcTile = (typeof cardsGrid !== "undefined" && SEL?.id) ? cardsGrid.querySelector(".tile.sel .ic-wrap") : null;
+  if (srcTile) srcTile.style.viewTransitionName = "pm-svc-hero";
+  const applyOpen = () => {
+    if (srcTile) srcTile.style.viewTransitionName = "";
+    if (typeof selCardTitle !== "undefined") selCardTitle.style.viewTransitionName = "pm-svc-hero";
+    PORTAL_PARTIAL_DOCS = false;
+    ORDER_SUBPAGE = "form";
+    if (typeof errBox !== "undefined") errBox.textContent = "";
+    if (typeof qtoolsBar !== "undefined") qtoolsBar.className = "qtools hid";
+    if (typeof homeSubHint !== "undefined") homeSubHint.className = "sub hid";
+    if (typeof svcListPage !== "undefined") svcListPage.className = "hid";
+    if (typeof doneBox !== "undefined") doneBox.style.display = "none";
+    if (typeof formCard !== "undefined") {
+      formCard.className = "card";
+      formCard.style.display = "block";
     }
+    const lastP = loadCustProfiles().__last__;
+    if (lastP && typeof cName !== "undefined" && !cName.value.trim() && typeof custAutoFillBanner !== "undefined") {
+      custAutoFillBanner.style.display = "flex";
+      custAutoFillTxt.textContent = `✨ ${lastP.name} (${lastP.mob})`;
+    } else if (typeof custAutoFillBanner !== "undefined") {
+      custAutoFillBanner.style.display = "none";
+    }
+    setWizardStep(1);
+    if (pushHist && typeof history !== "undefined" && history.pushState && SEL?.id) {
+      const h = "#apply-" + SEL.id;
+      if (location.hash !== h) {
+        try { history.pushState({ page: "form", id: SEL.id }, "", h); } catch {}
+      }
+    }
+    try { window.scrollTo?.({ top: 0, behavior: "instant" }); } catch {}
+  };
+  if (window.PortalMotion?.withViewTransition) {
+    const vt = window.PortalMotion.withViewTransition(applyOpen);
+    if (vt && vt.finished) vt.finished.finally(() => { if (typeof selCardTitle !== "undefined") selCardTitle.style.viewTransitionName = ""; });
+    else if (typeof selCardTitle !== "undefined") setTimeout(() => { selCardTitle.style.viewTransitionName = ""; }, 50);
+  } else {
+    applyOpen();
   }
-  try { window.scrollTo?.({ top: 0, behavior: "smooth" }); } catch {}
 }
 function showServiceListPage(clearHash = true) {
-  ORDER_SUBPAGE = "list";
-  if (typeof qtoolsBar !== "undefined") qtoolsBar.className = "qtools";
-  if (typeof homeSubHint !== "undefined") homeSubHint.className = "sub";
-  if (typeof svcListPage !== "undefined") svcListPage.className = "";
-  if (typeof formCard !== "undefined") formCard.className = "card hid";
-  if (typeof doneBox !== "undefined") doneBox.style.display = "none";
-  if (clearHash && typeof history !== "undefined" && history.replaceState && String(location.hash || "").startsWith("#apply-")) {
-    try { history.replaceState({ page: "list" }, "", location.pathname + location.search); } catch {}
+  const applyBack = () => {
+    if (typeof selCardTitle !== "undefined") selCardTitle.style.viewTransitionName = "pm-svc-hero";
+    ORDER_SUBPAGE = "list";
+    if (typeof qtoolsBar !== "undefined") qtoolsBar.className = "qtools";
+    if (typeof homeSubHint !== "undefined") homeSubHint.className = "sub";
+    if (typeof svcListPage !== "undefined") svcListPage.className = "";
+    if (typeof formCard !== "undefined") formCard.className = "card hid";
+    if (typeof doneBox !== "undefined") doneBox.style.display = "none";
+    if (typeof selCardTitle !== "undefined") selCardTitle.style.viewTransitionName = "";
+    const dstTile = (typeof cardsGrid !== "undefined" && SEL?.id) ? cardsGrid.querySelector(".tile.sel .ic-wrap") : null;
+    if (dstTile) dstTile.style.viewTransitionName = "pm-svc-hero";
+    if (clearHash && typeof history !== "undefined" && history.replaceState && String(location.hash || "").startsWith("#apply-")) {
+      try { history.replaceState({ page: "list" }, "", location.pathname + location.search); } catch {}
+    }
+    updateStickyBar();
+    try { window.scrollTo?.({ top: __lastListScrollY || 0, behavior: "instant" }); } catch {}
+  };
+  if (window.PortalMotion?.withViewTransition) {
+    const vt = window.PortalMotion.withViewTransition(applyBack);
+    const clearDst = () => { const d = typeof cardsGrid !== "undefined" ? cardsGrid.querySelector(".tile .ic-wrap[style*='view-transition-name']") : null; if (d) d.style.viewTransitionName = ""; };
+    if (vt && vt.finished) vt.finished.finally(clearDst);
+    else setTimeout(clearDst, 50);
+  } else {
+    applyBack();
   }
-  updateStickyBar();
-  try { window.scrollTo?.({ top: 0, behavior: "smooth" }); } catch {}
 }
 function updateStickyBar() {
   if (typeof stickyJumpBar === "undefined") return;

@@ -2561,6 +2561,20 @@ const server = http.createServer(async (req, res) => {
       return res.end(js);
     }
 
+    if (req.method === "GET" && u.pathname === "/portal_motion.js") {
+      const pmj = path.join(__dirname, "public", "portal_motion.js");
+      const js = fs.existsSync(pmj) ? fs.readFileSync(pmj) : Buffer.from("");
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Content-Length": js.length });
+      return res.end(js);
+    }
+
+    if (req.method === "GET" && u.pathname === "/portal_motion.css") {
+      const pmc = path.join(__dirname, "public", "portal_motion.css");
+      const css = fs.existsSync(pmc) ? fs.readFileSync(pmc) : Buffer.from("");
+      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "X-Content-Type-Options": "nosniff", "Content-Length": css.length });
+      return res.end(css);
+    }
+
     if (req.method === "GET" && (u.pathname === "/pdfjs/pdf.min.mjs" || u.pathname === "/pdfjs/pdf.worker.min.mjs")) {
       const fn = u.pathname.endsWith("worker.min.mjs") ? "pdf.worker.min.mjs" : "pdf.min.mjs";
       const fp = path.join(__dirname, "public", "pdfjs", fn);
