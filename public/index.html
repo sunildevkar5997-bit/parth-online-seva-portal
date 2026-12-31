@@ -3479,6 +3479,7 @@ function getCurrentAttachments() {
   return list;
 }
 
+let __activeClientOrderId = "";
 async function sendFinalOrder(extra = {}) {
   const act = getActiveCard();
   const name = cName.value.trim(), mob = cMob.value.replace(/\D/g, "").slice(-10);
@@ -3494,27 +3495,41 @@ async function sendFinalOrder(extra = {}) {
     village: lf.village, searchBy: lf.searchBy, docNo: lf.query,
     gatNo: `${lf.village}, ता. ${lf.taluka}, जि. ${lf.district}`
   } : (sch && sch.customForm ? collectDynServiceFields(act, allProofs) : collectStaticFallbackDetails(act, mob, allProofs));
-  if (isLand) {
-    details.partialDocs = !!PORTAL_PARTIAL_DOCS;
-  } else {
-    details.partialDocs = !!PORTAL_PARTIAL_DOCS;
+  details.partialDocs = !!PORTAL_PARTIAL_DOCS;
+  if (!__activeClientOrderId) {
+    __activeClientOrderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
   }
-  const res = await fetch("/api/submit-order", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: getPayableRate(act), couponCode: COUPON.code || "",
-      useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked),
-      customerName: name, mobile: mob,
-      password: cPass.value.trim(), utr: cUtr.value.trim(),
-      fileName: atts.map((a) => a.name).join(", "),
-      mime: first.mime || "", dataUrl: first.dataUrl || "",
-      payProofUrl: PAY_PROOF ? PAY_PROOF.dataUrl : "",
-      attachments: atts, details, ...extra
-    })
-  });
-  const j = await res.json();
+  const doSubmit = async () => {
+    const res = await fetch("/api/submit-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientOrderId: __activeClientOrderId,
+        requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: getPayableRate(act), couponCode: COUPON.code || "",
+        useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked),
+        customerName: name, mobile: mob,
+        password: cPass.value.trim(), utr: cUtr.value.trim(),
+        fileName: atts.map((a) => a.name).join(", "),
+        mime: first.mime || "", dataUrl: first.dataUrl || "",
+        payProofUrl: PAY_PROOF ? PAY_PROOF.dataUrl : "",
+        attachments: atts, details, ...extra
+      })
+    });
+    return res.json();
+  };
+  let j;
+  try {
+    j = window.PortalMotion?.runButtonProgress
+      ? await window.PortalMotion.runButtonProgress(paySubmitBtn, doSubmit)
+      : await doSubmit();
+  } catch (err) {
+    errBox.textContent = err?.message || "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा.";
+    paySubmitBtn.disabled = false;
+    return;
+  }
+  if (!j || j.skipped) return;
   if (j.ok) {
+    __activeClientOrderId = "";
     try { localStorage.removeItem("parth_form_draft_v1"); } catch {}
     saveCustProfile(name, mob, details.aadhaarNo || cAadhaar.value.replace(/\D/g, ""), details.linkedMobile || cLinkedMob.value.replace(/\D/g, "").slice(-10), details.address || cAddr.value.trim(), { district: details.district || "", taluka: details.taluka || "", village: details.village || "", pincode: details.pincode || "" });
     try {
@@ -3522,16 +3537,19 @@ async function sendFinalOrder(extra = {}) {
       prev.unshift({ token: j.token, label: act.lbl, ts: Date.now() });
       localStorage.setItem("parth_recent_tokens_v1", JSON.stringify(prev.slice(0, 5)));
     } catch {}
-    formCard.style.display = "none";
-    doneBox.style.display = "block";
-    tkOut.textContent = "#" + j.token;
-    if (typeof doneSvcMeta !== "undefined") doneSvcMeta.textContent = `${act.lbl} • 👤 ${name} • ₹${getPayableRate(act)}`;
-    if (typeof doneTicketQrCanvas !== "undefined" && typeof drawQrOnCanvas === "function") {
-      const qctx = doneTicketQrCanvas.getContext("2d");
-      drawQrOnCanvas(qctx, `${location.origin}/track?q=${encodeURIComponent(j.token)}`, 0, 0, 136);
-    }
-    updateStickyBar();
+    setTimeout(() => {
+      formCard.style.display = "none";
+      doneBox.style.display = "block";
+      tkOut.textContent = "#" + j.token;
+      if (typeof doneSvcMeta !== "undefined") doneSvcMeta.textContent = `${act.lbl} • 👤 ${name} • ₹${getPayableRate(act)}`;
+      if (typeof doneTicketQrCanvas !== "undefined" && typeof drawQrOnCanvas === "function") {
+        const qctx = doneTicketQrCanvas.getContext("2d");
+        drawQrOnCanvas(qctx, `${location.origin}/track?q=${encodeURIComponent(j.token)}`, 0, 0, 136);
+      }
+      updateStickyBar();
+    }, window.PortalMotion?.reduced?.() ? 100 : 420);
   } else {
+    if (!j.duplicate) __activeClientOrderId = "";
     errBox.textContent = j.error || "सबमिट करताना त्रुटी";
     paySubmitBtn.disabled = false;
   }

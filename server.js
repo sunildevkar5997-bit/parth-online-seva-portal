@@ -1927,6 +1927,28 @@ function sendJson(res, status, obj) {
 }
 
 const PENDING_RZP_ORDERS = new Map();
+const IDEMPOTENCY_KEYS = new Map();
+function claimIdempotencyKey(raw) {
+  const k = String(raw || "").trim().slice(0, 80);
+  if (!k || k.length < 8) return { key: "", ok: true };
+  const now = Date.now();
+  if (IDEMPOTENCY_KEYS.size > 1000) {
+    for (const [id, v] of IDEMPOTENCY_KEYS.entries()) {
+      if (now - v.ts > 24 * 60 * 60 * 1000) IDEMPOTENCY_KEYS.delete(id);
+    }
+  }
+  const existing = IDEMPOTENCY_KEYS.get(k);
+  if (existing && now - existing.ts <= 24 * 60 * 60 * 1000) {
+    return { key: k, ok: false, existing };
+  }
+  IDEMPOTENCY_KEYS.set(k, { state: "pending", ts: now, token: "" });
+  return { key: k, ok: true };
+}
+function finishIdempotencyKey(key, ok, token = "") {
+  if (!key) return;
+  if (ok) IDEMPOTENCY_KEYS.set(key, { state: "done", ts: Date.now(), token });
+  else IDEMPOTENCY_KEYS.delete(key);
+}
 const AUTH_FAIL_MAP = new Map();
 function getClientIp(req) {
   const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
@@ -3323,17 +3345,24 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/submit-order") {
       const body = await readJsonBody(req);
+      const idem = claimIdempotencyKey(body.clientOrderId);
+      if (!idem.ok) {
+        const tokTxt = idem.existing?.token ? ` (#${idem.existing.token})` : "";
+        return sendJson(res, 409, { ok: false, duplicate: true, token: idem.existing?.token || "", error: `ही ऑर्डर आधीच नोंदवली गेली आहे${tokTxt}.` });
+      }
+      const sendErr = (st, obj) => { finishIdempotencyKey(idem.key, false); return sendJson(res, st, obj); };
+      try {
       const isScanPrint = body.cardType === "scan_print";
       const cardsNow = getEffectiveCards();
       const card = isScanPrint
         ? { id: "scan_print", lbl: "🖨️ झटपट प्रिंट / झेरॉक्स", rate: Number(DB.meta.printBwRate) || 2 }
         : cardsNow.find((c) => c.id === body.cardType);
-      if (!card) return sendJson(res, 400, { ok: false, error: "अवैध सेवा निवडली आहे." });
+      if (!card) return sendErr(400, { ok: false, error: "अवैध सेवा निवडली आहे." });
       const sub = !isScanPrint && Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
       let effRate = 0, baseRate = 0, discount = 0, couponCode = "", calcRefMob = "", calcLoyaltyUsed = 0;
       if (isScanPrint) {
         const spChk = validateScanPrintSpec(body.details?.printSpec);
-        if (!spChk.ok) return sendJson(res, 400, { ok: false, error: spChk.error });
+        if (!spChk.ok) return sendErr(400, { ok: false, error: spChk.error });
         effRate = spChk.rate;
         baseRate = effRate;
       } else {
@@ -3428,17 +3457,29 @@ const server = http.createServer(async (req, res) => {
         DB.loyaltyPoints[mob] = Math.max(0, (Number(DB.loyaltyPoints[mob]) || 0) - calcLoyaltyUsed);
       }
       await saveDb();
+      finishIdempotencyKey(idem.key, true, token);
       notifyOwnerWhatsApp(order).catch(() => {});
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(token)}` : `/track?q=${encodeURIComponent(token)}`;
       sendCustomerWa(mob, `नमस्कार ${order.customerName}, *${DB.meta.shop || SHOP_NAME}* कडे तुमचा *${order.cardLabel}* अर्ज (#${token}, ₹${order.rate}) नोंदवला गेला आहे ✅.\n🔍 थेट स्टेटस व PDF डाउनलोड लिंक:\n${trackUrl}`).catch(() => {});
       return sendJson(res, 200, { ok: true, token, id: order.id });
+      } catch (innerErr) {
+        finishIdempotencyKey(idem.key, false);
+        throw innerErr;
+      }
     }
 
     if (req.method === "POST" && u.pathname === "/api/submit-cart") {
       const body = await readJsonBody(req);
+      const idem = claimIdempotencyKey(body.clientOrderId);
+      if (!idem.ok) {
+        const tokTxt = idem.existing?.token ? ` (#${idem.existing.token})` : "";
+        return sendJson(res, 409, { ok: false, duplicate: true, token: idem.existing?.token || "", error: `ही कार्ट ऑर्डर आधीच नोंदवली गेली आहे${tokTxt}.` });
+      }
+      const sendCartErr = (st, obj) => { finishIdempotencyKey(idem.key, false); return sendJson(res, st, obj); };
+      try {
       const items = Array.isArray(body.items) ? body.items.slice(0, 12) : [];
-      if (!items.length) return sendJson(res, 400, { ok: false, error: "कार्ट रिकामा आहे." });
+      if (!items.length) return sendCartErr(400, { ok: false, error: "कार्ट रिकामा आहे." });
       const cardsNow = getEffectiveCards();
       let baseTot = 0;
       for (const it of items) {
@@ -3526,8 +3567,13 @@ const server = http.createServer(async (req, res) => {
         DB.loyaltyPoints[firstMob] = Math.max(0, (Number(DB.loyaltyPoints[firstMob]) || 0) - calc.loyaltyUsed);
       }
       await saveDb();
+      finishIdempotencyKey(idem.key, true, tokens[0] || "");
       notifyOwnerText(`Cart Order ${tokens.join(", ")}`, `🛒 नवीन कार्ट ऑर्डर (${tokens.length} सेवा, ₹${calc.finalRate})!\nटोकन: ${tokens.join(", ")}\nग्राहक: ${items[0]?.customerName} (${items[0]?.mobile})`).catch(() => {});
       return sendJson(res, 200, { ok: true, tokens, token: tokens[0], cartGroupId });
+      } catch (innerErr) {
+        finishIdempotencyKey(idem.key, false);
+        throw innerErr;
+      }
     }
 
     if (req.method === "POST" && u.pathname === "/api/agent/login") {
