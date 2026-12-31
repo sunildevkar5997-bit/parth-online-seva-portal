@@ -1425,7 +1425,7 @@ async function runTrackSearch() {
   trackOut.innerHTML = `<div style="font-size:12px;color:#475569;">⏳ तपासत आहे...</div>`;
   const r = await fetch(`/api/track?q=${encodeURIComponent(q)}`);
   const j = await r.json();
-  if (!j.ok) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">${j.error}</div>`; return; }
+  if (!j.ok) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">${escAttr(j.error)}</div>`; return; }
   if (!j.orders.length) { trackOut.innerHTML = `<div style="color:#64748B;font-size:12px;padding:10px;text-align:center;">कोणतीही ऑर्डर सापडली नाही.</div>`; return; }
   window.LAST_TRACK_LOYALTY = Number(j.loyaltyBonus || 0);
   LAST_TRACK_ORDERS = j.orders;
@@ -1441,15 +1441,15 @@ async function runTrackSearch() {
     const curDet = o.details || {};
     const shareWaTxt = encodeURIComponent(`📄 *${CFG.shop || "PARTH ONLINE SEVA"}* — अर्ज स्टेटस\nटोकन: #${o.token}\nसेवा: ${o.cardLabel}\nस्थिती: ${stLbl}\nट्रॅक लिंक: ${location.origin}/track?q=${encodeURIComponent(o.token)}`);
     return `<div style="border:1px solid #CBD5E1;border-left:4px solid ${col};border-radius:10px;padding:10px;margin-bottom:8px;background:#F8FAFC;">
-      <div style="font-weight:900;font-size:14px;">#${o.token} • ${o.cardLabel} (₹${o.rate})</div>
-      <div style="font-size:12px;margin-top:3px;">👤 ${o.customerName} • <b style="color:${col};">${stLbl}</b></div>
+      <div style="font-weight:900;font-size:14px;">#${escAttr(o.token)} • ${escAttr(o.cardLabel)} (₹${Number(o.rate) || 0})</div>
+      <div style="font-size:12px;margin-top:3px;">👤 ${escAttr(o.customerName)} • <b style="color:${col};">${stLbl}</b></div>
       <div class="trk-steps">
         <div class="trk-step ${s1}">१. अर्ज जमा ✓</div>
         <div class="trk-step ${s2}">२. प्रक्रिया ${s2 === "done" ? "✓" : (s2 === "cur" ? "⚙" : "")}</div>
         <div class="trk-step ${s3}">३. पूर्ण PDF ${s3 === "done" ? "✓" : ""}</div>
         <div class="trk-step ${s4}">४. डिलिव्हरी ${s4 === "done" ? "✓" : ""}</div>
       </div>
-      ${o.statusNote ? `<div style="font-size:12px;color:#1E3A8A;margin-top:3px;">💬 ${o.statusNote}</div>` : ""}
+      ${o.statusNote ? `<div style="font-size:12px;color:#1E3A8A;margin-top:3px;">💬 ${escAttr(o.statusNote)}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="cat" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="downloadPortalReceipt(${idx})">🧾 पावती डाउनलोड</button>
         <button type="button" class="cat" style="background:#ECFDF5;border-color:#6EE7B7;color:#047857;" onclick="downloadTrackBillA4(${idx})">📄 पक्के A4 बिल</button>
@@ -1458,7 +1458,7 @@ async function runTrackSearch() {
       </div>
       ${o.status === "Rejected" ? `<div style="margin-top:8px;padding:10px;border-radius:10px;background:#FEE2E2;border:1.5px solid #EF4444;color:#991B1B;font-size:12px;">
         <b>❌ हा अर्ज नाकारण्यात आला आहे (Order Rejected)</b>
-        ${o.statusNote ? `<div style="margin-top:3px;font-weight:800;">💬 कारण: ${o.statusNote}</div>` : ""}
+        ${o.statusNote ? `<div style="margin-top:3px;font-weight:800;">💬 कारण: ${escAttr(o.statusNote)}</div>` : ""}
         <div style="margin-top:5px;color:#7F1D1D;">कृपया योग्य पेमेंट / स्पष्ट कागदपत्रांसह खालील बटणावरून पुन्हा अर्ज करा किंवा केंद्राशी संपर्क साधा.</div>
       </div>` : ""}
       ${o.status === "Reverted" ? `<div style="margin-top:8px;padding:9px;border-radius:10px;background:#FFF7ED;border:1.5px dashed #F97316;">
@@ -1477,7 +1477,7 @@ async function runTrackSearch() {
         <button type="button" id="trkReBtn_${idx}" class="btn" style="margin:0;padding:8px;font-size:12.5px;background:#EA580C;color:#FFF;" onclick="resubmitTrackOrder(${idx})">📤 दुरुस्त माहिती व कागदपत्र पुन्हा पाठवा</button>
         <div id="trkReMsg_${idx}" style="font-size:11.5px;font-weight:800;margin-top:4px;color:#15803D;"></div>
       </div>` : ""}
-      ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(q)}">⬇️ तयार PDF डाउनलोड करा (${o.readyFileName || "Card.pdf"})</a>` : ""}
+      ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(q)}">⬇️ तयार PDF डाउनलोड करा (${escAttr(o.readyFileName || "Card.pdf")})</a>` : ""}
       <div id="trkFbWrap_${idx}" style="margin-top:8px;padding:9px;border-radius:10px;background:#F0FDF4;border:1px solid #86EFAC;">
         <div style="font-size:11.5px;font-weight:900;color:#166534;margin-bottom:5px;">⭐ आमच्या सेवेला रेटिंग द्या (Feedback):</div>
         <div style="display:flex;gap:5px;margin-bottom:6px;" id="trkStars_${idx}">
@@ -1520,8 +1520,9 @@ async function submitTrackFeedback(idx) {
     });
     const j = await r.json();
     if (j.ok && outEl) {
-      const mapHtml = (stars >= 4 && CFG.mapUrl)
-        ? ` <a target="_blank" href="${CFG.mapUrl}" style="display:inline-block;margin-top:5px;padding:6px 10px;border-radius:8px;background:#1D4ED8;color:#FFF;text-decoration:none;font-weight:900;">🗺️ Google Maps वर ५-स्टार रिव्ह्यू द्या ⭐</a>`
+      const mapUrlSafe = /^https?:\/\//i.test(String(CFG.mapUrl || "")) ? escAttr(CFG.mapUrl) : "";
+      const mapHtml = (stars >= 4 && mapUrlSafe)
+        ? ` <a target="_blank" rel="noopener" href="${mapUrlSafe}" style="display:inline-block;margin-top:5px;padding:6px 10px;border-radius:8px;background:#1D4ED8;color:#FFF;text-decoration:none;font-weight:900;">🗺️ Google Maps वर ५-स्टार रिव्ह्यू द्या ⭐</a>`
         : "";
       outEl.innerHTML = `🙏 तुमच्या ${stars}★ रेटिंगबद्दल धन्यवाद!${mapHtml}`;
     }
@@ -2015,7 +2016,7 @@ function renderPayProof() {
   payProofSlotWrap.innerHTML = `<div class="slot-box ${PAY_PROOF ? "done" : ""}">
     <div class="slot-meta">
       <div class="slot-lbl">💳 पेमेंट यशस्वी (Success) स्क्रीनशॉट *</div>
-      <div class="slot-st">${PAY_PROOF ? `✅ ${PAY_PROOF.name} (${PAY_PROOF.kb} KB)` : "Failed स्क्रीनशॉट चालणार नाही — Paid स्क्रीनशॉट जोडा"}</div>
+      <div class="slot-st">${PAY_PROOF ? `✅ ${escAttr(PAY_PROOF.name)} (${PAY_PROOF.kb} KB)` : "Failed स्क्रीनशॉट चालणार नाही — Paid स्क्रीनशॉट जोडा"}</div>
     </div>
     ${PAY_PROOF ? `<button type="button" class="slot-rm" onclick="rmPayProof()">✕</button>` : ""}
     <label class="slot-btn" style="margin:0;">📁 ${PAY_PROOF ? "बदला" : "जोडा"}<input type="file" accept="image/*,application/pdf" class="hid" onchange="onPickPayProof(this)" /></label>
@@ -2050,11 +2051,11 @@ function renderSlots() {
       return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;">
         ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="" style="cursor:zoom-in;" onclick="previewSlotDoc('${safeKey}',${idx})" />` : ""}
         <div class="slot-meta">
-          <div class="slot-lbl">${s.l}</div>
+          <div class="slot-lbl">${escAttr(s.l)}</div>
           ${selHtml}
-          <div class="slot-st">${f ? `✅ ${f.name} (${f.kb} KB)` : "📷 स्कॅन करा किंवा 📁 फाईल निवडा"}</div>
+          <div class="slot-st">${f ? `✅ ${escAttr(f.name)} (${f.kb} KB)` : "📷 स्कॅन करा किंवा 📁 फाईल निवडा"}</div>
           ${f && f.qrFound ? `<div style="font-size:10.5px;color:#15803D;font-weight:900;margin-top:2px;">🪪 आधार QR मधून फॉर्म माहिती ऑटो-भरली!</div>` : ""}
-          ${f && (f.qualityMsg || f.lowQuality) ? `<div style="font-size:10.5px;color:#B45309;font-weight:800;margin-top:2px;">${f.qualityMsg || "⚠️ हा फोटो खूप लहान/अस्पष्ट वाटतोय — '✂️ क्लीन' किंवा पुन्हा स्कॅन वापरा"}</div>` : ""}
+          ${f && (f.qualityMsg || f.lowQuality) ? `<div style="font-size:10.5px;color:#B45309;font-weight:800;margin-top:2px;">${escAttr(f.qualityMsg || "⚠️ हा फोटो खूप लहान/अस्पष्ट वाटतोय — '✂️ क्लीन' किंवा पुन्हा स्कॅन वापरा")}</div>` : ""}
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
           ${isImg ? `<button type="button" class="slot-btn" style="padding:5px 7px;font-size:11px;" onclick="previewSlotDoc('${safeKey}',${idx})" title="मोठा प्रीव्ह्यू">👁️</button>` : ""}
@@ -3182,8 +3183,8 @@ function render() {
   });
   cardsGrid.innerHTML = vis.length ? vis.map((c) => {
     const isPop = typeof c.popular === "boolean" ? c.popular : POPULAR_IDS.has(c.id);
-    return `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${c.id}', true)">${isPop ? `<span class="pop-tag">${_popTxt}</span>` : ""}<div class="ic-wrap"><span class="ic">${c.ic}</span></div><div class="tile-lbl">${_cardLbl(c)}</div><div class="tile-meta"><span class="pr">₹${c.rate}</span><span class="eta-tag">${_etaLbl(c.id)}</span></div></div>`;
-  }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${SVC_Q.replace(/</g, "")}" साठी कोणतीही सेवा आढळली नाही.</div>`;
+    return `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${escAttr(c.id)}', true)">${isPop ? `<span class="pop-tag">${escAttr(_popTxt)}</span>` : ""}<div class="ic-wrap"><span class="ic">${escAttr(c.ic)}</span></div><div class="tile-lbl">${escAttr(_cardLbl(c))}</div><div class="tile-meta"><span class="pr">₹${Number(c.rate) || 0}</span><span class="eta-tag">${escAttr(_etaLbl(c.id))}</span></div></div>`;
+  }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${escAttr(SVC_Q)}" साठी कोणतीही सेवा आढळली नाही.</div>`;
   const act = getActiveCard();
   if (act) {
     if (typeof btnWizStep1Next !== "undefined") {
@@ -3505,7 +3506,7 @@ function renderPublicReviews(d) {
   if (lst) {
     const arr = Array.isArray(d.recentReviews) ? d.recentReviews : [];
     lst.innerHTML = arr.length
-      ? arr.slice(0, 5).map((rv) => `<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:6px 8px;margin-bottom:4px;font-size:11px;"><b>${"★".repeat(rv.stars || 5)}</b> ${rv.customerName || "ग्राहक"}${rv.cardLabel ? ` (${rv.cardLabel})` : ""}: “${rv.comment}”</div>`).join("")
+      ? arr.slice(0, 5).map((rv) => `<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:6px 8px;margin-bottom:4px;font-size:11px;"><b>${"★".repeat(Math.min(5, Math.max(1, Number(rv.stars) || 5)))}</b> ${escAttr(rv.customerName || "ग्राहक")}${rv.cardLabel ? ` (${escAttr(rv.cardLabel)})` : ""}: “${escAttr(rv.comment)}”</div>`).join("")
       : `<div style="font-size:11px;color:#64748B;">अद्याप कोणताही लेखी रिव्ह्यू नाही — पहिला रिव्ह्यू तुम्ही द्या!</div>`;
   }
 }
@@ -3523,10 +3524,11 @@ async function submitPublicFeedback() {
     const j = await r.json();
     if (j.ok && out) {
       out.style.color = "#15803D";
-      const mapHtml = (PUB_FB_STARS >= 4 && CFG.mapUrl)
-        ? ` <a target="_blank" href="${CFG.mapUrl}" style="display:inline-block;margin-top:5px;padding:6px 10px;border-radius:8px;background:#1D4ED8;color:#FFF;text-decoration:none;font-weight:900;">🗺️ Google Maps वर ५-स्टार रिव्ह्यू द्या ⭐</a>`
+      const mapUrlSafe = /^https?:\/\//i.test(String(CFG.mapUrl || "")) ? escAttr(CFG.mapUrl) : "";
+      const mapHtml = (PUB_FB_STARS >= 4 && mapUrlSafe)
+        ? ` <a target="_blank" rel="noopener" href="${mapUrlSafe}" style="display:inline-block;margin-top:5px;padding:6px 10px;border-radius:8px;background:#1D4ED8;color:#FFF;text-decoration:none;font-weight:900;">🗺️ Google Maps वर ५-स्टार रिव्ह्यू द्या ⭐</a>`
         : "";
-      out.innerHTML = `🙏 धन्यवाद ${nm}! तुमचा ${PUB_FB_STARS}★ रिव्ह्यू नोंदवला गेला.${mapHtml}`;
+      out.innerHTML = `🙏 धन्यवाद ${escAttr(nm)}! तुमचा ${PUB_FB_STARS}★ रिव्ह्यू नोंदवला गेला.${mapHtml}`;
       if (document.getElementById("pubFbNote")) document.getElementById("pubFbNote").value = "";
       const fresh = await fetch("/api/config").then((x) => x.json()).catch(() => null);
       if (fresh && fresh.ok) {

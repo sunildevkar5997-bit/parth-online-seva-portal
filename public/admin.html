@@ -243,6 +243,9 @@ function applyMeta(m) {
     cloudDbBanner.textContent = ok
       ? `☁️ कायमस्वरूपी Cloud Database जोडलेला आहे (${m.cloudDb.toUpperCase()}) — सर्व्हर रीस्टार्ट झाला तरी दर, UPI, WhatsApp व ऑर्डर्स सुरक्षित राहतील.`
       : "⚠️ तात्पुरता लोकल डेटाबेस — Render Environment मध्ये UPSTASH_REDIS_REST_URL व TOKEN (किंवा FIREBASE_DB_URL) जोडल्यास डेटा कधीच पुसला जाणार नाही.";
+    if (m.defaultPinWarning) {
+      cloudDbBanner.textContent += " | 🚨 सुरक्षा इशारा: सध्या Admin PIN डीफॉल्ट '4321' आहे! कृपया Render Environment मध्ये SHOP_PIN त्वरित बदला.";
+    }
   }
   mShop.value = m.shop || ""; mBanner.value = m.banner || ""; mUpi.value = m.upi || "";
   if (typeof mHoliday !== "undefined") mHoliday.value = m.holidayNotice || "";

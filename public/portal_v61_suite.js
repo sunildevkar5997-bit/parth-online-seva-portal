@@ -348,12 +348,24 @@
     }
   }
 
-  window.loadPortalVault = async (mob, pin) => {
+  window.loadPortalVault = async (mob, secret) => {
     const m10 = String(mob || cMob?.value || "").replace(/\D/g, "").slice(-10);
     const vBox = document.getElementById("portalVaultBox");
     if (!vBox || m10.length !== 10) return;
     try {
-      const res = await fetch(`/api/vault?mobile=${m10}&pin=${encodeURIComponent(pin || LAST_TRACK_PIN_MAP[m10] || "")}`).then((r) => r.json());
+      let pin = "";
+      let tok = "";
+      const secStr = String(secret || "").trim();
+      if (/^WEB-/i.test(secStr)) tok = secStr.toUpperCase();
+      else if (secStr) pin = secStr;
+      if (!pin && LAST_TRACK_PIN_MAP[m10]) pin = LAST_TRACK_PIN_MAP[m10];
+      if (!tok) {
+        try {
+          const rec = JSON.parse(localStorage.getItem("parth_recent_tokens_v1") || "[]");
+          if (Array.isArray(rec) && rec[0]?.token) tok = String(rec[0].token).toUpperCase();
+        } catch {}
+      }
+      const res = await fetch(`/api/vault?mobile=${m10}&pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(tok)}`).then((r) => r.json());
       if (!res.ok || !Array.isArray(res.docs) || !res.docs.length) {
         vBox.classList.add("hid");
         LAST_VAULT_DOCS = [];
@@ -362,9 +374,14 @@
       LAST_VAULT_MOB = m10;
       LAST_VAULT_DOCS = res.docs;
       vBox.classList.remove("hid");
-      if (res.pinRequired) {
-        vBox.innerHTML = `<div style="font-weight:900;color:#1E3A8A;margin-bottom:5px;">🔐 तुमचे ${res.docs.length} जुने डॉक्युमेंट्स व्हॉल्टमध्ये सेव्ह आहेत (PIN लॉक)</div>
-          <div style="display:flex;gap:6px;"><input id="vltPinIn" type="password" inputmode="numeric" maxlength="4" placeholder="४ अंकी ट्रॅक PIN" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" /><button type="button" class="cat act" onclick="loadPortalVault('${m10}', document.getElementById('vltPinIn').value)">उघडा 🔓</button></div>`;
+      if (res.pinRequired || res.tokenRequired) {
+        const msg = res.pinRequired
+          ? "🔐 तुमचे जुने डॉक्युमेंट्स व्हॉल्टमध्ये सेव्ह आहेत (४-अंकी PIN टाका):"
+          : "🔐 सुरक्षा पडताळणी: तुमचे जुने डॉक्युमेंट्स उघडण्यासाठी मागील टोकन नं. (उदा. WEB-...) टाका:";
+        const ph = res.pinRequired ? "४ अंकी ट्रॅक PIN" : "मागील टोकन (WEB-...)";
+        vBox.innerHTML = `<div style="font-weight:900;color:#1E3A8A;margin-bottom:5px;">${msg} (${res.docs.length} फाईल्स)</div>
+          ${res.wrongPin ? `<div style="color:#DC2626;font-size:11px;font-weight:800;margin-bottom:4px;">❌ चुकीचा PIN / टोकन!</div>` : ""}
+          <div style="display:flex;gap:6px;"><input id="vltPinIn" type="${res.pinRequired ? "password" : "text"}" placeholder="${esc(ph)}" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" /><button type="button" class="cat act" onclick="loadPortalVault('${m10}', document.getElementById('vltPinIn').value)">उघडा 🔓</button></div>`;
         return;
       }
       if (pin) LAST_TRACK_PIN_MAP[m10] = pin;
@@ -512,7 +529,7 @@
         if (o.correctionTicket) {
           extraHtml.push(`<div style="margin-top:5px;padding:6px 8px;border-radius:8px;background:#FEF3C7;border:1px solid #F59E0B;font-size:11px;font-weight:800;color:#92400E;">🛠️ दुरुस्ती तिकीट नोंदवले: ${esc(o.correctionNote || "तपासणी सुरू")}</div>`);
         } else if (o.status === "Done") {
-          extraHtml.push(`<div style="margin-top:5px;"><button type="button" class="cat" style="background:#FFFBEB;border-color:#F59E0B;color:#92400E;font-size:11px;padding:4px 8px;" onclick="sendCorrectionTicket('${esc(o.id)}','${esc(o.token)}')">🛠️ दुरुस्ती हवी (Correction Ticket)</button></div>`);
+          extraHtml.push(`<div style="margin-top:5px;"><button type="button" class="cat" style="background:#FFFBEB;border-color:#F59E0B;color:#92400E;font-size:11px;padding:4px 8px;" onclick="sendCorrectionTicket('${esc(o.id)}','${esc(o.token)}','${esc(o.mobile || "")}')">🛠️ दुरुस्ती हवी (Correction Ticket)</button></div>`);
         }
         if (extraHtml.length) card.insertAdjacentHTML("beforeend", extraHtml.join(""));
       });
@@ -535,12 +552,14 @@
   // ==========================================================
   // 5. CORRECTION TICKET, CALLBACK LEADS, STATUS HUB & PRO TOOLS
   // ==========================================================
-  window.sendCorrectionTicket = async (id, token) => {
+  window.sendCorrectionTicket = async (id, token, mobile) => {
     const note = window.prompt(`#${token} मध्ये नेमकी काय दुरुस्ती हवी आहे? (उदा. नावात चूक / स्पष्ट प्रिंट):`);
     if (!note || !note.trim()) return;
+    const qRaw = String(document.getElementById("trackQIn")?.value || "").trim().toUpperCase().replace(/^#/, "");
+    const pin = LAST_TRACK_PIN_MAP[qRaw] || LAST_TRACK_PIN_MAP[String(mobile || "")] || "";
     const j = await fetch("/api/track/correction-ticket", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, token, note: note.trim() })
+      body: JSON.stringify({ id, token, mobile: mobile || "", pin, note: note.trim() })
     }).then((r) => r.json());
     if (j.ok && typeof runTrackSearch === "function") runTrackSearch();
   };

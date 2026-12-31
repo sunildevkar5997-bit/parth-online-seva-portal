@@ -1826,24 +1826,94 @@ function getEffectiveCards() {
   });
 }
 
-function requireShopPin(req, res) {
-  if ((req.headers["x-shop-pin"] || "") !== SHOP_PIN) {
-    sendJson(res, 401, { ok: false, error: "अवैध Shop Sync PIN!" });
-    return false;
-  }
-  return true;
-}
-
 function sendJson(res, status, obj) {
   const body = Buffer.from(JSON.stringify(obj), "utf8");
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": body.length,
     "Cache-Control": "no-store, no-cache, must-revalidate",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type, X-Shop-Pin"
   });
   res.end(body);
+}
+
+const PENDING_RZP_ORDERS = new Map();
+const AUTH_FAIL_MAP = new Map();
+function getClientIp(req) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return fwd || String(req.socket?.remoteAddress || "unknown");
+}
+function checkAuthRateLimit(key, maxAttempts = 6) {
+  const now = Date.now();
+  const row = AUTH_FAIL_MAP.get(key);
+  if (!row) return { ok: true };
+  if (now > row.resetAt) {
+    AUTH_FAIL_MAP.delete(key);
+    return { ok: true };
+  }
+  if (row.count >= maxAttempts) {
+    const mins = Math.max(1, Math.ceil((row.resetAt - now) / 60000));
+    return { ok: false, mins };
+  }
+  return { ok: true };
+}
+function recordAuthFail(key, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  if (AUTH_FAIL_MAP.size > 500) {
+    for (const [k, v] of AUTH_FAIL_MAP.entries()) {
+      if (now > v.resetAt) AUTH_FAIL_MAP.delete(k);
+    }
+  }
+  const cur = AUTH_FAIL_MAP.get(key);
+  if (!cur || now > cur.resetAt) {
+    AUTH_FAIL_MAP.set(key, { count: 1, resetAt: now + windowMs });
+  } else {
+    cur.count++;
+  }
+}
+function clearAuthFail(key) {
+  AUTH_FAIL_MAP.delete(key);
+}
+function safeEqualStr(a, b) {
+  const ha = crypto.createHash("sha256").update(String(a ?? "")).digest();
+  const hb = crypto.createHash("sha256").update(String(b ?? "")).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+function genWebToken() {
+  for (let i = 0; i < 10; i++) {
+    const tok = "WEB-" + crypto.randomBytes(3).toString("hex").toUpperCase();
+    if (!ORDERS.some((o) => String(o.token || "").toUpperCase() === tok)) return tok;
+  }
+  return "WEB-" + Date.now().toString(36).slice(-6).toUpperCase();
+}
+function maskTrackDetails(det) {
+  if (!det || typeof det !== "object") return {};
+  const out = { ...det };
+  const aad = String(out.aadhaarNo || "").replace(/\D/g, "");
+  if (aad.length >= 8) out.aadhaarNo = "XXXX-XXXX-" + aad.slice(-4);
+  const acc = String(out.bankAccNo || "").trim();
+  if (acc.length >= 6) out.bankAccNo = "XXXX" + acc.slice(-4);
+  return out;
+}
+function requireShopPin(req, res) {
+  const rlKey = `pin:${getClientIp(req)}`;
+  const rl = checkAuthRateLimit(rlKey, 6);
+  if (!rl.ok) {
+    sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा PIN टाकला आहे. कृपया ${rl.mins} मिनिटांनी पुन्हा प्रयत्न करा.` });
+    return false;
+  }
+  const given = String(req.headers["x-shop-pin"] || "");
+  if (!given || !safeEqualStr(given, SHOP_PIN)) {
+    recordAuthFail(rlKey);
+    sendJson(res, 401, { ok: false, error: "अवैध Shop Sync PIN!" });
+    return false;
+  }
+  clearAuthFail(rlKey);
+  return true;
 }
 
 function readJsonBody(req, maxBytes = 22 * 1024 * 1024) {
@@ -2223,20 +2293,31 @@ async function verifyIncomingOrderPayment(body, effRate, rzp) {
     const expected = crypto.createHmac("sha256", rzp.secret)
       .update(`${body.razorpayOrderId}|${rzpPayId}`)
       .digest("hex");
-    if (expected !== body.razorpaySignature) {
+    if (!expected || !body.razorpaySignature || !safeEqualStr(expected, body.razorpaySignature)) {
       return { ok: false, status: 403, error: "Invalid Razorpay payment signature" };
     }
+    let rzpVerifiedViaApi = false;
     try {
       const p = await rzpRequest("GET", `/v1/payments/${encodeURIComponent(rzpPayId)}`);
       if (p && p.id) {
+        if (p.order_id && p.order_id !== body.razorpayOrderId) {
+          return { ok: false, status: 403, error: "⚠️ Razorpay Order ID जुळत नाही!" };
+        }
         if (p.status !== "captured" && p.status !== "authorized") {
           return { ok: false, status: 403, error: `⚠️ Razorpay पेमेंट पूर्ण झालेले नाही (${p.status})!` };
         }
         if (Number(p.amount || 0) < Math.round(effRate * 100)) {
           return { ok: false, status: 403, error: `⚠️ पेमेंट रक्कम कमी आहे! कृपया ₹${effRate} पूर्ण भरा.` };
         }
+        rzpVerifiedViaApi = true;
       }
     } catch {}
+    if (!rzpVerifiedViaApi) {
+      const rec = PENDING_RZP_ORDERS.get(String(body.razorpayOrderId || ""));
+      if (!rec || Number(rec.amount || 0) < Number(effRate || 0)) {
+        return { ok: false, status: 403, error: "⚠️ पेमेंट रक्कम पडताळणी होऊ शकली नाही. कृपया पुन्हा प्रयत्न करा." };
+      }
+    }
     return {
       ok: true, razorpayVerified: true, upiAutoVerified: false, upiMismatchWarning: false,
       payMethod: "Razorpay", payProofUrl: "", payProofHash: "", utrClean: "", rzpPayId, matchedRx: null
@@ -2319,7 +2400,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
       const html = fs.readFileSync(path.join(__dirname, "public", "index.html"));
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length });
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "strict-origin-when-cross-origin" });
       return res.end(html);
     }
 
@@ -2522,7 +2603,7 @@ const server = http.createServer(async (req, res) => {
       const adminPath = path.join(__dirname, "public", "admin.html");
       if (!fs.existsSync(adminPath)) return sendJson(res, 404, { ok: false, error: "admin.html missing" });
       const html = fs.readFileSync(adminPath);
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length });
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "strict-origin-when-cross-origin" });
       return res.end(html);
     }
 
@@ -2667,26 +2748,34 @@ const server = http.createServer(async (req, res) => {
       const q = String(u.searchParams.get("q") || "").trim().toUpperCase().replace(/^#/, "");
       const pinParam = String(u.searchParams.get("pin") || "").trim();
       const digits = q.replace(/\D/g, "").slice(-10);
-      const isShortTok = /^\d{3,4}$/.test(q);
-      if (!q || (digits.length < 10 && !q.startsWith("WEB-") && !isShortTok)) {
-        return sendJson(res, 400, { ok: false, error: "कृपया १० अंकी मोबाईल नंबर किंवा टोकन (उदा. WEB-101) टाका." });
+      const isFullTok = q.startsWith("WEB-") && q.length >= 7;
+      if (!q || (digits.length < 10 && !isFullTok)) {
+        return sendJson(res, 400, { ok: false, error: "कृपया १० अंकी मोबाईल नंबर किंवा पूर्ण टोकन (उदा. WEB-101 / WEB-A1B2C3) टाका." });
       }
       const combinedPool = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])];
       const rawMatches = combinedPool.filter((o) =>
-        (q.startsWith("WEB-") && String(o.token || "").toUpperCase() === q) ||
-        (isShortTok && String(o.token || "").toUpperCase().endsWith("-" + q)) ||
+        (isFullTok && String(o.token || "").toUpperCase() === q) ||
         (digits.length === 10 && String(o.mobile || "").endsWith(digits))
       ).slice(0, 20);
       const mobForLoy = digits.length === 10 ? digits : String(rawMatches[0]?.mobile || "").replace(/\D/g, "").slice(-10);
       const savedPin = (mobForLoy.length === 10 && DB.trackPins) ? String(DB.trackPins[mobForLoy] || "") : "";
-      if (savedPin && savedPin !== pinParam) {
-        return sendJson(res, 200, {
-          ok: true,
-          pinRequired: true,
-          wrongPin: !!pinParam,
-          mobileMasked: mobForLoy.replace(/(\d{2})\d{5}(\d{3})/, "$1*****$2"),
-          orders: []
-        });
+      const trkRlKey = `trk:${getClientIp(req)}:${mobForLoy || q}`;
+      if (savedPin) {
+        const rl = checkAuthRateLimit(trkRlKey, 8);
+        if (!rl.ok) {
+          return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+        }
+        if (!pinParam || !safeEqualStr(savedPin, pinParam)) {
+          if (pinParam) recordAuthFail(trkRlKey);
+          return sendJson(res, 200, {
+            ok: true,
+            pinRequired: true,
+            wrongPin: !!pinParam,
+            mobileMasked: mobForLoy.replace(/(\d{2})\d{5}(\d{3})/, "$1*****$2"),
+            orders: []
+          });
+        }
+        clearAuthFail(trkRlKey);
       }
       const matches = rawMatches.map((o) => ({
         id: o.id,
@@ -2733,7 +2822,7 @@ const server = http.createServer(async (req, res) => {
         razorpayVerified: !!o.razorpayVerified,
         customerName: o.customerName,
         mobile: o.mobile || "",
-        details: o.details || {},
+        details: maskTrackDetails(o.details),
         status: o.status,
         statusNote: o.statusNote || "",
         ts: o.ts,
@@ -2767,8 +2856,16 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/track/submit-otp") {
       const body = await readJsonBody(req, 16 * 1024);
       const otp = String(body.otp || "").replace(/\D/g, "").slice(0, 8);
-      const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      const tokClean = String(body.token || "").trim().toUpperCase().replace(/^#/, "");
+      const ord = ORDERS.find((o) => (body.id ? o.id === body.id : true) && tokClean && String(o.token || "").toUpperCase() === tokClean);
       if (!ord) return sendJson(res, 404, { ok: false, error: "अर्ज सापडला नाही." });
+      const mobArg = String(body.mobile || "").replace(/\D/g, "").slice(-10);
+      const ordMob = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+      if (ordMob && mobArg !== ordMob) return sendJson(res, 403, { ok: false, error: "अर्ज पडताळणी जुळली नाही." });
+      const savedPin = (ordMob.length === 10 && DB.trackPins) ? String(DB.trackPins[ordMob] || "") : "";
+      if (savedPin && !safeEqualStr(savedPin, String(body.pin || "").trim())) {
+        return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
+      }
       if (otp.length < 4) return sendJson(res, 400, { ok: false, error: "कृपया वैध ४ ते ८ अंकी OTP टाका." });
       ord.customerOtp = otp;
       ord.customerOtpAt = Date.now();
@@ -2781,8 +2878,16 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/track/request-edit") {
       const body = await readJsonBody(req, 32 * 1024);
-      const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      const tokClean = String(body.token || "").trim().toUpperCase().replace(/^#/, "");
+      const ord = ORDERS.find((o) => (body.id ? o.id === body.id : true) && tokClean && String(o.token || "").toUpperCase() === tokClean);
       if (!ord) return sendJson(res, 404, { ok: false, error: "अर्ज सापडला नाही." });
+      const mobArg = String(body.mobile || "").replace(/\D/g, "").slice(-10);
+      const ordMob = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+      if (ordMob && mobArg !== ordMob) return sendJson(res, 403, { ok: false, error: "अर्ज पडताळणी जुळली नाही." });
+      const savedPin = (ordMob.length === 10 && DB.trackPins) ? String(DB.trackPins[ordMob] || "") : "";
+      if (savedPin && !safeEqualStr(savedPin, String(body.pin || "").trim())) {
+        return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
+      }
       if (ord.status !== "Pending") return sendJson(res, 400, { ok: false, error: "फक्त Pending अर्जातच तपशील दुरुस्ती विनंती करता येते." });
       const note = String(body.note || "").trim().slice(0, 200);
       if (!note) return sendJson(res, 400, { ok: false, error: "कृपया कोणता बदल करायचा ते लिहा." });
@@ -2795,8 +2900,16 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/track/correction-ticket") {
       const body = await readJsonBody(req, 32 * 1024);
-      const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
+      const tokClean = String(body.token || "").trim().toUpperCase().replace(/^#/, "");
+      const ord = ORDERS.find((o) => (body.id ? o.id === body.id : true) && tokClean && String(o.token || "").toUpperCase() === tokClean);
       if (!ord) return sendJson(res, 404, { ok: false, error: "अर्ज सापडला नाही." });
+      const mobArg = String(body.mobile || "").replace(/\D/g, "").slice(-10);
+      const ordMob = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+      if (ordMob && mobArg !== ordMob) return sendJson(res, 403, { ok: false, error: "अर्ज पडताळणी जुळली नाही." });
+      const savedPin = (ordMob.length === 10 && DB.trackPins) ? String(DB.trackPins[ordMob] || "") : "";
+      if (savedPin && !safeEqualStr(savedPin, String(body.pin || "").trim())) {
+        return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
+      }
       const msg = String(body.note || "").trim().slice(0, 240);
       if (!msg) return sendJson(res, 400, { ok: false, error: "कृपया काय दुरुस्ती हवी ते लिहा." });
       ord.correctionTicket = true;
@@ -2839,18 +2952,33 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && u.pathname === "/api/vault") {
       const mob = String(u.searchParams.get("mobile") || "").replace(/\D/g, "").slice(-10);
       const pinParam = String(u.searchParams.get("pin") || "").trim();
+      const tokParam = String(u.searchParams.get("token") || "").trim().toUpperCase().replace(/^#/, "");
       if (mob.length !== 10) return sendJson(res, 200, { ok: true, docs: [] });
       const list = (DB.vault && Array.isArray(DB.vault[mob])) ? DB.vault[mob] : [];
+      if (!list.length) return sendJson(res, 200, { ok: true, docs: [] });
       const curPin = (DB.trackPins && DB.trackPins[mob]) ? String(DB.trackPins[mob]) : "";
-      if (curPin && curPin !== pinParam) {
+      const vltRlKey = `vlt:${getClientIp(req)}:${mob}`;
+      const rl = checkAuthRateLimit(vltRlKey, 8);
+      if (!rl.ok) {
+        return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा प्रयत्न! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+      }
+      const allPool = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])];
+      const tokMatchesMob = !!(tokParam && allPool.some((o) => String(o.mobile || "").endsWith(mob) && String(o.token || "").toUpperCase() === tokParam));
+      const pinOk = !!(curPin && pinParam && safeEqualStr(curPin, pinParam));
+      const unlocked = curPin ? pinOk : tokMatchesMob;
+      if (!unlocked) {
+        if (pinParam || tokParam) recordAuthFail(vltRlKey);
         return sendJson(res, 200, {
           ok: true,
-          pinRequired: true,
-          wrongPin: !!pinParam,
+          pinRequired: !!curPin,
+          tokenRequired: !curPin,
+          wrongPin: !!(pinParam || tokParam),
+          docCount: list.length,
           docs: list.map((d) => ({ id: d.id, label: d.label, name: d.name, mime: d.mime, ts: d.ts }))
         });
       }
-      return sendJson(res, 200, { ok: true, pinRequired: false, docs: list });
+      clearAuthFail(vltRlKey);
+      return sendJson(res, 200, { ok: true, pinRequired: false, tokenRequired: false, docs: list });
     }
 
     if (req.method === "GET" && u.pathname === "/api/loyalty") {
@@ -2973,6 +3101,15 @@ const server = http.createServer(async (req, res) => {
         currency: "INR",
         receipt: `pos_${Date.now()}`
       });
+      if (rzpOrder && rzpOrder.id) {
+        if (PENDING_RZP_ORDERS.size > 400) {
+          const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+          for (const [k, v] of PENDING_RZP_ORDERS.entries()) {
+            if (v.ts < cutoff) PENDING_RZP_ORDERS.delete(k);
+          }
+        }
+        PENDING_RZP_ORDERS.set(String(rzpOrder.id), { amount: amt, ts: Date.now() });
+      }
       return sendJson(res, 200, {
         ok: !!rzpOrder.id,
         orderId: rzpOrder.id,
@@ -3023,7 +3160,7 @@ const server = http.createServer(async (req, res) => {
       const agCode = String(body.agentCode || "").trim().toUpperCase();
       const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
       const agentComm = agObj ? Math.round(effRate * ((Number(agObj.commissionPct) || 10) / 100)) : 0;
-      const token = "WEB-" + String(100 + (ORDERS.length % 900));
+      const token = genWebToken();
       if (payCheck.matchedRx) payCheck.matchedRx.usedByOrder = token;
       const order = {
         id: "web_" + Date.now(),
@@ -3106,7 +3243,7 @@ const server = http.createServer(async (req, res) => {
         const sb = Array.isArray(c.subOpts) && it.subOptId ? c.subOpts.find((x) => x.sid === it.subOptId) : null;
         const itemRate = Number((sb && sb.rate != null) ? sb.rate : c.rate) || 50;
         const mob = String(it.mobile || "").replace(/\D/g, "").slice(-10);
-        const token = "WEB-" + String(100 + ((ORDERS.length + idx) % 900));
+        const token = genWebToken();
         tokens.push(token);
         if (idx === 0 && payCheck.matchedRx) payCheck.matchedRx.usedByOrder = token;
         const atts = Array.isArray(it.attachments) ? it.attachments.slice(0, 8) : [];
@@ -3166,8 +3303,15 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req, 16 * 1024);
       const code = String(body.code || "").trim().toUpperCase();
       const pin = String(body.pin || "").trim();
-      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code && String(a.pin || "") === pin);
-      if (!ag) return sendJson(res, 401, { ok: false, error: "अवैध एजंट कोड किंवा PIN!" });
+      const agRlKey = `ag:${getClientIp(req)}:${code}`;
+      const rl = checkAuthRateLimit(agRlKey, 6);
+      if (!rl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा एजंट PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code && safeEqualStr(String(a.pin || ""), pin));
+      if (!ag) {
+        recordAuthFail(agRlKey);
+        return sendJson(res, 401, { ok: false, error: "अवैध एजंट कोड किंवा PIN!" });
+      }
+      clearAuthFail(agRlKey);
       const mine = ORDERS.filter((o) => String(o.agentCode || "").toUpperCase() === code).slice(0, 60);
       const payouts = (Array.isArray(DB.agentPayouts) ? DB.agentPayouts : []).filter((p) => p.code === code);
       const paidOut = payouts.reduce((s, p) => s + (Number(p.amount) || 0), 0);
@@ -3279,6 +3423,7 @@ const server = http.createServer(async (req, res) => {
       safeMeta.dailyOrderCap = capNum;
       safeMeta.todayOrdersCount = todayCnt;
       safeMeta.archivedCount = Array.isArray(DB.archivedOrders) ? DB.archivedOrders.length : 0;
+      safeMeta.defaultPinWarning = SHOP_PIN === "4321";
       return sendJson(res, 200, { ok: true, meta: safeMeta, orders: out });
     }
 
@@ -3452,10 +3597,10 @@ const server = http.createServer(async (req, res) => {
       });
       const sig = String(req.headers["x-razorpay-signature"] || "");
       const sec = String(process.env.RAZORPAY_WEBHOOK_SECRET || rzp.secret || "");
-      if (sec && sig) {
-        const exp = crypto.createHmac("sha256", sec).update(rawBuf).digest("hex");
-        if (exp !== sig) return sendJson(res, 403, { ok: false, error: "Invalid webhook signature" });
-      }
+      if (!sec) return sendJson(res, 503, { ok: false, error: "Webhook secret not configured" });
+      if (!sig) return sendJson(res, 403, { ok: false, error: "Missing webhook signature" });
+      const exp = crypto.createHmac("sha256", sec).update(rawBuf).digest("hex");
+      if (!safeEqualStr(exp, sig)) return sendJson(res, 403, { ok: false, error: "Invalid webhook signature" });
       try {
         const ev = JSON.parse(rawBuf.toString("utf8") || "{}");
         if (ev.event === "payment.captured") {
@@ -3728,7 +3873,7 @@ const server = http.createServer(async (req, res) => {
       const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
       const name = String(body.customerName || "").trim();
       if (!name) return sendJson(res, 400, { ok: false, error: "ग्राहकाचे नाव आवश्यक आहे" });
-      const token = "WEB-" + String(100 + (ORDERS.length % 900));
+      const token = genWebToken();
       const order = {
         id: "web_" + Date.now(),
         token,
@@ -3989,7 +4134,7 @@ const server = http.createServer(async (req, res) => {
         if (!name) return;
         const card = cardsNow.find((c) => c.id === r.cardType || c.lbl === r.cardType) || cardsNow.find((c) => c.id === body.defaultCardType) || cardsNow[0];
         const mob = String(r.mobile || "").replace(/\D/g, "").slice(-10);
-        const token = "WEB-" + String(100 + ((ORDERS.length + idx) % 900));
+        const token = genWebToken();
         const ord = {
           id: "web_" + Date.now() + "_b" + idx,
           token,

@@ -32,13 +32,15 @@
     return prevFetch.call(this, input, init);
   };
 
-  window.submitTrackLiveOtp = async (id, token, idx) => {
+  window.submitTrackLiveOtp = async (id, token, idx, mobile) => {
     const inp = document.getElementById("trkOtpIn_" + idx);
     const out = document.getElementById("trkOtpMsg_" + idx);
     const otp = (inp?.value || "").replace(/\D/g, "");
+    const qRaw = String(document.getElementById("trackQIn")?.value || "").trim().toUpperCase().replace(/^#/, "");
+    const pin = (typeof LAST_TRACK_PIN_MAP !== "undefined" ? (LAST_TRACK_PIN_MAP[qRaw] || LAST_TRACK_PIN_MAP[String(mobile || "")] || "") : "");
     const j = await fetch("/api/track/submit-otp", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, token, otp })
+      body: JSON.stringify({ id, token, mobile: mobile || "", pin, otp })
     }).then((r) => r.json());
     if (out) {
       out.style.color = j.ok ? "#15803D" : "#DC2626";
@@ -47,12 +49,14 @@
     if (j.ok && typeof runTrackSearch === "function") setTimeout(runTrackSearch, 900);
   };
 
-  window.requestTrackEdit = async (id, token) => {
+  window.requestTrackEdit = async (id, token, mobile) => {
     const note = window.prompt(`#${token} मध्ये नाव, गाव, गट क्र. किंवा पत्ता बदलायचा असल्यास लिहा:`);
     if (!note || !note.trim()) return;
+    const qRaw = String(document.getElementById("trackQIn")?.value || "").trim().toUpperCase().replace(/^#/, "");
+    const pin = (typeof LAST_TRACK_PIN_MAP !== "undefined" ? (LAST_TRACK_PIN_MAP[qRaw] || LAST_TRACK_PIN_MAP[String(mobile || "")] || "") : "");
     const j = await fetch("/api/track/request-edit", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, token, note: note.trim() })
+      body: JSON.stringify({ id, token, mobile: mobile || "", pin, note: note.trim() })
     }).then((r) => r.json());
     if (j.ok && typeof runTrackSearch === "function") runTrackSearch();
   };
@@ -136,7 +140,7 @@
             <div style="font-size:11px;color:#334155;margin:2px 0 5px;">${esc(o.otpRequestNote || "तुमच्या मोबाईलवर आलेला OTP खाली टाका:")}</div>
             <div style="display:flex;gap:5px;">
               <input id="trkOtpIn_${idx}" inputmode="numeric" maxlength="8" placeholder="येथे OTP टाका" style="margin:0;flex:1;padding:6px;font-size:13px;font-weight:900;text-align:center;" />
-              <button type="button" class="cat act" onclick="submitTrackLiveOtp('${esc(o.id)}','${esc(o.token)}',${idx})">पाठवा ✓</button>
+              <button type="button" class="cat act" onclick="submitTrackLiveOtp('${esc(o.id)}','${esc(o.token)}',${idx},'${esc(o.mobile || "")}')">पाठवा ✓</button>
             </div>
             <div id="trkOtpMsg_${idx}" style="font-size:11px;font-weight:800;margin-top:4px;"></div>
           </div>`);
@@ -177,7 +181,7 @@
         // Pre-start edit request button for Pending orders
         if (o.status === "Pending") {
           blocks.push(`<div style="margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="cat" style="background:#FFF;border-color:#0284C7;color:#0369A1;font-size:11px;padding:4px 8px;" onclick="requestTrackEdit('${esc(o.id)}','${esc(o.token)}')">✏️ माहिती दुरुस्ती विनंती</button>
+            <button type="button" class="cat" style="background:#FFF;border-color:#0284C7;color:#0369A1;font-size:11px;padding:4px 8px;" onclick="requestTrackEdit('${esc(o.id)}','${esc(o.token)}','${esc(o.mobile || "")}')">✏️ माहिती दुरुस्ती विनंती</button>
             ${o.editRequest ? `<span style="font-size:10.5px;font-weight:800;color:#92400E;">विनंती: ${esc(o.editRequest.status)}</span>` : ""}
           </div>`);
         }
