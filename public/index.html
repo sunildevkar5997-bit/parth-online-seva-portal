@@ -1426,10 +1426,10 @@ function setPortalPage(pg, preQ = "") {
   trackPageWrap.className = isTrk ? "card" : "card hid";
   if (typeof qtoolsBar !== "undefined") qtoolsBar.className = (!isTrk && ORDER_SUBPAGE === "list") ? "qtools" : "qtools hid";
   if (typeof homeSubHint !== "undefined") homeSubHint.className = (!isTrk && ORDER_SUBPAGE === "list") ? "sub" : "sub hid";
-  navOrderBtn.style.background = isTrk ? "rgba(255,255,255,0.14)" : "#ff6a00";
-  navOrderBtn.style.borderColor = isTrk ? "rgba(255,255,255,0.4)" : "#ff6a00";
-  navTrackBtn.style.background = isTrk ? "#ff6a00" : "rgba(255,255,255,0.14)";
-  navTrackBtn.style.borderColor = isTrk ? "#ff6a00" : "rgba(255,255,255,0.4)";
+  navOrderBtn.style.background = isTrk ? "rgba(255,255,255,0.14)" : "#C2410C";
+  navOrderBtn.style.borderColor = isTrk ? "rgba(255,255,255,0.4)" : "#C2410C";
+  navTrackBtn.style.background = isTrk ? "#C2410C" : "rgba(255,255,255,0.14)";
+  navTrackBtn.style.borderColor = isTrk ? "#C2410C" : "rgba(255,255,255,0.4)";
   if (typeof pbOrderBtn !== "undefined") pbOrderBtn.classList.toggle("act", !isTrk);
   if (typeof pbTrackBtn !== "undefined") pbTrackBtn.classList.toggle("act", isTrk);
   if (isTrk && preQ) { trackQIn.value = preQ; runTrackSearch(); }
