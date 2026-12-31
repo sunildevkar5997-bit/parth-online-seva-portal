@@ -3146,7 +3146,7 @@ const server = http.createServer(async (req, res) => {
           tokenRequired: !curPin,
           wrongPin: !!(pinParam || tokParam),
           docCount: list.length,
-          docs: list.map((d) => ({ id: d.id, label: d.label, name: d.name, mime: d.mime, ts: d.ts }))
+          docs: []
         });
       }
       clearAuthFail(vltRlKey);

@@ -366,20 +366,21 @@
         } catch {}
       }
       const res = await fetch(`/api/vault?mobile=${m10}&pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(tok)}`).then((r) => r.json());
-      if (!res.ok || !Array.isArray(res.docs) || !res.docs.length) {
+      const docCount = Number(res.docCount || (Array.isArray(res.docs) ? res.docs.length : 0));
+      if (!res.ok || docCount <= 0) {
         vBox.classList.add("hid");
         LAST_VAULT_DOCS = [];
         return;
       }
       LAST_VAULT_MOB = m10;
-      LAST_VAULT_DOCS = res.docs;
+      LAST_VAULT_DOCS = Array.isArray(res.docs) ? res.docs : [];
       vBox.classList.remove("hid");
       if (res.pinRequired || res.tokenRequired) {
         const msg = res.pinRequired
           ? "🔐 तुमचे जुने डॉक्युमेंट्स व्हॉल्टमध्ये सेव्ह आहेत (४-अंकी PIN टाका):"
           : "🔐 सुरक्षा पडताळणी: तुमचे जुने डॉक्युमेंट्स उघडण्यासाठी मागील टोकन नं. (उदा. WEB-...) टाका:";
         const ph = res.pinRequired ? "४ अंकी ट्रॅक PIN" : "मागील टोकन (WEB-...)";
-        vBox.innerHTML = `<div style="font-weight:900;color:#1E3A8A;margin-bottom:5px;">${msg} (${res.docs.length} फाईल्स)</div>
+        vBox.innerHTML = `<div style="font-weight:900;color:#1E3A8A;margin-bottom:5px;">${msg} (${docCount} फाईल्स)</div>
           ${res.wrongPin ? `<div style="color:#DC2626;font-size:11px;font-weight:800;margin-bottom:4px;">❌ चुकीचा PIN / टोकन!</div>` : ""}
           <div style="display:flex;gap:6px;"><input id="vltPinIn" type="${res.pinRequired ? "password" : "text"}" placeholder="${esc(ph)}" style="margin:0;flex:1;padding:6px 8px;font-size:12px;" /><button type="button" class="cat act" onclick="loadPortalVault('${m10}', document.getElementById('vltPinIn').value)">उघडा 🔓</button></div>`;
         return;
