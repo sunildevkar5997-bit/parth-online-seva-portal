@@ -198,9 +198,9 @@
               <div>
                 <div style="font-size:11px;font-weight:800;margin-bottom:3px;">कॉपीज (Copies)</div>
                 <div style="display:flex;align-items:center;border:1px solid #CBD5E1;border-radius:9px;background:#FFF;overflow:hidden;">
-                  <button type="button" id="spCopyMinus" style="border:none;background:#F1F5F9;padding:6px 10px;font-weight:900;cursor:pointer;">−</button>
-                  <span id="spCopyVal" style="flex:1;text-align:center;font-weight:900;font-size:13px;">1</span>
-                  <button type="button" id="spCopyPlus" style="border:none;background:#F1F5F9;padding:6px 10px;font-weight:900;cursor:pointer;">+</button>
+                  <button type="button" id="spCopyMinus" aria-label="कॉपी कमी करा" style="border:none;background:#F1F5F9;min-width:44px;min-height:44px;padding:6px 10px;font-weight:900;font-size:16px;cursor:pointer;">−</button>
+                  <span id="spCopyVal" class="pm-detent-pop" style="flex:1;text-align:center;font-weight:900;font-size:14px;font-variant-numeric:tabular-nums;">1</span>
+                  <button type="button" id="spCopyPlus" aria-label="कॉपी वाढवा" style="border:none;background:#F1F5F9;min-width:44px;min-height:44px;padding:6px 10px;font-weight:900;font-size:16px;cursor:pointer;">+</button>
                 </div>
               </div>
               <div>
@@ -352,18 +352,34 @@
 
   function bindScanPrintEvents() {
     document.getElementById("spCloseBtn").onclick = () => { document.getElementById("spPrintModal").style.display = "none"; };
-    document.getElementById("spModeBwBtn").onclick = () => { sp.colorMode = "bw"; syncSpToggles(); };
-    document.getElementById("spModeColBtn").onclick = () => { sp.colorMode = "color"; syncSpToggles(); };
-    document.getElementById("spSideSingleBtn").onclick = () => { sp.sides = "single"; syncSpToggles(); };
-    document.getElementById("spSideDuplexBtn").onclick = () => { sp.sides = "duplex"; syncSpToggles(); };
-    document.getElementById("spCardLayoutBtn").onclick = () => { sp.cardLayout = !sp.cardLayout; syncSpToggles(); };
-    document.getElementById("spBindChk").onchange = (e) => { sp.binding = !!e.target.checked; updateScanPrintTotals(); };
-    document.getElementById("spPaperSel").onchange = () => updateScanPrintTotals();
-    document.getElementById("spPayUpiBtn").onclick = () => { sp.payKind = "upi"; syncSpToggles(); };
-    document.getElementById("spPayCashBtn").onclick = () => { sp.payKind = "cash_counter"; syncSpToggles(); };
-    document.getElementById("spPayRzpBtn").onclick = () => { sp.payKind = "razorpay"; syncSpToggles(); };
-    document.getElementById("spCopyMinus").onclick = () => { sp.copies = Math.max(1, sp.copies - 1); document.getElementById("spCopyVal").textContent = sp.copies; updateScanPrintTotals(); };
-    document.getElementById("spCopyPlus").onclick = () => { sp.copies = Math.min(50, sp.copies + 1); document.getElementById("spCopyVal").textContent = sp.copies; updateScanPrintTotals(); };
+    const snapCopy = (next) => {
+      const clamped = Math.max(1, Math.min(50, Math.round(next)));
+      const changed = clamped !== sp.copies;
+      sp.copies = clamped;
+      const valEl = document.getElementById("spCopyVal");
+      if (valEl) {
+        if (window.PortalMotion?.rollNumber) window.PortalMotion.rollNumber(valEl, String(sp.copies));
+        else valEl.textContent = String(sp.copies);
+        if (changed && !window.PortalMotion?.reduced?.()) {
+          valEl.style.transform = "scale(1.16)";
+          setTimeout(() => { valEl.style.transform = ""; }, 110);
+        }
+      }
+      if (changed) window.PortalMotion?.hapticTick?.(10);
+      updateScanPrintTotals();
+    };
+    document.getElementById("spModeBwBtn").onclick = () => { sp.colorMode = "bw"; window.PortalMotion?.hapticTick?.(8); syncSpToggles(); };
+    document.getElementById("spModeColBtn").onclick = () => { sp.colorMode = "color"; window.PortalMotion?.hapticTick?.(8); syncSpToggles(); };
+    document.getElementById("spSideSingleBtn").onclick = () => { sp.sides = "single"; window.PortalMotion?.hapticTick?.(8); syncSpToggles(); };
+    document.getElementById("spSideDuplexBtn").onclick = () => { sp.sides = "duplex"; window.PortalMotion?.hapticTick?.(8); syncSpToggles(); };
+    document.getElementById("spCardLayoutBtn").onclick = () => { sp.cardLayout = !sp.cardLayout; window.PortalMotion?.hapticTick?.(8); syncSpToggles(); };
+    document.getElementById("spBindChk").onchange = (e) => { sp.binding = !!e.target.checked; window.PortalMotion?.hapticTick?.(8); updateScanPrintTotals(); };
+    document.getElementById("spPaperSel").onchange = () => { window.PortalMotion?.hapticTick?.(8); updateScanPrintTotals(); };
+    document.getElementById("spPayUpiBtn").onclick = () => { sp.payKind = "upi"; window.PortalMotion?.hapticTick?.(8); syncSpToggles(); };
+    document.getElementById("spPayCashBtn").onclick = () => { sp.payKind = "cash_counter"; window.PortalMotion?.hapticTick?.(8); syncSpToggles(); };
+    document.getElementById("spPayRzpBtn").onclick = () => { sp.payKind = "razorpay"; window.PortalMotion?.hapticTick?.(8); syncSpToggles(); };
+    document.getElementById("spCopyMinus").onclick = () => snapCopy(sp.copies - 1);
+    document.getElementById("spCopyPlus").onclick = () => snapCopy(sp.copies + 1);
     document.getElementById("spPageRangeIn").oninput = updateScanPrintTotals;
 
     document.getElementById("spMultiFileIn").onchange = async (e) => {
