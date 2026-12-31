@@ -422,9 +422,16 @@
     const m = document.getElementById("cartModalBg");
     if (!m) return;
     renderCartModalBody();
-    m.classList.add("open");
+    const api = m.__pmSheet || window.PortalMotion?.enhanceBottomSheet?.(m);
+    if (api) api.open();
+    else m.classList.add("open");
   };
-  window.closeCartModal = () => document.getElementById("cartModalBg")?.classList.remove("open");
+  window.closeCartModal = () => {
+    const m = document.getElementById("cartModalBg");
+    if (!m) return;
+    if (m.__pmSheet) m.__pmSheet.close(false);
+    else m.classList.remove("open");
+  };
 
   async function finalizeCartSubmit(extra = {}) {
     const errEl = document.getElementById("cartErrOut");
