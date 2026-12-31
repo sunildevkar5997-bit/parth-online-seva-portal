@@ -141,7 +141,8 @@
     };
   }
 
-  // 2. Sliding pill behind active tab on a ~300ms spring (interruptible)
+  // 2. Sliding pill behind active tab on a ~300ms spring (interruptible across innerHTML rebuilds)
+  const GLIDE_LAST_X = new Map();
   function syncTabGlide(barEl, itemSelector, activeClass = "act", variant = "") {
     if (!barEl) return;
     barEl.classList.add("pm-glide-bar");
@@ -157,40 +158,37 @@
       pill.className = "pm-glide-pill";
       barEl.insertBefore(pill, barEl.firstChild);
     }
-    const barRect = barEl.getBoundingClientRect();
     const actRect = active.getBoundingClientRect();
     if (!actRect.width || !actRect.height) return;
     const targetX = active.offsetLeft;
     const targetY = active.offsetTop;
     const targetW = active.offsetWidth;
     const targetH = active.offsetHeight;
-    const key = "glide:" + (barEl.id || barEl.className);
-    const hasInit = pill.dataset.pmInit === "1";
+    const barId = barEl.id || barEl.className;
+    const key = "glide:" + barId;
+    const prevX = GLIDE_LAST_X.has(barId) ? GLIDE_LAST_X.get(barId) : null;
     pill.style.opacity = "1";
     pill.style.width = `${targetW}px`;
     pill.style.height = `${targetH}px`;
     pill.style.top = `${targetY}px`;
     barEl.classList.add("pm-glide-ready");
-    if (!hasInit || reduced()) {
-      pill.dataset.pmInit = "1";
-      pill.dataset.pmX = String(targetX);
+    if (prevX == null || reduced()) {
+      GLIDE_LAST_X.set(barId, targetX);
       pill.style.transform = `translateX(${targetX}px)`;
       return;
     }
-    const startX = Number(pill.dataset.pmX || targetX);
     spring({
       key,
-      from: startX,
+      from: prevX,
       to: targetX,
       stiffness: 380,
       damping: 36,
       precision: 0.25,
       onUpdate: (x) => {
-        pill.dataset.pmX = String(x);
+        GLIDE_LAST_X.set(barId, x);
         pill.style.transform = `translateX(${x}px)`;
       }
     });
-    void barRect;
   }
 
   // Directional content enter so switching tabs never shows a blank flash

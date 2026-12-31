@@ -1230,7 +1230,9 @@ function serviceNeedsStep2(act) {
   return hasSlots || needsDecl;
 }
 function setWizardStep(step) {
+  const prevStep = WIZ_STEP || 1;
   WIZ_STEP = Math.max(1, Math.min(3, Number(step) || 1));
+  const dir = WIZ_STEP >= prevStep ? 1 : -1;
   if (typeof wizStep1 !== "undefined") wizStep1.className = WIZ_STEP === 1 ? "" : "hid";
   if (typeof wizStep2 !== "undefined") wizStep2.className = WIZ_STEP === 2 ? "" : "hid";
   if (typeof wizStep3 !== "undefined") wizStep3.className = WIZ_STEP === 3 ? "" : "hid";
@@ -1240,6 +1242,9 @@ function setWizardStep(step) {
     el.className = "step-item" + (WIZ_STEP === n ? " act" : (WIZ_STEP > n ? " done" : ""));
     el.style.background = "";
   });
+  const activeStepPane = WIZ_STEP === 1 ? (typeof wizStep1 !== "undefined" ? wizStep1 : null) : (WIZ_STEP === 2 ? (typeof wizStep2 !== "undefined" ? wizStep2 : null) : (typeof wizStep3 !== "undefined" ? wizStep3 : null));
+  if (activeStepPane && window.PortalMotion) window.PortalMotion.animatePaneEnter(activeStepPane, dir);
+  if (typeof stepBar !== "undefined" && window.PortalMotion) requestAnimationFrame(() => window.PortalMotion.syncTabGlide(stepBar, ".step-item", "act", "pm-glide-navy"));
   const actNow = getActiveCard();
   const hasSlots = MODE === "no_pdf" && Array.isArray(actNow?.docSlots) && actNow.docSlots.length > 0;
   if (typeof autoScanWrap !== "undefined") {
@@ -1414,7 +1419,16 @@ function updateStickyBar() {
   const jb = stickyJumpBar.querySelector(".sticky-jump-btn");
   if (jb) jb.textContent = WIZ_STEP === 1 ? (serviceNeedsStep2(act) ? "पुढे: कागदपत्रे →" : "पुढे: पेमेंट →") : (WIZ_STEP === 2 ? "पुढे: पेमेंट →" : "💳 पेमेंट करा ↓");
 }
-function setCat(c) { CAT = c; render(); }
+let __lastCatIdx = 0;
+function setCat(c) {
+  const prevIdx = Math.max(0, CATS.findIndex((x) => x.id === CAT));
+  const nextIdx = Math.max(0, CATS.findIndex((x) => x.id === c));
+  __lastCatIdx = nextIdx >= prevIdx ? 1 : -1;
+  CAT = c;
+  window.PortalMotion?.hapticTick?.(6);
+  render();
+  if (typeof cardsGrid !== "undefined" && window.PortalMotion) window.PortalMotion.animatePaneEnter(cardsGrid, __lastCatIdx);
+}
 
 function setMode(m) {
   MODE = m;
@@ -3276,6 +3290,9 @@ function render() {
   catBar.innerHTML = CATS.map((c) =>
     `<button type="button" class="cat ${CAT === c.id ? "act" : ""}" onclick="setCat('${c.id}')">${_catLbl(c)}</button>`
   ).join("");
+  if (window.PortalMotion) requestAnimationFrame(() => window.PortalMotion.syncTabGlide(catBar, ".cat", "act"));
+  const modeTabsEl = document.getElementById("tabNoPdf")?.parentElement;
+  if (modeTabsEl && window.PortalMotion) requestAnimationFrame(() => window.PortalMotion.syncTabGlide(modeTabsEl, ".tab", "act", "pm-glide-navy"));
   const sq = normSearchStr(SVC_Q.trim());
   const vis = CFG.cards.filter((c) => {
     if (!sq && CAT !== "all" && c.cat !== CAT) return false;
