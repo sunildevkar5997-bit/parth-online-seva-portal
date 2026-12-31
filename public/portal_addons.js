@@ -305,9 +305,17 @@
   };
 
   window.removeCartItem = (idx) => {
-    PORTAL_CART.splice(idx, 1);
-    saveCart();
-    renderCartModalBody();
+    const it = PORTAL_CART[idx];
+    const doRemove = () => {
+      PORTAL_CART.splice(idx, 1);
+      saveCart();
+      renderCartModalBody();
+    };
+    if (it && window.PortalMotion?.showConfirmDialog) {
+      window.PortalMotion.showConfirmDialog("सेवा काढून टाका", `"${it.cardLabel}" कार्टमधून काढायची का?`, doRemove);
+    } else {
+      doRemove();
+    }
   };
 
   window.onPickCartPayProof = async (inp) => {

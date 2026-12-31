@@ -488,7 +488,7 @@
           <span>माझे पेमेंट यशस्वी झाले आहे. पेमेंट फेल झाल्यास ऑर्डर रद्द होईल हे मान्य आहे.</span>
         </label>
       </div>
-      <button id="paySubmitBtn" class="btn btn-pay" onclick="payAndSubmit()">✅ ऑर्डर सबमिट करा</button>
+      <button id="paySubmitBtn" type="button" class="btn btn-pay">✅ ऑर्डर सबमिट करा (१ से. दाबून ठेवा)</button>
     </div>
     <div class="wiz-nav" style="margin-top:8px;">
       <button type="button" class="wiz-btn-prev" style="width:100%;" onclick="setWizardStep(2)">← कागदपत्रे</button>
@@ -866,9 +866,22 @@ function renderPaySection() {
     }
     renderPayProof();
   }
-  paySubmitBtn.textContent = PAY_MODE === "razorpay"
-    ? `💳 ₹${payAmt} Razorpay ने पेमेंट करा + ऑर्डर पाठवा`
-    : `✅ २) पेमेंट प्रूफसह ₹${payAmt} ऑर्डर पाठवा`;
+  const payLblTxt = PAY_MODE === "razorpay"
+    ? `💳 ₹${payAmt} Razorpay पेमेंट (१ से. दाबून ठेवा)`
+    : `✅ ₹${payAmt} ऑर्डर सबमिट (१ से. दाबून ठेवा)`;
+  const holdLblEl = paySubmitBtn.querySelector(".pm-hold-label");
+  if (holdLblEl) holdLblEl.textContent = payLblTxt;
+  else paySubmitBtn.textContent = payLblTxt;
+  if (window.PortalMotion?.bindHoldToConfirm) {
+    window.PortalMotion.bindHoldToConfirm(paySubmitBtn, {
+      durationMs: 1000,
+      confirmTitle: "पेमेंट व ऑर्डर पुष्टी",
+      confirmMsg: `₹${payAmt} साठी ऑर्डर पुढे पाठवायची का?`,
+      onConfirm: () => payAndSubmit()
+    });
+  } else {
+    paySubmitBtn.onclick = () => payAndSubmit();
+  }
   if (typeof updateStickyBar === "function") updateStickyBar();
 }
 function copyUpiId() {
