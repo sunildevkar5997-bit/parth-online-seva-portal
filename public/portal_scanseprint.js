@@ -165,7 +165,7 @@
     m.style.cssText = "display:none;position:fixed;inset:0;background:rgba(15,23,42,.82);z-index:10045;align-items:center;justify-content:center;padding:8px;";
     m.innerHTML = `
       <div style="background:#FFF;border-radius:18px;width:100%;max-width:490px;max-height:94vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 55px rgba(0,0,0,.38);">
-        <div style="padding:12px 14px;background:linear-gradient(135deg,#0B2543,#FF6A00);color:#FFF;display:flex;justify-content:space-between;align-items:center;">
+        <div style="padding:12px 14px;background:linear-gradient(135deg,var(--brand,#0B2543),var(--brand-2,#174A78));color:#FFF;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--brand-accent-bar,#FF6A00);">
           <div>
             <b style="font-size:15px;">🖨️ झटपट प्रिंट / झेरॉक्स (Scan to Print)</b>
             <div style="font-size:11px;opacity:.92;">फाईल निवडा → कॉपी/रंग निवडा → थेट काउंटर प्रिंट पाठवा</div>
@@ -512,7 +512,7 @@
     m.style.cssText = "display:none;position:fixed;inset:0;background:rgba(15,23,42,.82);z-index:10050;align-items:center;justify-content:center;padding:8px;";
     m.innerHTML = `
       <div style="background:#FFF;border-radius:18px;width:100%;max-width:490px;max-height:94vh;display:flex;flex-direction:column;overflow:hidden;">
-        <div style="padding:11px 14px;background:linear-gradient(135deg,#7C2D12,#B45309);color:#FFF;display:flex;justify-content:space-between;align-items:center;">
+        <div style="padding:11px 14px;background:linear-gradient(135deg,var(--brand,#0B2543),var(--brand-2,#174A78));color:#FFF;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--brand-accent-bar,#FF6A00);">
           <b style="font-size:14.5px;">📝 बायोडाटा, Resume, श्रद्धांजली व कव्हर मेकर</b>
           <button type="button" id="stCloseBtn" style="border:none;background:rgba(255,255,255,.22);color:#FFF;border-radius:8px;padding:4px 10px;font-weight:900;cursor:pointer;">✕</button>
         </div>
@@ -738,7 +738,7 @@
     const qt = document.querySelector(".qtools");
     if (qt && !document.getElementById("btnQtoolScanPrint")) {
       qt.insertAdjacentHTML("afterbegin", `
-        <button id="btnQtoolScanPrint" type="button" class="qtool" style="background:linear-gradient(135deg,#0B2543,#1E40AF);color:#FFF;border-color:#0B2543;" onclick="openScanPrintModal()">🖨️ झटपट प्रिंट (Scan &amp; Print)</button>
+        <button id="btnQtoolScanPrint" type="button" class="qtool" style="background:var(--brand,#0B2543);color:#FFF;border-color:var(--brand,#0B2543);" onclick="openScanPrintModal()">🖨️ झटपट प्रिंट (Scan &amp; Print)</button>
       `);
     }
   }

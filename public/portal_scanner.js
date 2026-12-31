@@ -25,7 +25,7 @@
     modal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(15,23,42,.82);z-index:10060;align-items:center;justify-content:center;padding:8px;";
     modal.innerHTML = `
       <div style="background:#FFF;border-radius:16px;width:100%;max-width:480px;max-height:94vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35);">
-        <div style="padding:11px 14px;background:linear-gradient(135deg,#0B2543,#1E40AF);color:#FFF;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="padding:11px 14px;background:linear-gradient(135deg,var(--brand,#0B2543),var(--brand-2,#174A78));color:#FFF;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:3px solid var(--brand-accent-bar,#FF6A00);">
           <b id="psModalTitle" style="font-size:14px;">📷 स्मार्ट डॉक्युमेंट स्कॅनर</b>
           <button type="button" id="psCloseBtn" style="border:none;background:rgba(255,255,255,.2);color:#FFF;border-radius:8px;padding:4px 10px;font-weight:900;cursor:pointer;">✕</button>
         </div>
