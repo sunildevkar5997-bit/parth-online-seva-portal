@@ -21,7 +21,7 @@
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
     .tab { padding: 8px 14px; border-radius: 999px; border: 1.5px solid #CBD5E1; background: #FFF; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
     .tab.act { background: #ff6a00; border-color: #ff6a00; color: #FFF; }
-    .ord { border-left: 4px solid #1D4ED8; }
+    .ord { border-inline-start: 4px solid #1D4ED8; text-align: start; }
     .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .chip { background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 7px; padding: 3px 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .hid { display: none !important; }
@@ -82,7 +82,7 @@
             <button class="btn" data-f="Reverted" onclick="setF('Reverted',this)">🔁 Reverted</button>
             <button class="btn" data-f="Done" onclick="setF('Done',this)">✅ Approved</button>
             <button class="btn" data-f="Rejected" onclick="setF('Rejected',this)">❌ Rejected</button>
-            <label style="font-size:12px;font-weight:800;margin-left:auto;display:flex;align-items:center;gap:4px;"><input id="chkIncArchived" type="checkbox" style="width:auto;" onchange="loadOrders()" /> Archive पहा</label>
+            <label style="font-size:12px;font-weight:800;margin-inline-start:auto;display:flex;align-items:center;gap:4px;"><input id="chkIncArchived" type="checkbox" style="width:auto;" onchange="loadOrders()" /> Archive पहा</label>
             <button type="button" class="btn" onclick="openBookmarkletModal()" style="font-size:11px;background:#EEF2FF;color:#3730A3;border-color:#C7D2FE;">🔖 PC Auto-Fill</button>
             <button type="button" class="btn" onclick="broadcastQueueEta()" style="font-size:11px;background:#FFFBEB;color:#92400E;border-color:#FDE047;">⏳ रांग ETA</button>
             <button type="button" class="btn" onclick="runArchiveOld()" style="font-size:11px;">🗄️ ९०+ दिवस Archive करा</button>
@@ -618,10 +618,10 @@ function renderOrders() {
     const fields = [...baseFields, ...extraF];
     const atts = Array.isArray(o.attachments) ? o.attachments : [];
     const stCol = o.status === "Done" ? "#15803D" : (o.status === "Reverted" ? "#EA580C" : (o.status === "Rejected" ? "#DC2626" : ((o.status === "Accepted" || o.status === "Processing") ? "#0284C7" : "#D97706")));
-    return `<div class="card ord" style="border-left-color:${stCol};">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-        <div>
-          <div style="font-weight:900;font-size:15px;">${o.isUrgent ? '<span style="background:#FEE2E2;color:#DC2626;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:4px;">🔴 URGENT</span>' : ""}${o.details?.partialDocs ? '<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:4px;">📋 कागद नंतर देणार</span>' : ""}#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate}) ${o.agentCode ? `<span style="background:#F3E8FF;color:#6B21A8;padding:2px 6px;border-radius:6px;font-size:11px;">👥 ${esc(o.agentCode)}</span>` : ""}</div>
+    return `<div class="card ord" style="border-inline-start-color:${stCol};">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1 1 220px;">
+          <div style="font-weight:900;font-size:15px;overflow-wrap:break-word;">${o.isUrgent ? '<span style="background:#FEE2E2;color:#DC2626;padding:2px 6px;border-radius:6px;font-size:11px;margin-inline-end:4px;">🔴 URGENT</span>' : ""}${o.details?.partialDocs ? '<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:6px;font-size:11px;margin-inline-end:4px;">📋 कागद नंतर देणार</span>' : ""}#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate}) ${o.agentCode ? `<span style="background:#F3E8FF;color:#6B21A8;padding:2px 6px;border-radius:6px;font-size:11px;">👥 ${esc(o.agentCode)}</span>` : ""}</div>
           <div style="font-size:13px;margin-top:2px;">👤 <b>${esc(o.customerName)}</b> • 📞 ${esc(o.mobile)} • <b>${esc(o.status)}</b> ${o.claimedBy ? `• 🧑‍💻 <b style="color:#0284C7;">Claimed: ${esc(o.claimedBy)}</b> ` : ""}${o.customerOtp ? `• 🔐 <b style="color:#15803D;">Live OTP: ${esc(o.customerOtp)}</b> ` : ""}${o.postTrackingNo ? `• 🚚 <b>${esc(o.postTrackingNo)}</b> ` : ""}${o.expectedReadyStr ? `• 📅 ${esc(o.expectedReadyStr)} ` : ""}${o.govtAppNo ? `• 🏛️ <b>${esc(o.govtAppNo)}</b> ` : ""}${o.correctionTicket ? `<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:6px;font-weight:900;">🛠️ दुरुस्ती: ${esc(o.correctionNote || "हवी")}</span>` : ""}${o.hasSubmissionProof ? `<span style="color:#047857;font-weight:900;">• 🧾 पावती ✓</span>` : ""}${Number(o.dueAmt) > 0 ? `<span style="color:#DC2626;font-weight:900;"> • 📒 बाकी ₹${Number(o.dueAmt)}</span>` : ""}${o.visitSlot ? ` • ⏰ ${esc(o.visitSlot)}` : ""} • ${o.razorpayVerified ? '<span style="color:#15803D;font-weight:900;">✅ RZP Paid</span>' : (o.upiAutoVerified ? '<span style="color:#15803D;font-weight:900;">✅ UPI Bank Verified (' + esc(o.utr || '') + ')</span>' : (o.upiMismatchWarning ? '<span style="color:#DC2626;font-weight:900;">🚨 संशयित पेमेंट! फोनवर जमा नाही (UTR: ' + esc(o.utr || '-') + ')</span>' : (o.utr ? `• ⚠️ UTR तपासा: ${esc(o.utr)}` : "")))}</div>
           ${o.editRequest && o.editRequest.status === "Pending" ? `<div style="font-size:12px;background:#FFF7ED;padding:4px 7px;border-radius:6px;margin-top:3px;">✏️ <b>दुरुस्ती विनंती:</b> ${esc(o.editRequest.note)} <button class="btn" style="padding:2px 6px;font-size:11px;" onclick="acceptEditReq('${esc(o.id)}')">✔ स्वीकारा</button></div>` : ""}
           ${o.handoverNote ? `<div style="font-size:11.5px;color:#6B21A8;font-weight:800;">🤝 Handover टीप: ${esc(o.handoverNote)}</div>` : ""}

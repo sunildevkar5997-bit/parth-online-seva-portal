@@ -34,7 +34,7 @@
       .dyn-full { grid-column: 1 / -1; }
       .sticky-jump, .portal-bnav { max-width: 1136px !important; border-radius: 14px 14px 0 0; }
       #shopFooter { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-      #shopReviewsStrip { margin-top: 0 !important; padding-top: 0 !important; border-top: none !important; border-left: 1px dashed #CBD5E1; padding-left: 14px; }
+      #shopReviewsStrip { margin-top: 0 !important; padding-top: 0 !important; border-top: none !important; border-inline-start: 1px dashed #CBD5E1; padding-inline-start: 14px; }
     }
     @media (min-width: 1024px) {
       .grid { grid-template-columns: repeat(6, 1fr) !important; gap: 12px !important; }
@@ -47,9 +47,9 @@
     h2 { color: #FFF; margin: 0; font-size: 18px; }
     .sub { color: #475569; font-size: 11px; margin: 0 0 6px; font-weight: 700; display: none; }
     .svc-search-wrap { position: relative; margin-bottom: 7px; }
-    .svc-search-wrap input { padding: 9px 34px 9px 13px; border: 1.5px solid #CBD5E1; border-radius: 999px; font-size: 13px; font-weight: 700; background: #FFF; box-shadow: 0 2px 8px rgba(15,23,42,0.05); }
+    .svc-search-wrap input { padding-block: 9px; padding-inline: 13px 66px; border: 1.5px solid #CBD5E1; border-radius: 999px; font-size: 13px; font-weight: 700; background: #FFF; box-shadow: 0 2px 8px rgba(15,23,42,0.05); }
     .svc-search-wrap input:focus { outline: none; border-color: #ff6a00; box-shadow: 0 0 0 3px rgba(255,106,0,0.15); }
-    .svc-search-clr { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: #E2E8F0; color: #475569; border-radius: 999px; width: 22px; height: 22px; font-size: 12px; font-weight: 900; cursor: pointer; display: none; }
+    .svc-search-clr { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); border: none; background: #E2E8F0; color: #475569; border-radius: 999px; width: 22px; height: 22px; font-size: 12px; font-weight: 900; cursor: pointer; display: none; }
     .qtools { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 6px; scrollbar-width: none; }
     .qtools::-webkit-scrollbar { display: none; }
     .qtool { flex: 0 0 auto; padding: 5px 9px; border-radius: 999px; border: 1.5px solid #CBD5E1; background: #FFF; color: #0b2543; font-weight: 800; font-size: 11px; cursor: pointer; box-shadow: 0 1px 4px rgba(11,37,67,0.06); }
@@ -63,7 +63,7 @@
     .tile:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(11,37,67,.10); border-color: #93C5FD; }
     .tile:active { transform: scale(0.96); }
     .tile.sel { border-color: #ff6a00; background: #FFF7ED; box-shadow: 0 5px 16px rgba(255,106,0,0.22); }
-    .pop-tag { position: absolute; top: -7px; right: 6px; background: linear-gradient(90deg, #EA580C, #F59E0B); color: #FFF; font-size: 8.5px; font-weight: 900; padding: 1.5px 6px; border-radius: 999px; box-shadow: 0 2px 5px rgba(234,88,12,0.32); }
+    .pop-tag { position: absolute; top: -7px; inset-inline-end: 6px; background: linear-gradient(90deg, #EA580C, #F59E0B); color: #FFF; font-size: 8.5px; font-weight: 900; padding: 1.5px 6px; border-radius: 999px; box-shadow: 0 2px 5px rgba(234,88,12,0.32); }
     .ic-wrap { width: 42px; height: 42px; border-radius: 13px; background: linear-gradient(135deg, #EFF6FF, #E0E7FF); display: flex; align-items: center; justify-content: center; margin-bottom: 5px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.8); }
     .tile.sel .ic-wrap { background: linear-gradient(135deg, #FFEDD5, #FED7AA); }
     .tile .ic { font-size: 21px; line-height: 1; display: block; margin: 0; }
@@ -73,21 +73,21 @@
     .eta-tag { display: inline-block; font-size: 9px; font-weight: 800; color: #0369A1; background: #E0F2FE; padding: 2px 5px; border-radius: 999px; }
     .card { background: #FFF; border-radius: 16px; padding: 14px; box-shadow: 0 4px 16px rgba(15,23,42,.07); border: 1px solid #E2E8F0; }
     .step-bar { display: flex; align-items: center; gap: 4px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 11px; padding: 6px 8px; margin-bottom: 10px; font-size: 11px; font-weight: 800; color: #64748B; }
-    .step-item { flex: 1; text-align: center; padding: 4px 4px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .step-item { flex: 1; min-width: 0; text-align: center; padding: 4px 4px; border-radius: 8px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .step-item.done { background: #DCFCE7; color: #15803D; }
     .step-item.act { background: #0b2543; color: #FFF; }
     .sticky-jump { position: fixed; left: 50%; transform: translateX(-50%); bottom: 56px; width: 100%; max-width: 560px; box-sizing: border-box; z-index: 40; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-top: 2px solid #E2E8F0; box-shadow: 0 -4px 16px rgba(15,23,42,0.1); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .sticky-jump-btn { flex: 0 0 auto; border: none; border-radius: 10px; background: linear-gradient(135deg, #ff6a00, #ea580c); color: #FFF; padding: 9px 13px; font-size: 12.5px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 10px rgba(234,88,12,0.28); }
-    .wa-float { position: fixed; right: 12px; bottom: 122px; z-index: 41; background: linear-gradient(135deg, #15803D, #22C55E); color: #FFF; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; text-decoration: none; box-shadow: 0 4px 14px rgba(21,128,61,0.35); display: none; align-items: center; gap: 5px; transition: bottom 0.15s ease; }
+    .wa-float { position: fixed; inset-inline-end: 12px; bottom: 122px; z-index: 41; background: linear-gradient(135deg, #15803D, #22C55E); color: #FFF; padding: 8px 13px; border-radius: 999px; font-size: 12px; font-weight: 900; text-decoration: none; box-shadow: 0 4px 14px rgba(21,128,61,0.35); display: none; align-items: center; gap: 5px; transition: bottom 0.15s ease; }
     .portal-bnav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 560px; box-sizing: border-box; z-index: 45; background: #FFFFFF; border-top: 1px solid #CBD5E1; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 4px env(safe-area-inset-bottom, 6px); box-shadow: 0 -3px 14px rgba(15,23,42,0.09); }
     .pbnav-btn { border: none; background: transparent; color: #475569; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 5px 2px; border-radius: 10px; font-size: 10.5px; font-weight: 800; cursor: pointer; }
     .pbnav-btn.act { color: #0b2543; background: #EFF6FF; font-weight: 900; }
     .trust-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 6px; }
     .trust-step { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 4px 4px; text-align: center; font-size: 9.5px; font-weight: 800; color: #475569; }
-    .trust-step b { display: inline; color: #0b2543; font-size: 10px; margin-right: 2px; }
+    .trust-step b { display: inline; color: #0b2543; font-size: 10px; margin-inline-end: 2px; }
     .trend-strip { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 6px; scrollbar-width: none; }
     .trend-strip::-webkit-scrollbar { display: none; }
-    .trend-card { flex: 0 0 auto; border: none; border-radius: 10px; padding: 6px 10px; color: #FFF; font-weight: 900; font-size: 11px; cursor: pointer; box-shadow: 0 2px 8px rgba(15,23,42,0.12); text-align: left; white-space: nowrap; }
+    .trend-card { flex: 0 0 auto; border: none; border-radius: 10px; padding: 6px 10px; color: #FFF; font-weight: 900; font-size: 11px; cursor: pointer; box-shadow: 0 2px 8px rgba(15,23,42,0.12); text-align: start; white-space: nowrap; }
     .recent-ord-pill { display: none; align-items: center; justify-content: space-between; gap: 8px; background: linear-gradient(135deg, #EFF6FF, #DBEAFE); border: 1px solid #93C5FD; border-radius: 12px; padding: 7px 10px; margin-bottom: 6px; font-size: 11.5px; font-weight: 800; color: #1E3A8A; }
     .form-top-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #E2E8F0; }
     .back-btn { border: 1.5px solid #CBD5E1; background: #F8FAFC; color: #0b2543; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
@@ -102,9 +102,9 @@
     .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
     .tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 2px solid #CBD5E1; background: #F8FAFC; font-weight: 800; font-size: 12px; cursor: pointer; }
     .tab.act { border-color: #0b2543; background: #0b2543; color: #FFF; }
-    .docs-box { background: #FFFBEB; border: 1.5px solid #F59E0B; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.45; }
+    .docs-box { background: #FFFBEB; border: 1.5px solid #F59E0B; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.45; text-align: start; }
     .docs-box .fee { font-weight: 900; color: #B45309; margin-bottom: 4px; font-size: 13px; }
-    .docs-box ul { margin: 4px 0 0 16px; padding: 0; color: #334155; font-weight: 700; }
+    .docs-box ul { margin-block: 4px 0; margin-inline: 16px 0; padding: 0; color: #334155; font-weight: 700; }
     .slot-box { background: #F8FAFC; border: 1.5px dashed #94A3B8; border-radius: 12px; padding: 9px 10px; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .slot-box.done { background: #ECFDF5; border: 1.5px solid #16A34A; }
     .slot-meta { min-width: 0; flex: 1; }
@@ -114,7 +114,7 @@
     .slot-btn { flex: 0 0 auto; background: #EFF6FF; border: 1px solid #93C5FD; color: #0b2543; border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
     .slot-rm { border: none; background: #FEE2E2; color: #DC2626; border-radius: 8px; padding: 6px 8px; font-weight: 900; cursor: pointer; }
     .hid { display: none !important; }
-    label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin: 8px 0 4px; }
+    label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin: 8px 0 4px; text-align: start; overflow-wrap: break-word; }
     input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-size: 15px; background: #FFF; font-family: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
     input:focus, select:focus, textarea:focus { outline: none; border-color: #ff6a00; box-shadow: 0 0 0 3px rgba(255,106,0,0.14); }
     html.dark-theme body { background: #0B1220; color: #E2E8F0; }
@@ -128,7 +128,7 @@
     html.dark-theme .back-btn, html.dark-theme .wiz-btn-prev, html.dark-theme .dyn-radio-pill, html.dark-theme .dyn-chk-row { background: #1E293B !important; color: #E2E8F0 !important; border-color: #334155 !important; }
     html.dark-theme .pbnav-btn { color: #CBD5E1; }
     html.dark-theme .pbnav-btn.act { background: #1E293B; color: #FDE68A; }
-    .sec-bar { background: #0b2543; color: #FFF; padding: 7px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.35px; margin: 12px 0 7px; text-transform: uppercase; }
+    .sec-bar { background: #0b2543; color: #FFF; padding: 7px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 900; letter-spacing: 0.35px; margin: 12px 0 7px; text-transform: uppercase; text-align: start; overflow-wrap: break-word; }
     .dyn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
     .dyn-field { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
     .dyn-field.dyn-full { grid-column: 1 / -1; }
@@ -161,6 +161,11 @@
     .btn:active { transform: scale(0.98); }
     .btn-pay { background: linear-gradient(135deg, #15803D, #16A34A); color: #FFF; box-shadow: 0 4px 14px rgba(21,128,61,0.28); }
     .ok { background: #ECFDF5; border: 2px solid #16A34A; color: #065F46; padding: 16px; border-radius: 14px; text-align: center; display: none; }
+    h2, h3, #selCardTitle, .slot-lbl { overflow-wrap: break-word; }
+    @media (max-width: 380px) {
+      .step-item { white-space: normal; font-size: 10px; padding: 4px 2px; }
+      .grid { grid-template-columns: repeat(2, 1fr); }
+    }
   </style>
 </head>
 <body>
@@ -168,7 +173,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
       <div style="min-width:0;flex:1 1 200px;">
         <h2 id="shopTitle" style="font-size:17px;line-height:1.25;">🪪 PARTH ONLINE SEVA</h2>
-        <div style="font-size:11px;opacity:0.92;margin-top:2px;line-height:1.35;">महाऑनलाइन सेतू • डिजिटल सेवा पोर्टल <span id="heroRatingPill" onclick="document.getElementById('shopReviewsStrip')?.scrollIntoView({behavior:'smooth'})" style="cursor:pointer;display:inline-block;margin-left:3px;background:rgba(255,255,255,0.18);padding:1px 7px;border-radius:999px;font-weight:900;color:#FDE68A;">⭐ 5.0</span></div>
+        <div style="font-size:11px;opacity:0.92;margin-top:2px;line-height:1.35;">महाऑनलाइन सेतू • डिजिटल सेवा पोर्टल <span id="heroRatingPill" onclick="document.getElementById('shopReviewsStrip')?.scrollIntoView({behavior:'smooth'})" style="cursor:pointer;display:inline-block;margin-inline-start:3px;background:rgba(255,255,255,0.18);padding:1px 7px;border-radius:999px;font-weight:900;color:#FDE68A;">⭐ 5.0</span></div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;align-items:center;">
         <button type="button" id="navOrderBtn" onclick="setPortalPage('order')" style="padding:6px 10px;border-radius:999px;border:1.5px solid #ff6a00;background:#ff6a00;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap;">📝 नवीन अर्ज</button>
@@ -215,8 +220,8 @@
     <button type="button" class="trend-card" style="background:linear-gradient(135deg,#0369A1,#0284C7);" onclick="pick('mahasarathi',true)">🏛️ Maha ID</button>
   </div>
   <div class="svc-search-wrap">
-    <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" style="padding-right:66px;" />
-    <button type="button" id="btnVoiceSearch" onclick="startPortalVoiceSearch()" title="बोलून शोधा" style="position:absolute;right:34px;top:50%;transform:translateY(-50%);border:none;background:#EFF6FF;color:#1D4ED8;border-radius:999px;width:25px;height:25px;font-size:13px;cursor:pointer;">🎤</button>
+    <input id="svcSearchIn" type="search" placeholder="🔍 सेवा शोधा (उदा. PAN, 7/12, Voter, उत्पन्न दाखला)..." oninput="onSvcSearch(this.value)" />
+    <button type="button" id="btnVoiceSearch" onclick="startPortalVoiceSearch()" title="बोलून शोधा" style="position:absolute;inset-inline-end:34px;top:50%;transform:translateY(-50%);border:none;background:#EFF6FF;color:#1D4ED8;border-radius:999px;width:25px;height:25px;font-size:13px;cursor:pointer;">🎤</button>
     <button type="button" id="svcSearchClr" class="svc-search-clr" onclick="onSvcSearch('')">✕</button>
   </div>
   <div id="catBar" class="cats"></div>
@@ -341,7 +346,7 @@
         <input id="cf" type="file" accept="application/pdf,image/*" onchange="onPickSinglePdf(this)" />
         <div id="passWrap"><label>PDF पासवर्ड (असल्यास)</label><input id="cPass" placeholder="e-Aadhaar / e-PAN पासवर्ड" /></div>
       </div>
-      <div id="noDocsNeededNote" class="hid" style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:11px;padding:12px;font-size:12.5px;font-weight:800;color:#1E40AF;text-align:center;">
+      <div id="noDocsNeededNote" class="hid" style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:11px;padding:12px;font-size:12.5px;font-weight:800;color:#1E40AF;text-align:start;line-height:1.45;">
         ✅ या सेवेसाठी अतिरिक्त कागदपत्र अपलोड आवश्यक नाही — थेट पुढील पेमेंट स्टेपवर जा!
       </div>
       <div class="wiz-nav">
@@ -414,8 +419,8 @@
     <div id="tkOut" style="font-size:30px;font-weight:900;margin:6px 0;color:#0b2543;"></div>
     <div id="doneSvcMeta" style="font-size:12px;font-weight:800;color:#334155;margin-bottom:8px;"></div>
     <canvas id="doneTicketQrCanvas" width="136" height="136" style="display:block;margin:0 auto 8px;border:1.5px solid #86EFAC;border-radius:10px;background:#FFF;"></canvas>
-    <p style="font-size:12px;">तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
-    <div id="doneReferralStrip" class="hid" style="margin:8px auto 4px;padding:9px;border-radius:10px;background:#FEF3C7;border:1.5px dashed #F59E0B;max-width:460px;font-size:12px;font-weight:800;color:#92400E;">
+    <p style="font-size:12px;max-width:460px;margin:8px auto;text-align:start;line-height:1.45;">तुमची सेवा पूर्ण होताच तुमच्या WhatsApp नंबरवर येईल आणि तुम्ही खालील बटणावरून स्टेटस व PDF डाउनलोड तपासू शकता.</p>
+    <div id="doneReferralStrip" class="hid" style="margin:8px auto 4px;padding:9px 11px;border-radius:10px;background:#FEF3C7;border:1.5px dashed #F59E0B;max-width:460px;font-size:12px;font-weight:800;color:#92400E;text-align:start;line-height:1.45;">
       🎁 तुमचा रेफरल कोड: <b id="doneRefCodeTxt" style="color:#0b2543;"></b> — मित्राला शेअर केल्यास त्याला ₹१५ सूट व तुम्हाला ₹२० बक्षीस!
       <button type="button" class="cat act" style="margin-top:5px;" onclick="shareMyReferralCode()">📲 WhatsApp वर कोड शेअर करा</button>
     </div>
@@ -1440,7 +1445,7 @@ async function runTrackSearch() {
     const s4 = (o.deliveryStatus === "handed_over" || o.deliveryStatus === "dispatched") ? "done" : (o.deliveryStatus === "ready_shop" ? "cur" : "");
     const curDet = o.details || {};
     const shareWaTxt = encodeURIComponent(`📄 *${CFG.shop || "PARTH ONLINE SEVA"}* — अर्ज स्टेटस\nटोकन: #${o.token}\nसेवा: ${o.cardLabel}\nस्थिती: ${stLbl}\nट्रॅक लिंक: ${location.origin}/track?q=${encodeURIComponent(o.token)}`);
-    return `<div style="border:1px solid #CBD5E1;border-left:4px solid ${col};border-radius:10px;padding:10px;margin-bottom:8px;background:#F8FAFC;">
+    return `<div style="border:1px solid #CBD5E1;border-inline-start:4px solid ${col};border-radius:10px;padding:10px;margin-bottom:8px;background:#F8FAFC;text-align:start;">
       <div style="font-weight:900;font-size:14px;">#${escAttr(o.token)} • ${escAttr(o.cardLabel)} (₹${Number(o.rate) || 0})</div>
       <div style="font-size:12px;margin-top:3px;">👤 ${escAttr(o.customerName)} • <b style="color:${col};">${stLbl}</b></div>
       <div class="trk-steps">
