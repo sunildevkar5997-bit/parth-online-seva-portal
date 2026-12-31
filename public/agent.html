@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>सब-एजंट / पार्टनर पॅनेल • PARTH ONLINE SEVA</title>
+  <link rel="stylesheet" href="/portal_motion.css" />
+  <script src="/portal_motion.js" defer></script>
   <style>
     :root {
       --bg: #F1F5F9;
@@ -50,7 +52,7 @@
     .btn-p { background: var(--brand); color: #FFF; }
     .btn-g { background: var(--success); color: #FFF; }
     .btn-o { background: var(--brand-accent); color: #FFF; }
-    .ord { border: 1px solid var(--border); border-inline-start: 4px solid var(--focus); border-radius: 11px; padding: 10px; margin-top: 8px; background: var(--surface-alt); text-align: start; }
+    .ord { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px; margin-top: 8px; background: var(--surface-alt); text-align: start; }
     .hid { display: none !important; }
     @media (max-width: 600px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
   </style>
@@ -93,7 +95,7 @@
       <div class="kpi"><b id="akTot">0</b><span>एकूण अर्ज</span></div>
       <div class="kpi"><b id="akPend" style="color:#D97706;">0</b><span>प्रलंबित</span></div>
       <div class="kpi"><b id="akDone" style="color:#15803D;">0</b><span>पूर्ण अर्ज</span></div>
-      <div class="kpi"><b id="akComm" style="color:#7C3AED;">₹0</b><span>कमिशन (मिळाले / बाकी)</span></div>
+      <div class="kpi"><b id="akComm" style="color:var(--brand);">₹0</b><span>कमिशन (मिळाले / बाकी)</span></div>
     </div>
 
     <div class="card" id="agPayoutsBox" style="background:#FAF5FF;border-color:#DDD6FE;"></div>
@@ -161,7 +163,7 @@ async function agLogin(silent) {
   agOrdersOut.innerHTML = ords.length ? ords.map(o => `
     <div class="ord" style="border-inline-start-color:${o.status === "Done" ? "#15803D" : (o.status === "Reverted" ? "#EA580C" : "#D97706")};">
       <div style="font-weight:900;font-size:14px;">#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate})</div>
-      <div style="font-size:12px;margin-top:2px;">👤 ${esc(o.customerName)} (${esc(o.mobile)}) • स्थिती: <b>${esc(o.status)}</b> • कमिशन: <b style="color:#7C3AED;">₹${o.agentComm || 0}</b></div>
+      <div style="font-size:12px;margin-top:2px;">👤 ${esc(o.customerName)} (${esc(o.mobile)}) • स्थिती: <b>${esc(o.status)}</b> • कमिशन: <b style="color:var(--brand);">₹${o.agentComm || 0}</b></div>
       ${o.statusNote ? `<div style="font-size:11.5px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
         ${o.hasReadyPdf ? `<a class="btn btn-g" style="padding:6px 10px;font-size:12px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(o.token)}">⬇️ तयार PDF डाउनलोड</a>` : ""}

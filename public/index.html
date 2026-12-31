@@ -19,7 +19,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/portal_motion.css" />
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="/portal_motion.js" defer></script>
   <style>
     :root {
       --bg: #F1F5F9;
@@ -297,7 +299,7 @@
     <button type="button" class="trend-card" style="background:#15803D;" onclick="pick('farmercard',true)">🌾 Farmer ID</button>
     <button type="button" class="trend-card" style="background:#1D4ED8;" onclick="pick('newpan',true)">🪪 PAN कार्ड</button>
     <button type="button" class="trend-card" style="background:#C2410C;" onclick="pick('satbara',true)">📜 ७/१२ व ८-अ</button>
-    <button type="button" class="trend-card" style="background:#6D28D9;" onclick="pick('mahila_shetkari',true)">👩‍🌾 महिला शेतकरी</button>
+    <button type="button" class="trend-card" style="background:var(--brand);" onclick="pick('mahila_shetkari',true)">👩‍🌾 महिला शेतकरी</button>
     <button type="button" class="trend-card" style="background:#0369A1;" onclick="pick('mahasarathi',true)">🏛️ Maha ID</button>
   </div>
   <div class="svc-search-wrap">
@@ -1526,8 +1528,11 @@ async function runTrackSearch() {
     const s4 = (o.deliveryStatus === "handed_over" || o.deliveryStatus === "dispatched") ? "done" : (o.deliveryStatus === "ready_shop" ? "cur" : "");
     const curDet = o.details || {};
     const shareWaTxt = encodeURIComponent(`📄 *${CFG.shop || "PARTH ONLINE SEVA"}* — अर्ज स्टेटस\nटोकन: #${o.token}\nसेवा: ${o.cardLabel}\nस्थिती: ${stLbl}\nट्रॅक लिंक: ${location.origin}/track?q=${encodeURIComponent(o.token)}`);
-    return `<div style="border:1px solid #CBD5E1;border-inline-start:4px solid ${col};border-radius:10px;padding:10px;margin-bottom:8px;background:#F8FAFC;text-align:start;">
-      <div style="font-weight:900;font-size:14px;">#${escAttr(o.token)} • ${escAttr(o.cardLabel)} (₹${Number(o.rate) || 0})</div>
+    return `<div style="border:1px solid var(--border);border-radius:var(--r-md);padding:10px;margin-bottom:8px;background:var(--surface-alt);text-align:start;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <div style="font-weight:900;font-size:14px;">#${escAttr(o.token)} • ${escAttr(o.cardLabel)} (₹${Number(o.rate) || 0})</div>
+        <span class="pm-status-pill ${o.status === "Done" ? "pm-st-done" : (o.status === "Reverted" ? "pm-st-rev" : (o.status === "Rejected" ? "pm-st-rej" : (o.status === "Accepted" || o.status === "Processing" ? "pm-st-proc" : "pm-st-pending")))}">${stLbl}</span>
+      </div>
       <div style="font-size:12px;margin-top:3px;">👤 ${escAttr(o.customerName)} • <b style="color:${col};">${stLbl}</b></div>
       <div class="trk-steps">
         <div class="trk-step ${s1}">१. अर्ज जमा ✓</div>
@@ -3370,7 +3375,7 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
       }
     } catch {}
     if (d.mapUrl && /^https?:\/\//i.test(String(d.mapUrl).trim())) links.push(`<a target="_blank" rel="noopener noreferrer" href="${escAttr(d.mapUrl)}" style="padding:5px 10px;border-radius:8px;background:#FEF3C7;color:#B45309;font-weight:800;text-decoration:none;">📍 Google Map</a>`);
-    links.push(`<button type="button" onclick="sharePortalReferral()" style="padding:5px 10px;border-radius:8px;background:#F3E8FF;color:#6D28D9;border:none;font-weight:800;cursor:pointer;">📲 मित्राला शेअर करा</button>`);
+    links.push(`<button type="button" onclick="sharePortalReferral()" style="padding:5px 10px;border-radius:8px;background:var(--brand-soft);color:var(--brand);border:1px solid var(--border);font-weight:800;cursor:pointer;">📲 मित्राला शेअर करा</button>`);
     shopLinksRow.innerHTML = links.join("");
   }
   const deepId = (window.__PORTAL_INIT_SVC)

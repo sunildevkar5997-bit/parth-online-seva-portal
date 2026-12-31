@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Parth Online Seva • Web Admin Dashboard</title>
+  <link rel="stylesheet" href="/portal_motion.css" />
+  <script src="/portal_motion.js" defer></script>
   <style>
     :root {
       --bg: #F1F5F9;
@@ -54,7 +56,7 @@
     .tabs { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-4); overflow-x: auto; }
     .tab { min-height: 44px; padding: var(--sp-2) var(--sp-4); border-radius: 999px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
     .tab.act { background: var(--brand-accent); border-color: var(--brand-accent); color: #FFF; }
-    .ord { border-inline-start: 4px solid var(--focus); text-align: start; }
+    .ord { border: 1px solid var(--border); text-align: start; }
     .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .chip { background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 7px; padding: 3px 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
     .hid { display: none !important; }
@@ -165,8 +167,8 @@
             <option value="open">🟢 नेहमी चालू दाखवा (Open Now)</option>
             <option value="closed">🌙 सध्या बंद दाखवा (Closed)</option>
           </select>
-          <div style="margin-top:12px;padding:10px;border:1.5px solid #A855F7;border-radius:10px;background:#FAF5FF;">
-            <div style="font-size:13px;font-weight:900;color:#6B21A8;margin-bottom:4px;">👥 सब-एजंट / सह-केंद्र पार्टनर्स (<a href="/agent" target="_blank">/agent</a>)</div>
+          <div style="margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-alt);">
+            <div style="font-size:13px;font-weight:900;color:var(--brand);margin-bottom:4px;">👥 सब-एजंट / सह-केंद्र पार्टनर्स (<a href="/agent" target="_blank">/agent</a>)</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-bottom:6px;">
               <input id="agNewCode" class="inp" placeholder="कोड (उदा. AG01)" style="text-transform:uppercase;" />
               <input id="agNewName" class="inp" placeholder="पार्टनर नाव" />
