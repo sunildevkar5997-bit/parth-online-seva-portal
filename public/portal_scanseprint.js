@@ -1,6 +1,7 @@
 /* Parth Online Seva — ScanSePrint Suite: Counter QR Print, Page Count & Rate Calc, e-Aadhaar Unlock, Ready Templates & Counter QR Poster */
 (() => {
   "use strict";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
   const sp = {
     files: [], // [{ name, mime, sizeKb, dataUrl, pages, previewUrl, locked, unlockPass }]
@@ -275,7 +276,7 @@
         <div class="slot-box done" style="margin-top:0;padding:7px 9px;flex-wrap:wrap;">
           ${f.previewUrl ? `<img class="slot-thumb" src="${f.previewUrl}" style="width:42px;height:42px;cursor:zoom-in;" onclick="window.__spZoomFile(${i})" />` : ""}
           <div class="slot-meta">
-            <div class="slot-lbl" style="font-size:11.5px;">${f.name}</div>
+            <div class="slot-lbl" style="font-size:11.5px;">${esc(f.name)}</div>
             <div class="slot-st" style="font-size:10.5px;">📄 <b>${f.pages} पान(े)</b> • ${f.sizeKb} KB ${f.locked ? " • 🔒 Password Protected" : ""}</div>
             ${f.locked ? `<div style="display:flex;gap:4px;margin-top:4px;"><input id="spUnlockIn_${i}" type="password" placeholder="PDF पासवर्ड (उदा. NAME1998)" style="margin:0;padding:5px;font-size:11px;flex:1;" /><button type="button" class="slot-btn" style="padding:4px 8px;font-size:11px;" onclick="window.__spUnlockFile(${i})">🔓 अनलॉक</button></div>` : ""}
           </div>
@@ -478,7 +479,7 @@
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
         }).then((r) => r.json());
         if (!res.ok) throw new Error(res.error || "ऑर्डर सबमिट त्रुटी");
-        doneEl.innerHTML = `✅ प्रिंट ऑर्डर पोहोचली!<br/><b style="font-size:18px;">टोकन #${res.token}</b><br/>${sp.colorMode === "color" ? "Color" : "B&W"} • ${sp.copies} कॉपी • ₹${sum.total} ${sp.payKind === "cash_counter" ? "(काउंटरवर रोख)" : "(Paid)"}`;
+        doneEl.innerHTML = `✅ प्रिंट ऑर्डर पोहोचली!<br/><b style="font-size:18px;">टोकन #${esc(res.token)}</b><br/>${sp.colorMode === "color" ? "Color" : "B&W"} • ${esc(sp.copies)} कॉपी • ₹${esc(sum.total)} ${sp.payKind === "cash_counter" ? "(काउंटरवर रोख)" : "(Paid)"}`;
         doneEl.style.display = "block";
         sp.files = []; sp.upiProof = null;
         renderScanPrintFiles();

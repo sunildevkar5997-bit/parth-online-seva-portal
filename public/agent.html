@@ -91,7 +91,7 @@ function onAgResubFile(inp) {
     const note = prompt("दुरुस्ती टीप लिहा:", "पार्टनरने सुधारित कागदपत्र पुन्हा अपलोड केले") || "सुधारित कागदपत्र अपलोड केले";
     const r = await fetch("/api/track/resubmit", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: AG_RESUB_ID, note, attachments: [{ name: f.name, mime: f.type || "image/jpeg", dataUrl: fr.result }] })
+      body: JSON.stringify({ id: AG_RESUB_ID, agentCode: AG_CODE, agentPin: AG_PIN, note, files: [{ fileName: f.name, mime: f.type || "image/jpeg", dataUrl: fr.result }] })
     }).then(x => x.json());
     AG_RESUB_ID = "";
     alert(r.ok ? "✅ सुधारित कागदपत्र मुख्य केंद्राकडे पाठवले!" : (r.error || "त्रुटी"));
