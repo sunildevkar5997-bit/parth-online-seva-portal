@@ -294,9 +294,22 @@
     const sum = computeScanPrintSummary();
     const banner = document.getElementById("spPriceBanner");
     if (banner) {
-      banner.innerHTML = sp.files.length
-        ? `📄 पाने: <b>${sum.billablePages}</b> × कॉपी: <b>${sp.copies}</b> (${sum.perLabel}${sum.bindAdd ? `, +बाइंडिंग ₹${sum.bindAdd}` : ""}${sp.cardLayout ? ", 🪪 Card A4" : ""}) = <span style="font-size:15px;color:#15803D;">₹${sum.total}</span>`
-        : "एकूण खर्च: ₹0 (कृपया PDF किंवा फोटो निवडा)";
+      if (sp.files.length) {
+        let totSpan = banner.querySelector("#spTotalAmtTxt");
+        if (!totSpan) {
+          banner.innerHTML = `📄 पाने: <b id="spPgTxt">${sum.billablePages}</b> × कॉपी: <b id="spCpTxt">${sp.copies}</b> (<span id="spPerTxt">${sum.perLabel}</span>${sum.bindAdd ? `, +बाइंडिंग ₹${sum.bindAdd}` : ""}${sp.cardLayout ? ", 🪪 Card A4" : ""}) = <span id="spTotalAmtTxt" style="font-size:15px;color:#15803D;font-variant-numeric:tabular-nums;">₹${sum.total}</span>`;
+          totSpan = banner.querySelector("#spTotalAmtTxt");
+        } else {
+          const pgEl = banner.querySelector("#spPgTxt"), cpEl = banner.querySelector("#spCpTxt"), perEl = banner.querySelector("#spPerTxt");
+          if (pgEl) pgEl.textContent = String(sum.billablePages);
+          if (cpEl) cpEl.textContent = String(sp.copies);
+          if (perEl) perEl.textContent = sum.perLabel;
+        }
+        if (window.PortalMotion?.rollNumber) window.PortalMotion.rollNumber(totSpan, `₹${sum.total}`);
+        else totSpan.textContent = `₹${sum.total}`;
+      } else {
+        banner.textContent = "एकूण खर्च: ₹0 (कृपया PDF किंवा फोटो निवडा)";
+      }
     }
     const cv = document.getElementById("spUpiQrCv");
     if (cv && typeof window.drawQrOnCanvas === "function") {

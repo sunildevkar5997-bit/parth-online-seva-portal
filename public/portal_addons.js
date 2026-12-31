@@ -217,7 +217,13 @@
   function updateCartBadge() {
     const b = document.getElementById("btnCartBadge");
     if (!b) return;
-    b.textContent = `🛒 कार्ट (${PORTAL_CART.length})`;
+    let cntEl = b.querySelector("[data-pm-cart-cnt]");
+    if (!cntEl) {
+      b.innerHTML = `🛒 कार्ट (<span data-pm-cart-cnt style="font-variant-numeric:tabular-nums;">0</span>)`;
+      cntEl = b.querySelector("[data-pm-cart-cnt]");
+    }
+    if (window.PortalMotion?.rollNumber) window.PortalMotion.rollNumber(cntEl, String(PORTAL_CART.length));
+    else cntEl.textContent = String(PORTAL_CART.length);
     b.style.background = PORTAL_CART.length ? "#15803D" : "rgba(255,255,255,0.14)";
     b.style.borderColor = PORTAL_CART.length ? "#86EFAC" : "rgba(255,255,255,0.4)";
   }
@@ -389,7 +395,7 @@
         <button type="button" class="cat" onclick="applyCartCoupon()">लागू करा</button>
       </div>
       <div style="background:#ECFDF5;border:1.5px solid #16A34A;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:900;color:#065F46;margin-bottom:8px;">
-        एकूण ${PORTAL_CART.length} सेवा • देय रक्कम: ₹${finalAmt}${CART_COUPON.discount ? ` (सूट ₹${CART_COUPON.discount})` : ""}
+        एकूण ${PORTAL_CART.length} सेवा • देय रक्कम: <span id="cartTotalAmt" style="font-variant-numeric:tabular-nums;">₹${finalAmt}</span>${CART_COUPON.discount ? ` (सूट ₹${CART_COUPON.discount})` : ""}
       </div>
       ${(rzpAvail && !onlyRzp) ? `<div class="tabs" style="margin:0 0 8px;">
         <button type="button" class="tab ${CART_PAY_MODE === "razorpay" ? "act" : ""}" onclick="window.__setCartPayMode('razorpay')">💳 Razorpay</button>

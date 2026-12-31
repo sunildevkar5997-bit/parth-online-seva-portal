@@ -852,7 +852,8 @@ function renderPaySection() {
   upiManualBox.className = PAY_MODE === "upi" ? "" : "hid";
   if (PAY_MODE === "upi") {
     const uri = buildUpiUri(act);
-    upiQrAmtTxt.textContent = `₹${payAmt}`;
+    if (window.PortalMotion?.rollNumber) window.PortalMotion.rollNumber(upiQrAmtTxt, `₹${payAmt}`);
+    else upiQrAmtTxt.textContent = `₹${payAmt}`;
     upiIdPill.textContent = CFG.upi ? `UPI: ${CFG.upi}` : "UPI ID सेट केलेला नाही";
     upiBtn.textContent = `💳 १) GPay / PhonePe अ‍ॅपने ₹${payAmt} पेमेंट करा`;
     upiBtn.href = uri || "#";
