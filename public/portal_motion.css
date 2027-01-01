@@ -341,11 +341,37 @@ img:not([src]), img[src=""] {
   align-items: center;
   justify-content: center;
   padding: 6px 8px;
-  border-radius: 8px;
+  border-radius: var(--r-sm, 8px);
   border: 1px dashed var(--border-strong, #94A3B8);
   background: var(--surface-alt, #F8FAFC);
   color: var(--text-muted, #64748B);
   font-size: 10.5px;
   font-weight: 800;
   text-align: center;
+}
+/* Role-based standardized image containers */
+.pm-img-card {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center;
+  border-radius: var(--r-md, 12px);
+  background: var(--surface-alt, #F1F5F9);
+}
+.pm-img-doc {
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: var(--r-sm, 8px);
+  border: 1px solid var(--border, #CBD5E1);
+  background: var(--surface-alt, #F8FAFC);
+}
+.pm-img-passport {
+  width: 126px;
+  aspect-ratio: 7 / 9;
+  object-fit: cover;
+  object-position: center 20%;
+  border-radius: var(--r-sm, 8px);
+  border: 1px solid var(--border, #CBD5E1);
+  background: var(--surface-alt, #F8FAFC);
 }

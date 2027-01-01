@@ -638,7 +638,7 @@
       if (kb <= targetKb) { best = cand; lo = mid; } else hi = mid;
     }
     const finalKb = Math.max(1, Math.round((best.length - 23) * 0.75 / 1024));
-    outEl.innerHTML = `<img src="${best}" style="max-width:140px;max-height:140px;border:1px solid #CBD5E1;border-radius:8px;display:block;margin:6px auto;" />
+    outEl.innerHTML = `<img src="${best}" class="pm-img-passport" width="126" height="162" alt="नवीन तयार केलेला पासपोर्ट फोटो" onerror="window.PortalMotion?.handleImgError?.(this)" style="display:block;margin:6px auto;" />
       <div style="font-size:12px;font-weight:900;color:#15803D;margin-bottom:5px;">✅ तयार साईझ: ${finalKb} KB (${cv.width}×${cv.height} px)</div>
       <a class="btn btn-pay" style="padding:8px;font-size:12.5px;" href="${best}" download="Parth_Resized_${finalKb}KB.jpg">⬇️ डाउनलोड करा (${finalKb} KB JPG)</a>`;
   };

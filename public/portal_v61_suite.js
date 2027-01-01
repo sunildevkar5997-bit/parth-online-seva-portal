@@ -596,7 +596,7 @@
     ctx.fillStyle = "#FFF"; ctx.font = `bold ${Math.max(12, Math.round(c.width * 0.025))}px sans-serif`;
     ctx.fillText("XXXX XXXX", Math.round(c.width * 0.27), Math.round(c.height * (yBand + 0.07)));
     const url = c.toDataURL("image/jpeg", 0.92);
-    if (out) out.innerHTML = `<img src="${url}" style="max-width:100%;max-height:170px;border-radius:8px;border:1px solid #CBD5E1;" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Masked_Aadhaar_${Date.now()}.jpg">⬇️ Masked Aadhaar डाउनलोड</a>`;
+    if (out) out.innerHTML = `<img src="${url}" class="pm-img-doc" alt="मास्क केलेला आधार कार्ड प्रिव्ह्यू" onerror="window.PortalMotion?.handleImgError?.(this)" style="max-height:175px;" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Masked_Aadhaar_${Date.now()}.jpg">⬇️ Masked Aadhaar डाउनलोड</a>`;
   };
 
   window.runStampedPhotoPortal = async () => {
@@ -623,7 +623,7 @@
       if (dt) { ctx.font = "bold 22px sans-serif"; ctx.fillText(`DOP: ${dt}`, 206, nm ? 506 : 486); }
     }
     const url = c.toDataURL("image/jpeg", 0.90);
-    if (out) out.innerHTML = `<img src="${url}" style="max-width:120px;border-radius:8px;border:1px solid #CBD5E1;" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Photo_NameDate_${Date.now()}.jpg">⬇️ भर्ती फोटो डाउनलोड</a>`;
+    if (out) out.innerHTML = `<img src="${url}" class="pm-img-passport" alt="नाव व तारखेसह पासपोर्ट फोटो" onerror="window.PortalMotion?.handleImgError?.(this)" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Photo_NameDate_${Date.now()}.jpg">⬇️ भर्ती फोटो डाउनलोड</a>`;
   };
 
   window.calcPortalLandAge = () => {

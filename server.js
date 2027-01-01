@@ -2536,42 +2536,42 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && u.pathname === "/portal_addons.js") {
       const js = fs.readFileSync(path.join(__dirname, "public", "portal_addons.js"));
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "Content-Length": js.length });
       return res.end(js);
     }
 
     if (req.method === "GET" && u.pathname === "/portal_v61_suite.js") {
       const p61 = path.join(__dirname, "public", "portal_v61_suite.js");
       const js = fs.existsSync(p61) ? fs.readFileSync(p61) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "Content-Length": js.length });
       return res.end(js);
     }
 
     if (req.method === "GET" && u.pathname === "/portal_scanner.js") {
       const ps = path.join(__dirname, "public", "portal_scanner.js");
       const js = fs.existsSync(ps) ? fs.readFileSync(ps) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "Content-Length": js.length });
       return res.end(js);
     }
 
     if (req.method === "GET" && u.pathname === "/portal_scanseprint.js") {
       const psp = path.join(__dirname, "public", "portal_scanseprint.js");
       const js = fs.existsSync(psp) ? fs.readFileSync(psp) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "Content-Length": js.length });
       return res.end(js);
     }
 
     if (req.method === "GET" && u.pathname === "/portal_motion.js") {
       const pmj = path.join(__dirname, "public", "portal_motion.js");
       const js = fs.existsSync(pmj) ? fs.readFileSync(pmj) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Content-Length": js.length });
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "X-Content-Type-Options": "nosniff", "Content-Length": js.length });
       return res.end(js);
     }
 
     if (req.method === "GET" && u.pathname === "/portal_motion.css") {
       const pmc = path.join(__dirname, "public", "portal_motion.css");
       const css = fs.existsSync(pmc) ? fs.readFileSync(pmc) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "X-Content-Type-Options": "nosniff", "Content-Length": css.length });
+      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "X-Content-Type-Options": "nosniff", "Content-Length": css.length });
       return res.end(css);
     }
 
