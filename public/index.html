@@ -1354,6 +1354,13 @@ function nextWizardStep(target) {
       return;
     }
   }
+  if (target === 3 && MODE === "no_pdf" && act) {
+    const dupMsg = validateDistinctSlotProofs(act);
+    if (dupMsg) {
+      if (typeof errBox !== "undefined") errBox.textContent = dupMsg;
+      return;
+    }
+  }
   setWizardStep(target);
 }
 function openSampleModal() {
@@ -2150,10 +2157,25 @@ function rotateSlotImage(idx) {
   im.src = cur.dataUrl;
 }
 
+function validateDistinctSlotProofs(act) {
+  const slots = Array.isArray(act?.docSlots) ? act.docSlots : [];
+  const skPrefix = getSlotKey() + "__";
+  const picked = [];
+  for (let i = 0; i < slots.length; i++) {
+    if (/ओळख_पत्ता_/.test(String(slots[i]?.k || "")) && SLOT_PROOFS[skPrefix + i]) {
+      picked.push(SLOT_PROOFS[skPrefix + i]);
+    }
+  }
+  if (picked.length >= 2 && new Set(picked).size < picked.length) {
+    return "⚠️ कृपया ओळखपत्र/पत्ता पुरावा १ आणि २ साठी दोन वेगळी कागदपत्रे निवडा (एकच कागदपत्र दोन्हीकडे चालणार नाही)!";
+  }
+  return "";
+}
 function onPickSlotProof(key, idx, sel) {
   if (!SEL) return;
   const sk = getSlotKey() + "__" + idx;
   SLOT_PROOFS[sk] = sel.value;
+  if (typeof errBox !== "undefined") errBox.textContent = validateDistinctSlotProofs(getActiveCard());
   const ex = SLOT_FILES[sk];
   if (ex) {
     const rawName = ex.name.replace(/^\[[^\]]+\]\s*/, "");
@@ -4207,6 +4229,12 @@ async function payAndSubmit() {
         return;
       }
     }
+    const dupMsg = validateDistinctSlotProofs(act);
+    if (dupMsg && !PORTAL_PARTIAL_DOCS) {
+      setWizardStep(2);
+      errBox.textContent = dupMsg;
+      return;
+    }
   }
   if (PAY_MODE !== "razorpay") {
     if (!isValidPortalUtr(cUtr.value)) {
@@ -4429,8 +4457,13 @@ function buildCustomerPortalDecl(action) {
     let idx = act.docSlots.findIndex((s) => /मागणी|अ‍ॅफिडेव्हिट|घोषणा|प्रतिज्ञा|स्वयं/i.test(s.l + s.k));
     if (idx < 0) idx = act.docSlots.length - 1;
     if (idx >= 0) {
+      const slotDef = act.docSlots[idx];
+      if (Array.isArray(slotDef?.proofOpts) && slotDef.proofOpts.length) {
+        const declOpt = slotDef.proofOpts.find((o) => /स्वयं|declaration|घोषणा/i.test(String(o))) || slotDef.proofOpts[0];
+        if (declOpt) SLOT_PROOFS[getSlotKey() + "__" + idx] = declOpt;
+      }
       SLOT_FILES[getSlotKey() + "__" + idx] = {
-        key: act.docSlots[idx].k,
+        key: slotDef.k,
         name: `[स्वयंघोषणापत्र] Declaration_${Date.now()}.jpg`,
         mime: "image/jpeg",
         kb: Math.round(dataUrl.length * 0.75 / 1024),
