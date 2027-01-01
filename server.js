@@ -1380,6 +1380,72 @@ const CARDS = [
     "rate": 200
   },
   {
+    "id": "non_criminal",
+    "cat": "cert",
+    "ic": "🛡️",
+    "lbl": "नॉन-क्रिमिनल / चारित्र्य दाखला",
+    "defMode": "no_pdf",
+    "feeNote": "पोलीस चारित्र्य पडताळणी (Police Clearance / Non-Criminal Certificate) ऑनलाइन अर्ज",
+    "docs": [
+      "पासपोर्ट साईझ फोटो व स्वाक्षरी (Photo & Signature)",
+      "जन्माचा पुरावा: शाळा सोडल्याचा दाखला (LC / TC) किंवा जन्म दाखला",
+      "ओळखपत्र व पत्त्याचा पुरावा (कोणतीही २ वेगळी कागदपत्रे: आधार कार्ड / मतदान ओळखपत्र Voter ID / पासपोर्ट / रेशन कार्ड / चालू वीज बिल / फोटो असलेले बँक पासबुक)",
+      "मागणी पत्र (Company / Office Letter) — पत्र नसल्यास स्वतःचे स्वयंघोषणापत्र (Self-Declaration)",
+      "दोन शेजाऱ्यांची माहिती (पडताळणीसाठी जवळच्या दोन शेजाऱ्यांची नावे, पत्ते व मोबाईल नंबर)"
+    ],
+    "docSlots": [
+      {
+        "k": "फोटो",
+        "l": "📷 पासपोर्ट साईझ फोटो *"
+      },
+      {
+        "k": "सही",
+        "l": "✍️ अर्जदाराची स्वाक्षरी (Signature) *"
+      },
+      {
+        "k": "जन्म_LC",
+        "l": "🎂 जन्माचा पुरावा (शाळा सोडल्याचा दाखला LC/TC किंवा जन्म दाखला) *",
+        "proofOpts": [
+          "शाळा सोडल्याचा दाखला (LC / TC)",
+          "जन्म दाखला (Birth Certificate)"
+        ]
+      },
+      {
+        "k": "ओळख_पत्ता_१",
+        "l": "🪪 ओळखपत्र व पत्त्याचा पुरावा १ *",
+        "proofOpts": [
+          "आधार कार्ड (Aadhaar Card)",
+          "मतदान ओळखपत्र (Voter ID)",
+          "पासपोर्ट (Passport)",
+          "रेशन कार्ड (Ration Card)",
+          "चालू वीज बिल (Electricity Bill)",
+          "बँक पासबुक (फोटो असलेले)"
+        ]
+      },
+      {
+        "k": "ओळख_पत्ता_२",
+        "l": "🏠 ओळखपत्र व पत्त्याचा पुरावा २ (वेगळे कागदपत्र) *",
+        "proofOpts": [
+          "मतदान ओळखपत्र (Voter ID)",
+          "चालू वीज बिल (Electricity Bill)",
+          "रेशन कार्ड (Ration Card)",
+          "बँक पासबुक (फोटो असलेले)",
+          "पासपोर्ट (Passport)",
+          "आधार कार्ड (Aadhaar Card)"
+        ]
+      },
+      {
+        "k": "मागणी_पत्र",
+        "l": "📄 मागणी पत्र (Company / Office Letter) किंवा स्वयंघोषणापत्र *",
+        "proofOpts": [
+          "कंपनी / ऑफिस मागणी पत्र (Company / Office Letter)",
+          "स्वयंघोषणापत्र (Self-Declaration — पत्र नसल्यास)"
+        ]
+      }
+    ],
+    "rate": 250
+  },
+  {
     "id": "mahila_shetkari",
     "cat": "cert",
     "ic": "👩‍🌾",
@@ -2192,7 +2258,7 @@ function computeExpectedReadyStr(cardType, reqMode, isUrgent) {
   let days = reqMode === "pdf" ? 0 : 3;
   if (/satbara|aath_a|idautocut|a4combo|voterpvc|aadhaar|pan$/.test(ct)) days = 1;
   else if (/farmercard|newpan|eshram|abha|ayushman|npci|gst_return/.test(ct)) days = 2;
-  else if (/income|domicile|caste|ncl|rationcard|gazette|shopact|^gst$|itr/.test(ct)) days = 5;
+  else if (/income|domicile|caste|ncl|non_criminal|rationcard|gazette|shopact|^gst$|itr/.test(ct)) days = 5;
   const d = new Date();
   let added = 0;
   while (added < days) {

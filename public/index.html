@@ -2960,6 +2960,38 @@ const FORM_SCHEMAS = {
       ]
     }]
   },
+  "non_criminal": {
+    customForm: true,
+    sections: [
+      {
+        title: "अर्जदाराची वैयक्तिक व पत्ता माहिती (NON-CRIMINAL / POLICE CLEARANCE)",
+        fields: [
+          fTxt("fullNameEng", "संपूर्ण नाव (English) *", "First Middle Last Name", true),
+          fTxt("fatherName", "वडिलांचे / पतीचे नाव *", "Father / Husband Full Name", true),
+          fDate("dob", "जन्मतारीख (DOB) *", true),
+          fSel("gender", "लिंग (Gender) *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
+          fTel("aadhaarNo", "आधार नंबर (१२ अंकी) *", "1234 5678 9012", 14, true),
+          fEmail("email", "ई-मेल आयडी (Email ID)", false),
+          fTxt("birthPlace", "जन्म ठिकाण (गाव / शहर) *", "उदा. सांगली", true),
+          fTxt("policeStation", "नजीकचे पोलीस स्टेशन (Police Station) *", "उदा. इस्लामपूर / सांगली", true),
+          fTxt("purposeCompany", "दाखल्याचे कारण / कंपनी किंवा ऑफिसचे नाव *", "उदा. कंपनी नोकरी / परवाना कामासाठी", true, true),
+          fTel("stayYears", "सध्याच्या पत्त्यावर वास्तव्याची वर्षे *", "उदा. 10", 3, true),
+          ...fGeoCols({ pin: true, addrReq: true, addrLbl: "सध्याचा संपूर्ण पत्ता (घर क्र., गल्ली, पोस्ट) *" })
+        ]
+      },
+      {
+        title: "दोन शेजाऱ्यांची पडताळणी माहिती (NEIGHBOUR 1 & 2 DETAILS)",
+        fields: [
+          fTxt("neighbour1Name", "शेजारी क्र. १ चे पूर्ण नाव *", "पहिल्या शेजाऱ्याचे नाव", true),
+          fTel("neighbour1Mob", "शेजारी क्र. १ मोबाईल नंबर *", "10 अंकी मोबाईल नं.", 10, true),
+          fArea("neighbour1Addr", "शेजारी क्र. १ संपूर्ण पत्ता *", "घर क्र., गल्ली, गाव / पिनकोड", true),
+          fTxt("neighbour2Name", "शेजारी क्र. २ चे पूर्ण नाव *", "दुसऱ्या शेजाऱ्याचे नाव", true),
+          fTel("neighbour2Mob", "शेजारी क्र. २ मोबाईल नंबर *", "10 अंकी मोबाईल नं.", 10, true),
+          fArea("neighbour2Addr", "शेजारी क्र. २ संपूर्ण पत्ता *", "घर क्र., गल्ली, गाव / पिनकोड", true)
+        ]
+      }
+    ]
+  },
   "income": {
     customForm: true,
     sections: [{
@@ -3524,8 +3556,8 @@ function validateDynSchema(sch) {
       if (f.k === "aadhaarNo" && v.replace(/\D/g, "").length < 12) {
         focusFld(); return "⚠️ कृपया अचूक १२ अंकी आधार नंबर भरा!";
       }
-      if (f.k === "linkedMobile" && v.replace(/\D/g, "").length < 10) {
-        focusFld(); return "⚠️ कृपया १० अंकी लिंक मोबाईल नंबर भरा!";
+      if ((f.k === "linkedMobile" || f.k === "neighbour1Mob" || f.k === "neighbour2Mob") && v.replace(/\D/g, "").length < 10) {
+        focusFld(); return `⚠️ कृपया '${f.l.replace(/\s*\*$/, "")}' साठी अचूक १० अंकी मोबाईल नंबर भरा!`;
       }
       if (f.k === "panNo" && !/पावती/i.test(f.l) && !/^[A-Z]{5}\d{4}[A-Z]$/i.test(v)) {
         focusFld(); return "⚠️ कृपया अचूक १० अंकी PAN नंबर भरा (उदा. ABCDE1234F)!";
