@@ -2718,7 +2718,7 @@ function sendCompressed(req, res, status, contentType, bodyBuf, extraHeaders = {
   if (etag) headers.ETag = etag;
   if (canGzip) headers["Content-Encoding"] = "gzip";
   res.writeHead(status, headers);
-  res.end(out);
+  res.end(req && req.method === "HEAD" ? undefined : out);
 }
 function sendStaticFile(req, res, filePath, contentType, cacheControl = "public, max-age=300, must-revalidate", extraHeaders = {}) {
   if (!fs.existsSync(filePath)) return false;
@@ -3712,53 +3712,60 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", ts: Date.now() });
     }
 
-    await ensureCloudHydrated();
-
-    if (req.method === "GET" && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
+    const isGetOrHead = req.method === "GET" || req.method === "HEAD";
+    if (isGetOrHead && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
       return sendStaticFile(req, res, path.join(__dirname, "public", "index.html"), "text/html; charset=utf-8", "public, max-age=60, must-revalidate");
     }
-
-    if (req.method === "GET" && u.pathname === "/portal_addons.js") {
+    if (isGetOrHead && u.pathname === "/og-banner.png") {
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "og-banner.png"), "image/png", "public, max-age=86400")) {
+        return sendJson(res, 404, { ok: false });
+      }
+      return;
+    }
+    if (isGetOrHead && u.pathname === "/manifest.json") {
+      return sendStaticFile(req, res, path.join(__dirname, "public", "manifest.json"), "application/manifest+json; charset=utf-8", "public, max-age=3600");
+    }
+    if (isGetOrHead && u.pathname === "/sw.js") {
+      return sendStaticFile(req, res, path.join(__dirname, "public", "sw.js"), "application/javascript; charset=utf-8", "no-cache, must-revalidate");
+    }
+    if (isGetOrHead && u.pathname === "/icon.svg") {
+      return sendStaticFile(req, res, path.join(__dirname, "public", "icon.svg"), "image/svg+xml; charset=utf-8", "public, max-age=86400");
+    }
+    if (isGetOrHead && u.pathname === "/portal_addons.js") {
       sendStaticFile(req, res, path.join(__dirname, "public", "portal_addons.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate");
       return;
     }
-
-    if (req.method === "GET" && u.pathname === "/portal_v61_suite.js") {
+    if (isGetOrHead && u.pathname === "/portal_v61_suite.js") {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_v61_suite.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
         sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
       }
       return;
     }
-
-    if (req.method === "GET" && u.pathname === "/portal_scanner.js") {
+    if (isGetOrHead && u.pathname === "/portal_scanner.js") {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_scanner.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
         sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
       }
       return;
     }
-
-    if (req.method === "GET" && u.pathname === "/portal_scanseprint.js") {
+    if (isGetOrHead && u.pathname === "/portal_scanseprint.js") {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_scanseprint.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
         sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
       }
       return;
     }
-
-    if (req.method === "GET" && u.pathname === "/portal_motion.js") {
+    if (isGetOrHead && u.pathname === "/portal_motion.js") {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_motion.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
         sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
       }
       return;
     }
-
-    if (req.method === "GET" && u.pathname === "/portal_motion.css") {
+    if (isGetOrHead && u.pathname === "/portal_motion.css") {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_motion.css"), "text/css; charset=utf-8", "public, max-age=300, must-revalidate")) {
         sendCompressed(req, res, 200, "text/css; charset=utf-8", "");
       }
       return;
     }
-
-    if (req.method === "GET" && (u.pathname === "/pdfjs/pdf.min.mjs" || u.pathname === "/pdfjs/pdf.worker.min.mjs")) {
+    if (isGetOrHead && (u.pathname === "/pdfjs/pdf.min.mjs" || u.pathname === "/pdfjs/pdf.worker.min.mjs")) {
       const fn = u.pathname.endsWith("worker.min.mjs") ? "pdf.worker.min.mjs" : "pdf.min.mjs";
       const fp = path.join(__dirname, "public", "pdfjs", fn);
       if (!sendStaticFile(req, res, fp, "application/javascript; charset=utf-8", "public, max-age=86400")) {
@@ -3766,20 +3773,28 @@ const server = http.createServer(async (req, res) => {
       }
       return;
     }
-
-    if (req.method === "GET" && u.pathname === "/portal_v63_orders.js") {
+    if (isGetOrHead && u.pathname === "/portal_v63_orders.js") {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_v63_orders.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
         sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
       }
       return;
     }
-
-    if (req.method === "GET" && u.pathname === "/jsQR.min.js") {
+    if (isGetOrHead && u.pathname === "/jsQR.min.js") {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "jsQR.min.js"), "application/javascript; charset=utf-8", "public, max-age=86400")) {
         sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
       }
       return;
     }
+    if (isGetOrHead && u.pathname === "/mh-geo.json") {
+      return sendStaticFile(req, res, path.join(__dirname, "public", "mh_geo.json"), "application/json; charset=utf-8", "public, max-age=86400");
+    }
+    if (isGetOrHead && u.pathname === "/mh-villages.json") {
+      const vgz = fs.readFileSync(path.join(__dirname, "public", "mh_villages.json.gz"));
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Content-Encoding": "gzip", "Cache-Control": "public, max-age=86400", "Content-Length": vgz.length });
+      return res.end(req.method === "HEAD" ? undefined : vgz);
+    }
+
+    await ensureCloudHydrated();
 
     if (req.method === "POST" && u.pathname === "/api/decode-aadhaar-qr") {
       const body = await readJsonBody(req, 32 * 1024);
@@ -3832,26 +3847,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    if (req.method === "GET" && u.pathname === "/manifest.json") {
-      return sendStaticFile(req, res, path.join(__dirname, "public", "manifest.json"), "application/manifest+json; charset=utf-8", "public, max-age=3600");
-    }
-
-    if (req.method === "GET" && u.pathname === "/sw.js") {
-      return sendStaticFile(req, res, path.join(__dirname, "public", "sw.js"), "application/javascript; charset=utf-8", "no-cache, must-revalidate");
-    }
-
-    if (req.method === "GET" && u.pathname === "/icon.svg") {
-      return sendStaticFile(req, res, path.join(__dirname, "public", "icon.svg"), "image/svg+xml; charset=utf-8", "public, max-age=86400");
-    }
-
-    if (req.method === "GET" && u.pathname === "/og-banner.png") {
-      if (!sendStaticFile(req, res, path.join(__dirname, "public", "og-banner.png"), "image/png", "public, max-age=86400")) {
-        return sendJson(res, 404, { ok: false });
-      }
-      return;
-    }
-
-    if (req.method === "GET" && (u.pathname === "/agent" || u.pathname === "/agent.html")) {
+    if (isGetOrHead && (u.pathname === "/agent" || u.pathname === "/agent.html")) {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "agent.html"), "text/html; charset=utf-8", "no-cache, must-revalidate")) {
         return sendJson(res, 404, { ok: false, error: "agent.html missing" });
       }
@@ -3909,30 +3905,22 @@ const server = http.createServer(async (req, res) => {
       return res.end(vcf);
     }
 
-    if (req.method === "GET" && (u.pathname === "/card" || u.pathname === "/card.html")) {
+    if (isGetOrHead && (u.pathname === "/card" || u.pathname === "/card.html")) {
       const sh = escHtml(DB.meta.shop || SHOP_NAME), ph = String(DB.meta.phone || SHOP_PHONE).replace(/\D/g, "").slice(-10), addr = escHtml(DB.meta.address || SHOP_ADDR), upi = escHtml(DB.meta.upi || SHOP_UPI), mp = safeHttpUrl(DB.meta.mapUrl || SHOP_MAP_URL);
       const topCards = getEffectiveCards().slice(0, 14).map((c) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #E2E8F0;font-size:13px;"><span>${escHtml(c.ic || "📄")} ${escHtml(c.lbl)}</span><b style="color:#15803D;">₹${escHtml(c.rate)}</b></div>`).join("");
-      const ogImg = escHtml(`${getPortalBaseUrl(req) || "https://parth-online-seva-portal.onrender.com"}/og-banner.png`);
-      const html = `<!doctype html><html lang="mr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${sh} • Digital Card</title><meta property="og:type" content="website"/><meta property="og:title" content="${sh} • डिजिटल व्हिजिटिंग कार्ड व सेवा दरपत्रक"/><meta property="og:description" content="सर्व शासकीय सेवा, दाखले, ७/१२, PAN व स्मार्ट कार्ड — घरबसल्या अर्ज करा!"/><meta property="og:image" content="${ogImg}"/><style>body{font-family:system-ui,-apple-system,sans-serif;background:#F1F5F9;margin:0;padding:16px;color:#0F172A}.card{max-width:440px;margin:0 auto;background:#FFF;border-radius:18px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,.12);border:1px solid #CBD5E1}.hdr{background:linear-gradient(135deg,#0b2543,#174a78);color:#FFF;padding:20px;text-align:center;border-bottom:4px solid #ff6a00}.btn{display:block;text-align:center;padding:11px;border-radius:10px;font-weight:900;text-decoration:none;margin-top:8px;font-size:14px}</style></head><body><div class="card"><div class="hdr"><div style="font-size:21px;font-weight:900;">🏛️ ${sh}</div><div style="font-size:12px;opacity:.9;margin-top:4px;">महा-ई-सेवा केंद्र • CSC • ऑनलाइन अर्ज व प्रिंट</div>${addr ? `<div style="font-size:12px;margin-top:5px;color:#FDE68A;">📍 ${addr}</div>` : ""}</div><div style="padding:16px;"><a class="btn" style="background:#15803D;color:#FFF;" href="/">🌐 घरबसल्या ऑनलाईन अर्ज करा →</a><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><a class="btn" style="background:#1D4ED8;color:#FFF;" href="/api/shop.vcf">📇 नंबर सेव्ह (.vcf)</a><a class="btn" style="background:#DCFCE7;color:#15803D;" href="https://wa.me/91${ph}">💬 WhatsApp</a></div>${mp ? `<a class="btn" style="background:#FEF3C7;color:#92400E;" target="_blank" rel="noopener noreferrer" href="${escHtml(mp)}">🗺️ दुकानाचा रस्ता (Google Map)</a>` : ""}${upi ? `<div style="margin-top:10px;text-align:center;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px;font-size:12.5px;font-weight:800;">💳 पेमेंट UPI: <b style="color:#1D4ED8;">${upi}</b></div>` : ""}<div style="margin-top:14px;font-weight:900;font-size:14px;color:#0b2543;">📋 प्रमुख सेवा व दर:</div>${topCards}</div></div></body></html>`;
+      const baseUrl = getPortalBaseUrl(req) || "https://parth-online-seva-portal.onrender.com";
+      const ogImg = escHtml(`${baseUrl}/og-banner.png?v=2`);
+      const cardUrl = escHtml(`${baseUrl}/card`);
+      const html = `<!doctype html><html lang="mr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${sh} • Digital Card</title><meta property="og:type" content="website"/><meta property="og:url" content="${cardUrl}"/><meta property="og:site_name" content="${sh}"/><meta property="og:title" content="${sh} • डिजिटल व्हिजिटिंग कार्ड व सेवा दरपत्रक"/><meta property="og:description" content="सर्व शासकीय सेवा, दाखले, ७/१२, PAN व स्मार्ट कार्ड — घरबसल्या अर्ज करा!"/><meta property="og:image" content="${ogImg}"/><meta property="og:image:secure_url" content="${ogImg}"/><meta property="og:image:type" content="image/png"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta name="twitter:card" content="summary_large_image"/><style>body{font-family:system-ui,-apple-system,sans-serif;background:#F1F5F9;margin:0;padding:16px;color:#0F172A}.card{max-width:440px;margin:0 auto;background:#FFF;border-radius:18px;overflow:hidden;box-shadow:0 12px 30px rgba(15,23,42,.12);border:1px solid #CBD5E1}.hdr{background:linear-gradient(135deg,#0b2543,#174a78);color:#FFF;padding:20px;text-align:center;border-bottom:4px solid #ff6a00}.btn{display:block;text-align:center;padding:11px;border-radius:10px;font-weight:900;text-decoration:none;margin-top:8px;font-size:14px}</style></head><body><div class="card"><div class="hdr"><div style="font-size:21px;font-weight:900;">🏛️ ${sh}</div><div style="font-size:12px;opacity:.9;margin-top:4px;">महा-ई-सेवा केंद्र • CSC • ऑनलाइन अर्ज व प्रिंट</div>${addr ? `<div style="font-size:12px;margin-top:5px;color:#FDE68A;">📍 ${addr}</div>` : ""}</div><div style="padding:16px;"><a class="btn" style="background:#15803D;color:#FFF;" href="/">🌐 घरबसल्या ऑनलाईन अर्ज करा →</a><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><a class="btn" style="background:#1D4ED8;color:#FFF;" href="/api/shop.vcf">📇 नंबर सेव्ह (.vcf)</a><a class="btn" style="background:#DCFCE7;color:#15803D;" href="https://wa.me/91${ph}">💬 WhatsApp</a></div>${mp ? `<a class="btn" style="background:#FEF3C7;color:#92400E;" target="_blank" rel="noopener noreferrer" href="${escHtml(mp)}">🗺️ दुकानाचा रस्ता (Google Map)</a>` : ""}${upi ? `<div style="margin-top:10px;text-align:center;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px;font-size:12.5px;font-weight:800;">💳 पेमेंट UPI: <b style="color:#1D4ED8;">${upi}</b></div>` : ""}<div style="margin-top:14px;font-weight:900;font-size:14px;color:#0b2543;">📋 प्रमुख सेवा व दर:</div>${topCards}</div></div></body></html>`;
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": Buffer.byteLength(html), "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN" });
-      return res.end(html);
+      return res.end(req.method === "HEAD" ? undefined : html);
     }
 
-    if (req.method === "GET" && (u.pathname === "/admin" || u.pathname === "/admin.html")) {
+    if (isGetOrHead && (u.pathname === "/admin" || u.pathname === "/admin.html")) {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "admin.html"), "text/html; charset=utf-8", "no-cache, must-revalidate")) {
         return sendJson(res, 404, { ok: false, error: "admin.html missing" });
       }
       return;
-    }
-
-    if (req.method === "GET" && u.pathname === "/mh-geo.json") {
-      return sendStaticFile(req, res, path.join(__dirname, "public", "mh_geo.json"), "application/json; charset=utf-8", "public, max-age=86400");
-    }
-
-    if (req.method === "GET" && u.pathname === "/mh-villages.json") {
-      const vgz = fs.readFileSync(path.join(__dirname, "public", "mh_villages.json.gz"));
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Content-Encoding": "gzip", "Cache-Control": "public, max-age=86400", "Content-Length": vgz.length });
-      return res.end(vgz);
     }
 
     if (req.method === "GET" && u.pathname === "/api/config") {
