@@ -181,6 +181,86 @@
     hydrateIcons(document);
   }
 
+  // Keyboard-aware visualViewport + scroll-to-focused-input support (avoids double insets)
+  const EDITABLE_INPUT_RE = /^(?:text|search|tel|number|email|password|url|date|datetime-local|month|time|week)$/i;
+  function isTextInputEl(el) {
+    if (!el || el.disabled || el.readOnly) return false;
+    if (el.isContentEditable) return true;
+    const tag = el.tagName;
+    if (tag === "TEXTAREA") return true;
+    if (tag === "INPUT") return EDITABLE_INPUT_RE.test(el.type || "text");
+    return false;
+  }
+
+  const kbState = { open: false, overlayKb: 0, viewportH: window.innerHeight || 0, baselineByOrient: {} };
+  function scrollFocusedIntoView(el) {
+    if (!el || !el.scrollIntoView) return;
+    requestAnimationFrame(() => {
+      try {
+        el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduced() ? "auto" : "smooth" });
+      } catch {
+        try { el.scrollIntoView(false); } catch {}
+      }
+    });
+  }
+
+  function updateKeyboardViewport() {
+    const vv = window.visualViewport;
+    const vvh = Math.round(vv ? vv.height : window.innerHeight);
+    const vvTop = Math.round(vv ? vv.offsetTop : 0);
+    const orient = (window.innerWidth > window.innerHeight) ? "land" : "port";
+    kbState.baselineByOrient[orient] = Math.max(kbState.baselineByOrient[orient] || 0, window.innerHeight || vvh, vvh);
+    const baseH = kbState.baselineByOrient[orient];
+    const overlayKb = Math.max(0, Math.round(window.innerHeight - vvh - vvTop));
+    const active = document.activeElement;
+    const textFocused = isTextInputEl(active);
+    const resizedKb = textFocused && window.matchMedia && window.matchMedia("(pointer: coarse)").matches && (baseH - vvh > 120);
+    const isOpen = textFocused && (overlayKb > 110 || resizedKb);
+
+    kbState.open = isOpen;
+    kbState.overlayKb = overlayKb;
+    kbState.viewportH = vvh;
+
+    const root = document.documentElement;
+    root.style.setProperty("--pm-vvh", `${vvh}px`);
+    root.style.setProperty("--pm-kb", `${overlayKb}px`);
+    root.classList.toggle("pm-kb-open", isOpen);
+    if (isOpen && active) scrollFocusedIntoView(active);
+  }
+
+  let _kbFocusTimer = 0;
+  document.addEventListener("focusin", (e) => {
+    const t = e.target;
+    if (!isTextInputEl(t)) return;
+    clearTimeout(_kbFocusTimer);
+    updateKeyboardViewport();
+    _kbFocusTimer = setTimeout(() => {
+      updateKeyboardViewport();
+      scrollFocusedIntoView(t);
+    }, 160);
+  }, true);
+  document.addEventListener("focusout", () => {
+    clearTimeout(_kbFocusTimer);
+    _kbFocusTimer = setTimeout(updateKeyboardViewport, 120);
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const openSheet = [...document.querySelectorAll(".sample-modal-bg.open")].pop();
+    if (openSheet) {
+      if (openSheet.__pmSheet) openSheet.__pmSheet.close(false);
+      else openSheet.classList.remove("open");
+      return;
+    }
+    const ae = document.activeElement;
+    if (ae && ae.tagName === "INPUT" && ae.type === "search" && ae.blur) ae.blur();
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", updateKeyboardViewport, { passive: true });
+    window.visualViewport.addEventListener("scroll", updateKeyboardViewport, { passive: true });
+  }
+  window.addEventListener("resize", updateKeyboardViewport, { passive: true });
+  updateKeyboardViewport();
+
   // 1. Skeleton handoff with 200ms fast-load suppression + 50ms stagger reveal
   function createSkeletonGate(container, buildSkeletonHtml, delayMs = 200) {
     let shown = false;
@@ -715,6 +795,8 @@
     icon,
     setBtnIcon,
     hydrateIcons,
-    handleImgError
+    handleImgError,
+    getKeyboardState: () => ({ ...kbState }),
+    updateKeyboardViewport
   };
 })();

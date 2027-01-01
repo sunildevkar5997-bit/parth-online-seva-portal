@@ -2,7 +2,7 @@
 <html lang="mr">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#0b2543" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -3772,7 +3772,7 @@ async function submitPublicFeedback() {
 function applyPortalDesktopUi(on) {
   document.documentElement.classList.toggle("desktop-force", !!on);
   const vp = document.querySelector('meta[name="viewport"]');
-  if (vp) vp.setAttribute("content", on ? "width=1160" : "width=device-width, initial-scale=1");
+  if (vp) vp.setAttribute("content", on ? "width=1160, viewport-fit=cover, interactive-widget=resizes-content" : "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content");
   const btn = document.getElementById("btnPortalDesktopToggle");
   if (btn) {
     if (window.PortalMotion) window.PortalMotion.setBtnIcon(btn, on ? "smartphone" : "monitor", on ? "Mobile" : "Desktop", { size: "sm" });

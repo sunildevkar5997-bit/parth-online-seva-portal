@@ -148,6 +148,7 @@ button, .tile, .cat, .tab, .qtool, .pbnav-btn, .trend-card, .back-btn, .wiz-btn-
   background: rgba(15, 23, 42, 0);
   align-items: flex-end !important;
   padding: 0 !important;
+  height: var(--pm-vvh, 100dvh);
   transition: none;
 }
 .sample-modal-bg.pm-sheet-mode.open {
@@ -156,10 +157,11 @@ button, .tile, .cat, .tab, .qtool, .pbnav-btn, .trend-card, .back-btn, .wiz-btn-
 .sample-modal-bg.pm-sheet-mode .sample-modal-card {
   width: 100%;
   max-width: 560px !important;
-  max-height: 90vh;
+  max-height: calc(var(--pm-vvh, 100dvh) - 16px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 22px 22px 0 0 !important;
-  padding-bottom: calc(var(--sp-4, 16px) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--sp-4, 16px) + max(var(--pm-kb, 0px), env(safe-area-inset-bottom, 0px)));
   transform: translateY(100%);
   will-change: transform;
   touch-action: pan-y;
@@ -374,4 +376,28 @@ img:not([src]), img[src=""] {
   border-radius: var(--r-sm, 8px);
   border: 1px solid var(--border, #CBD5E1);
   background: var(--surface-alt, #F8FAFC);
+}
+
+/* Mobile Keyboard & Responsive Modal/Sheet Safe Area Handling (zero double-insets) */
+.sample-modal-bg {
+  height: var(--pm-vvh, 100dvh);
+}
+.sample-modal-card {
+  max-height: calc(var(--pm-vvh, 100dvh) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html.pm-kb-open #portalBottomNav,
+html.pm-kb-open #stickyJumpBar,
+html.pm-kb-open #waFloatBtn {
+  display: none !important;
+}
+html.pm-kb-open body {
+  padding-bottom: calc(16px + var(--pm-kb, 0px)) !important;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .portal-bnav { padding-block: 2px max(4px, env(safe-area-inset-bottom, 0px)); }
+  .pbnav-btn { min-height: 38px; font-size: 9.5px; }
+  .sample-modal-bg.pm-sheet-mode { align-items: center !important; padding: 8px !important; }
+  .sample-modal-bg.pm-sheet-mode .sample-modal-card { border-radius: 16px !important; }
 }
