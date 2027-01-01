@@ -650,6 +650,7 @@ function getActiveCard() {
 function getSlotKey() { return SEL ? (SEL.id + (SUB ? "_" + SUB.sid : "")) : ""; }
 const SLOT_FILES = {};
 const SLOT_PROOFS = {};
+const PORTAL_EXTRA_DECL = {};
 let SINGLE_PDF = null;
 window.setPortalSinglePdf = (obj) => { SINGLE_PDF = obj; };
 let PAY_PROOF = null;
@@ -2296,6 +2297,13 @@ function renderSlots() {
   if (dbx) {
     const needsDecl = ["ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
     dbx.className = (MODE === "no_pdf" && needsDecl) ? "" : "hid";
+    const dm = document.getElementById("portalDeclMsg");
+    const exDecl = PORTAL_EXTRA_DECL[getSlotKey()];
+    if (dm) {
+      dm.innerHTML = exDecl
+        ? `✅ स्वयंघोषणापत्र अर्जात जोडले (${exDecl.kb} KB) <button type="button" class="slot-rm" style="margin-inline-start:6px;padding:1px 6px;" onclick="rmExtraPortalDecl()">✕ काढा</button>`
+        : "";
+    }
   }
   const slots = Array.isArray(act.docSlots) ? act.docSlots : [];
   if (MODE !== "no_pdf" || !slots.length) {
@@ -4048,6 +4056,10 @@ function getCurrentAttachments() {
     const f = SLOT_FILES[skPrefix + "__" + idx];
     if (f) list.push({ name: f.name, mime: f.mime, dataUrl: f.dataUrl });
   });
+  const exDecl = PORTAL_EXTRA_DECL[skPrefix];
+  if (exDecl && !list.some((x) => String(x.name || "").includes("[स्वयंघोषणापत्र]"))) {
+    list.push({ name: exDecl.name, mime: exDecl.mime, dataUrl: exDecl.dataUrl });
+  }
   return list;
 }
 
@@ -4430,6 +4442,11 @@ function togglePortalDesktopMode() {
 }
 try { if (localStorage.getItem("parth_portal_desktop") === "1") applyPortalDesktopUi(true); } catch {}
 
+function rmExtraPortalDecl() {
+  if (!SEL) return;
+  delete PORTAL_EXTRA_DECL[getSlotKey()];
+  renderSlots();
+}
 function buildCustomerPortalDecl(action) {
   const act = getActiveCard();
   const nm = (cName?.value || "").trim() || "__________________";
@@ -4473,8 +4490,9 @@ function buildCustomerPortalDecl(action) {
   const dataUrl = cv.toDataURL("image/jpeg", 0.90);
   const msgEl = document.getElementById("portalDeclMsg");
   if (action === "attach" && act && Array.isArray(act.docSlots)) {
-    let idx = act.docSlots.findIndex((s) => /मागणी|अ‍ॅफिडेव्हिट|घोषणा|प्रतिज्ञा|स्वयं/i.test(s.l + s.k));
-    if (idx < 0) idx = act.docSlots.length - 1;
+    const idx = act.docSlots.findIndex((s) => /मागणी|अ‍ॅफिडेव्हिट|घोषणा|प्रतिज्ञा|स्वयं/i.test(s.l + s.k));
+    const declName = `[स्वयंघोषणापत्र] Declaration_${Date.now()}.jpg`;
+    const declKb = Math.round(dataUrl.length * 0.75 / 1024);
     if (idx >= 0) {
       const slotDef = act.docSlots[idx];
       if (Array.isArray(slotDef?.proofOpts) && slotDef.proofOpts.length) {
@@ -4483,15 +4501,19 @@ function buildCustomerPortalDecl(action) {
       }
       SLOT_FILES[getSlotKey() + "__" + idx] = {
         key: slotDef.k,
-        name: `[स्वयंघोषणापत्र] Declaration_${Date.now()}.jpg`,
+        name: declName,
         mime: "image/jpeg",
-        kb: Math.round(dataUrl.length * 0.75 / 1024),
+        kb: declKb,
         dataUrl
       };
+      delete PORTAL_EXTRA_DECL[getSlotKey()];
       renderSlots();
       if (msgEl) msgEl.textContent = "✅ भरलेले स्वयंघोषणापत्र अर्जासोबत जोडले गेले!";
       return;
     }
+    PORTAL_EXTRA_DECL[getSlotKey()] = { name: declName, mime: "image/jpeg", kb: declKb, dataUrl };
+    renderSlots();
+    return;
   }
   const a = document.createElement("a");
   a.href = dataUrl;
