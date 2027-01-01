@@ -2451,9 +2451,13 @@ function getEffectiveCards() {
         ...(sov.lbl ? { lbl: sov.lbl } : {}),
         ...(sov.feeNote != null ? { feeNote: sov.feeNote } : {}),
         ...(sov.mode ? { mode: sov.mode } : {}),
+        ...(typeof sov.eta === "string" && sov.eta.trim() ? { eta: sov.eta.trim() } : {}),
+        ...(typeof sov.customerBanner === "string" ? { customerBanner: sov.customerBanner } : {}),
+        ...(typeof sov.showDecl === "boolean" ? { showDecl: sov.showDecl } : {}),
         ...(Array.isArray(sov.docs) ? { docs: sov.docs } : {}),
         ...(Array.isArray(sov.docSlots) ? { docSlots: sov.docSlots } : {}),
         ...(Array.isArray(sov.customFields) ? { customFields: sov.customFields } : {}),
+        ...(Array.isArray(sov.customQuestions) ? { customQuestions: sov.customQuestions } : {}),
         rate: resolveCardRate(DB.rates[`${c.id}__${s.sid}`], s.rate)
       };
     });
@@ -2464,9 +2468,13 @@ function getEffectiveCards() {
       ...(ov.cat ? { cat: ov.cat } : {}),
       ...(ov.feeNote != null ? { feeNote: ov.feeNote } : {}),
       ...(ov.mode ? { defMode: ov.mode } : {}),
+      ...(typeof ov.eta === "string" && ov.eta.trim() ? { eta: ov.eta.trim() } : {}),
+      ...(typeof ov.customerBanner === "string" ? { customerBanner: ov.customerBanner } : {}),
+      ...(typeof ov.showDecl === "boolean" ? { showDecl: ov.showDecl } : {}),
       ...(Array.isArray(ov.docs) ? { docs: ov.docs } : {}),
       ...(Array.isArray(ov.docSlots) ? { docSlots: ov.docSlots } : {}),
       ...(Array.isArray(ov.customFields) ? { customFields: ov.customFields } : {}),
+      ...(Array.isArray(ov.customQuestions) ? { customQuestions: ov.customQuestions } : {}),
       ...(typeof ov.popular === "boolean" ? { popular: ov.popular } : {}),
       rate: resolveCardRate(DB.rates[c.id], c.rate),
       subOpts: visSubs.length ? visSubs : undefined
@@ -5380,12 +5388,16 @@ const server = http.createServer(async (req, res) => {
             cat: String(c.cat || "online").trim(),
             ic: String(c.ic || "📄").trim(),
             lbl: String(c.lbl).trim(),
-            rate: Math.max(0, Number(c.rate) || 50),
+            rate: (c.rate != null && c.rate !== "" && !isNaN(Number(c.rate))) ? Math.max(0, Number(c.rate)) : 0,
             defMode: c.defMode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(c.feeNote || "").trim(),
+            ...(typeof c.eta === "string" && c.eta.trim() ? { eta: c.eta.trim().slice(0, 40) } : {}),
+            ...(typeof c.customerBanner === "string" && c.customerBanner.trim() ? { customerBanner: c.customerBanner.trim().slice(0, 240) } : {}),
+            ...(typeof c.showDecl === "boolean" ? { showDecl: c.showDecl } : {}),
             docs: Array.isArray(c.docs) ? c.docs.map(String).slice(0, 20) : [],
             docSlots: sanitizeDocSlots(c.docSlots, 12),
-            ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String) } : {}),
+            ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String).slice(0, 16) } : {}),
+            ...(Array.isArray(c.customQuestions) ? { customQuestions: c.customQuestions.map(String).filter(Boolean).slice(0, 15) } : {}),
             ...(typeof c.popular === "boolean" ? { popular: c.popular } : {})
           }));
         updatedRates = true;
@@ -5403,12 +5415,16 @@ const server = http.createServer(async (req, res) => {
             cat: String(c.cat || "online").trim(),
             ic: String(c.ic || "📄").trim(),
             lbl: String(c.lbl).trim(),
-            rate: Math.max(0, Number(c.rate) || 50),
+            rate: (c.rate != null && c.rate !== "" && !isNaN(Number(c.rate))) ? Math.max(0, Number(c.rate)) : 0,
             defMode: c.defMode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(c.feeNote || "").trim(),
+            ...(typeof c.eta === "string" && c.eta.trim() ? { eta: c.eta.trim().slice(0, 40) } : {}),
+            ...(typeof c.customerBanner === "string" && c.customerBanner.trim() ? { customerBanner: c.customerBanner.trim().slice(0, 240) } : {}),
+            ...(typeof c.showDecl === "boolean" ? { showDecl: c.showDecl } : {}),
             docs: Array.isArray(c.docs) ? c.docs.map(String).slice(0, 20) : [],
             docSlots: sanitizeDocSlots(c.docSlots, 12),
-            ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String) } : {}),
+            ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String).slice(0, 16) } : {}),
+            ...(Array.isArray(c.customQuestions) ? { customQuestions: c.customQuestions.map(String).filter(Boolean).slice(0, 15) } : {}),
             ...(typeof c.popular === "boolean" ? { popular: c.popular } : {})
           });
           updatedRates = true;
@@ -5422,12 +5438,16 @@ const server = http.createServer(async (req, res) => {
           const valid = list.filter((s) => s && s.sid && s.lbl).slice(0, 30).map((s) => ({
             sid: String(s.sid).trim(),
             lbl: String(s.lbl).trim(),
-            rate: Math.max(0, Number(s.rate) || 50),
+            rate: (s.rate != null && s.rate !== "" && !isNaN(Number(s.rate))) ? Math.max(0, Number(s.rate)) : 0,
             mode: s.mode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(s.feeNote || "").trim(),
+            ...(typeof s.eta === "string" && s.eta.trim() ? { eta: s.eta.trim().slice(0, 40) } : {}),
+            ...(typeof s.customerBanner === "string" && s.customerBanner.trim() ? { customerBanner: s.customerBanner.trim().slice(0, 240) } : {}),
+            ...(typeof s.showDecl === "boolean" ? { showDecl: s.showDecl } : {}),
             ...(Array.isArray(s.docs) ? { docs: s.docs.map(String) } : {}),
-            ...(Array.isArray(s.docSlots) ? { docSlots: sanitizeDocSlots(s.docSlots, 8) } : {}),
-            ...(Array.isArray(s.customFields) ? { customFields: s.customFields.map(String) } : {})
+            ...(Array.isArray(s.docSlots) ? { docSlots: sanitizeDocSlots(s.docSlots, 12) } : {}),
+            ...(Array.isArray(s.customFields) ? { customFields: s.customFields.map(String).slice(0, 16) } : {}),
+            ...(Array.isArray(s.customQuestions) ? { customQuestions: s.customQuestions.map(String).filter(Boolean).slice(0, 15) } : {})
           }));
           if (valid.length) cleanSubs[cid] = valid;
         });
@@ -5447,10 +5467,14 @@ const server = http.createServer(async (req, res) => {
           if (typeof v.ic === "string" && v.ic.trim()) row.ic = v.ic.trim().slice(0, 12);
           if (typeof v.cat === "string" && v.cat.trim()) row.cat = v.cat.trim().slice(0, 20);
           if (typeof v.feeNote === "string") row.feeNote = v.feeNote.trim().slice(0, 200);
+          if (typeof v.eta === "string" && v.eta.trim()) row.eta = v.eta.trim().slice(0, 40);
+          if (typeof v.customerBanner === "string") row.customerBanner = v.customerBanner.trim().slice(0, 240);
+          if (typeof v.showDecl === "boolean") row.showDecl = v.showDecl;
           if (v.mode === "pdf" || v.mode === "no_pdf") row.mode = v.mode;
           if (Array.isArray(v.docs)) row.docs = v.docs.map(String).filter(Boolean).slice(0, 20);
           if (Array.isArray(v.docSlots)) row.docSlots = sanitizeDocSlots(v.docSlots, 12);
           if (Array.isArray(v.customFields)) row.customFields = v.customFields.map(String).filter(Boolean).slice(0, 16);
+          if (Array.isArray(v.customQuestions)) row.customQuestions = v.customQuestions.map(String).filter(Boolean).slice(0, 15);
           if (typeof v.popular === "boolean") row.popular = v.popular;
           if (Object.keys(row).length) cleanOv[String(k)] = row;
         });

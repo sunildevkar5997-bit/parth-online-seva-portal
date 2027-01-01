@@ -638,8 +638,13 @@ function getActiveCard() {
     rate: SUB.rate != null ? SUB.rate : SEL.rate,
     defMode: SUB.mode || SEL.defMode,
     feeNote: SUB.feeNote || SEL.feeNote,
+    eta: (typeof SUB.eta === "string" && SUB.eta.trim()) ? SUB.eta.trim() : (SEL.eta || ""),
+    customerBanner: (typeof SUB.customerBanner === "string" && SUB.customerBanner.trim()) ? SUB.customerBanner.trim() : (SEL.customerBanner || ""),
+    showDecl: typeof SUB.showDecl === "boolean" ? SUB.showDecl : SEL.showDecl,
     docs: Array.isArray(SUB.docs) ? SUB.docs : SEL.docs,
     docSlots: Array.isArray(SUB.docSlots) ? SUB.docSlots : SEL.docSlots,
+    customFields: Array.isArray(SUB.customFields) ? SUB.customFields : SEL.customFields,
+    customQuestions: Array.isArray(SUB.customQuestions) ? SUB.customQuestions : SEL.customQuestions,
     docIdLbl: SUB.docIdLbl || "",
     docIdPh: SUB.docIdPh || "",
     docIdReq: !!SUB.docIdReq,
@@ -1149,7 +1154,12 @@ let WIZ_STEP = 1;
 const K_CUST_PROFS = "parth_cust_profiles_v1";
 const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "mahila_shetkari", "mahasarathi", "aadhaar"]);
 const normSearchStr = (s) => String(s || "").replace(/[०-९]/g, (ch) => String("०१२३४५६७८९".indexOf(ch))).toLowerCase();
-function getServiceEta(id) {
+function getServiceEta(idOrCard) {
+  const id = (idOrCard && typeof idOrCard === "object") ? idOrCard.id : String(idOrCard || "");
+  const obj = (idOrCard && typeof idOrCard === "object")
+    ? idOrCard
+    : ((typeof CFG !== "undefined" && Array.isArray(CFG.cards)) ? CFG.cards.find((x) => x.id === id) : null);
+  if (obj && typeof obj.eta === "string" && obj.eta.trim()) return obj.eta.trim();
   if (["satbara", "aath_a", "pan", "npci", "abha", "ayushman", "rcdl", "mahasarathi", "idautocut", "a4combo", "combo_family"].includes(id)) return "⚡ १५-३० मि.";
   if (["newpan", "farmercard", "aadhaar", "voterpvc", "newvoter", "eshram", "passport", "gst_return"].includes(id)) return "⏱️ १-२ दिवस";
   return "⏱️ ३-७ दिवस";
@@ -1249,12 +1259,16 @@ function applySavedProfilePill() {
   if (typeof renderDynServiceFields === "function") renderDynServiceFields(getActiveCard());
   if (typeof custAutoFillBanner !== "undefined") custAutoFillBanner.style.display = "none";
 }
+function serviceNeedsDecl(act) {
+  if (!act) return false;
+  if (typeof act.showDecl === "boolean") return act.showDecl;
+  return ["ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
+}
 function serviceNeedsStep2(act) {
   if (!act) return true;
   if (MODE === "pdf") return true;
   const hasSlots = Array.isArray(act.docSlots) && act.docSlots.length > 0;
-  const needsDecl = ["ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
-  return hasSlots || needsDecl;
+  return hasSlots || serviceNeedsDecl(act);
 }
 function setWizardStep(step) {
   const prevStep = WIZ_STEP || 1;
@@ -1367,7 +1381,7 @@ function nextWizardStep(target) {
 function openSampleModal() {
   const act = getActiveCard();
   if (!act || typeof samplePrevModal === "undefined") return;
-  const eta = getServiceEta(act.id);
+  const eta = getServiceEta(act);
   samplePrevTitle.textContent = `👁️ ${act.lbl} — प्रक्रिया व नमुना`;
   samplePrevBody.innerHTML = `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:9px;margin-bottom:8px;"><b>${eta} मध्ये काम पूर्ण:</b><br/>अर्ज व पेमेंट होताच तुमच्या WhatsApp वर टोकन व ट्रॅकिंग लिंक येईल.</div>`
     + `<div style="background:#F8FAFC;border:1px dashed #94A3B8;border-radius:10px;padding:10px;margin-bottom:8px;"><b>📄 तयार होणारा दस्तऐवज नमुना:</b><ul style="margin:5px 0 0 16px;padding:0;"><li>ओरिजिनल / HD डिजिटल PDF आणि A4 प्रिंट रेडी फॉरमॅट</li><li>PVC कार्ड साठी ३०० DPI क्रॉप व बॅक-फ्रंट अचूक माप</li><li>QR / डिजिटल स्वाक्षरी पावती + २४/७ ट्रॅक डाउनलोड लिंक</li></ul></div>`
@@ -2295,7 +2309,7 @@ function renderSlots() {
   if (!act) return;
   const dbx = document.getElementById("portalDeclBox");
   if (dbx) {
-    const needsDecl = ["ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
+    const needsDecl = serviceNeedsDecl(act);
     dbx.className = (MODE === "no_pdf" && needsDecl) ? "" : "hid";
     const dm = document.getElementById("portalDeclMsg");
     const exDecl = PORTAL_EXTRA_DECL[getSlotKey()];
@@ -3266,20 +3280,43 @@ function buildCustomFieldsSchema(title, fieldKeys) {
   if (has.has("gatNo") || has.has("address")) {
     fields.push(...fGeoCols({ gat: has.has("gatNo"), pin: has.has("address"), pinReq: false, addr: has.has("address"), addrReq: has.has("address") }));
   }
+  if (has.has("neighbours2")) {
+    fields.push(
+      fTxt("neighbour1Name", "शेजारी क्र. १ चे पूर्ण नाव *", "पहिल्या शेजाऱ्याचे नाव", true),
+      fTel("neighbour1Mob", "शेजारी क्र. १ मोबाईल नंबर *", "10 अंकी मोबाईल नं.", 10, true),
+      fArea("neighbour1Addr", "शेजारी क्र. १ संपूर्ण पत्ता *", "घर क्र., गल्ली, गाव / पिनकोड", true),
+      fTxt("neighbour2Name", "शेजारी क्र. २ चे पूर्ण नाव *", "दुसऱ्या शेजाऱ्याचे नाव", true),
+      fTel("neighbour2Mob", "शेजारी क्र. २ मोबाईल नंबर *", "10 अंकी मोबाईल नं.", 10, true),
+      fArea("neighbour2Addr", "शेजारी क्र. २ संपूर्ण पत्ता *", "घर क्र., गल्ली, गाव / पिनकोड", true)
+    );
+  }
   if (!fields.length) return null;
   return { customForm: true, sections: [{ title: String(title || "अर्ज तपशील"), fields }] };
 }
+function appendCustomQuestions(schema, title, qList) {
+  const qs = Array.isArray(qList) ? qList.map((q) => String(q || "").trim()).filter(Boolean) : [];
+  if (!qs.length) return schema;
+  const qFields = qs.map((lbl, idx) => fTxt("cq_" + idx, lbl, "येथे माहिती भरा", /\*$/.test(lbl), lbl.length > 26));
+  const extraSec = { title: schema ? "📝 अतिरिक्त माहिती (दुकानदार प्रश्न)" : String(title || "अर्ज तपशील"), fields: qFields };
+  if (!schema) return { customForm: true, sections: [extraSec] };
+  return { ...schema, customForm: true, sections: [...(schema.sections || []), extraSec] };
+}
 function getFormSchema(act) {
   if (!act || MODE === "pdf") return null;
+  let baseSch = null;
   if (SUB && Array.isArray(SUB.customFields) && SUB.customFields.length) {
-    return buildCustomFieldsSchema(SUB.lbl || act.lbl, SUB.customFields);
+    baseSch = buildCustomFieldsSchema(SUB.lbl || act.lbl, SUB.customFields);
+  } else if (SUB && FORM_SCHEMAS[`${act.id}__${SUB.sid}`]) {
+    baseSch = FORM_SCHEMAS[`${act.id}__${SUB.sid}`];
+  } else if (!SUB && Array.isArray(act.customFields) && act.customFields.length) {
+    baseSch = buildCustomFieldsSchema(act.lbl, act.customFields);
+  } else if (FORM_SCHEMAS[act.id]) {
+    baseSch = FORM_SCHEMAS[act.id];
   }
-  if (SUB && FORM_SCHEMAS[`${act.id}__${SUB.sid}`]) return FORM_SCHEMAS[`${act.id}__${SUB.sid}`];
-  if (!SUB && Array.isArray(act.customFields) && act.customFields.length) {
-    return buildCustomFieldsSchema(act.lbl, act.customFields);
-  }
-  if (FORM_SCHEMAS[act.id]) return FORM_SCHEMAS[act.id];
-  return null;
+  const cqs = (SUB && Array.isArray(SUB.customQuestions) && SUB.customQuestions.length)
+    ? SUB.customQuestions
+    : (Array.isArray(act.customQuestions) ? act.customQuestions : []);
+  return appendCustomQuestions(baseSch, act.lbl, cqs);
 }
 function translitMrToEn(s) {
   const C = { क:"k",ख:"kh",ग:"g",घ:"gh",च:"ch",छ:"chh",ज:"j",झ:"jh",ट:"t",ठ:"th",ड:"d",ढ:"dh",ण:"n",त:"t",थ:"th",द:"d",ध:"dh",न:"n",प:"p",फ:"ph",ब:"b",भ:"bh",म:"m",य:"y",र:"r",ल:"l",व:"v",श:"sh",ष:"sh",स:"s",ह:"h",ळ:"l",क्ष:"ksh",ज्ञ:"dny" };
@@ -3730,7 +3767,10 @@ function render() {
     const docsHtml = (act.docs && act.docs.length)
       ? `<div><b>📋 लागणारी कागदपत्रे:</b><ul>${act.docs.map((d) => `<li>${escAttr(d)}</li>`).join("")}</ul></div>`
       : "";
-    reqDocsBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;"><div class="fee" style="margin:0;">💰 सेवेचा दर: ₹${act.rate}</div><button type="button" class="cat" style="padding:3px 9px;font-size:11px;border-color:#0369A1;color:#0369A1;" onclick="openSampleModal()">👁️ नमुना / ${getServiceEta(act.id)}</button></div>${docsHtml}`;
+    const custBannerHtml = (act.customerBanner && String(act.customerBanner).trim())
+      ? `<div style="margin:6px 0 4px;padding:6px 9px;border-radius:8px;background:#FEF3C7;border:1px solid #F59E0B;color:#92400E;font-size:11.5px;font-weight:800;">📢 ${escAttr(act.customerBanner.trim())}</div>`
+      : "";
+    reqDocsBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;"><div class="fee" style="margin:0;">💰 सेवेचा दर: ₹${act.rate}</div><button type="button" class="cat" style="padding:3px 9px;font-size:11px;border-color:#0369A1;color:#0369A1;" onclick="openSampleModal()">👁️ नमुना / ${escAttr(getServiceEta(act))}</button></div>${custBannerHtml}${docsHtml}`;
     upiManualBox.className = "hid";
     renderPaySection();
     const id = act.id;
