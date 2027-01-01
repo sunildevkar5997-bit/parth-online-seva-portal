@@ -252,18 +252,29 @@ const GOVT_PORTAL_URLS = {
 const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
 async function api(method, path, body) {
-  const r = await fetch(path, {
-    method,
-    headers: { "X-Shop-Pin": PIN, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined
-  });
-  return r.json();
+  try {
+    const r = await fetch(path, {
+      method,
+      headers: { "X-Shop-Pin": PIN, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (!r.ok && !j.error) j.error = `सर्व्हर त्रुटी (${r.status})`;
+    return j;
+  } catch {
+    return { ok: false, error: "इंटरनेट किंवा सर्व्हर संपर्क होऊ शकला नाही." };
+  }
 }
 
 async function login() {
   PIN = pinIn.value.trim();
-  const j = await api("GET", "/api/admin/orders");
+  const btn = document.querySelector("#loginBox button.btn-p");
+  const j = (btn && window.PortalMotion?.runButtonProgress)
+    ? await window.PortalMotion.runButtonProgress(btn, () => api("GET", "/api/admin/orders"), { pendingText: "तपासत आहे..." })
+    : await api("GET", "/api/admin/orders");
+  if (!j || j.skipped) return;
   if (!j.ok) { loginErr.textContent = j.error || "चुकीचा पिन"; return; }
+  loginErr.textContent = "";
   sessionStorage.setItem("parth_admin_pin", PIN);
   loginBox.classList.add("hid"); dashBox.classList.remove("hid"); btnLogout.classList.remove("hid");
   applyMeta(j.meta || {});
@@ -586,7 +597,7 @@ function onFulfillFile(inp) {
   fr.readAsDataURL(f);
 }
 
-async function saveMeta() {
+async function saveMeta(btn) {
   const payload = {
     shop: mShop.value, banner: mBanner.value, holidayNotice: mHoliday?.value || "", upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
     coupons: mCoupons.value, shopStatusMode: mShopStatus?.value || "auto", razorpayKeyId: mRzpId.value,
@@ -602,13 +613,19 @@ async function saveMeta() {
   if (mWaKey.value.trim()) payload.waCallMeBotKey = mWaKey.value.trim();
   if (mWaTok.value.trim()) payload.waToken = mWaTok.value.trim();
   if (mTgTok.value.trim()) payload.tgBotToken = mTgTok.value.trim();
-  const j = await api("POST", "/api/sync-config", payload);
+  const trigger = btn || document.querySelector("#paneCfg button.btn-g");
+  const j = (trigger && window.PortalMotion?.runButtonProgress)
+    ? await window.PortalMotion.runButtonProgress(trigger, () => api("POST", "/api/sync-config", payload), { pendingText: "सेव्ह करत आहे..." })
+    : await api("POST", "/api/sync-config", payload);
+  if (!j || j.skipped) return;
+  cfgMsg.style.color = j.ok ? "#15803D" : "#DC2626";
   cfgMsg.textContent = j.ok ? "✅ वेबसाइट सेटिंग्ज सेव्ह झाल्या!" : (j.error || "त्रुटी");
   if (j.ok) loadOrders();
 }
 async function testWaAlert() {
   await saveMeta();
   const j = await api("POST", "/api/admin/test-whatsapp", {});
+  cfgMsg.style.color = j.ok ? "#15803D" : "#DC2626";
   cfgMsg.textContent = j.ok ? `✅ टेस्ट अलर्ट पाठवला (${(j.sentVia || []).join(", ")})!` : `⚠️ ${j.error || "त्रुटी"}`;
 }
 

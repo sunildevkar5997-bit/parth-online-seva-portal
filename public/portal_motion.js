@@ -725,34 +725,60 @@
     }, true);
   }
 
-  // 10. Button to progress (loader -> animated checkmark ONLY on server success; blocks rapid taps)
-  async function runButtonProgress(btn, asyncFn) {
+  function announceStatus(msg) {
+    if (!msg) return;
+    let region = document.getElementById("pmLiveStatus");
+    if (!region) {
+      region = document.createElement("div");
+      region.id = "pmLiveStatus";
+      region.className = "pm-sr-only";
+      region.setAttribute("aria-live", "polite");
+      region.setAttribute("role", "status");
+      document.body.appendChild(region);
+    }
+    region.textContent = String(msg);
+  }
+
+  // 10. Button to progress (loader -> animated checkmark ONLY on server success; blocks rapid taps, supports AbortController timeout)
+  async function runButtonProgress(btn, asyncFn, opts = {}) {
     if (!btn || btn.dataset.pmBusy === "1") return { skipped: true };
     btn.dataset.pmBusy = "1";
     btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
     const lblSpan = btn.querySelector(".pm-hold-label") || btn;
     const origHtml = lblSpan.innerHTML;
     lblSpan.innerHTML = `${SVG_ICONS.spinner}<span>प्रक्रिया सुरू...</span>`;
+    announceStatus(opts.pendingText || "प्रक्रिया सुरू आहे, कृपया थांबा...");
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const tId = (ctrl && opts.timeoutMs) ? setTimeout(() => ctrl.abort(new Error("Request timed out")), opts.timeoutMs) : 0;
     try {
-      const res = await asyncFn();
+      const res = await asyncFn(ctrl ? ctrl.signal : undefined);
+      if (tId) clearTimeout(tId);
       if (res && res.ok) {
-        lblSpan.innerHTML = `${SVG_ICONS.check}<span>पूर्ण झाले!</span>`;
+        lblSpan.innerHTML = `${SVG_ICONS.check}<span>${opts.doneText || "पूर्ण झाले!"}</span>`;
+        announceStatus(opts.doneText || "पूर्ण झाले!");
         hapticTick(16);
         setTimeout(() => {
           lblSpan.innerHTML = origHtml;
           btn.disabled = false;
+          btn.removeAttribute("aria-busy");
           delete btn.dataset.pmBusy;
         }, 1200);
         return res;
       }
       lblSpan.innerHTML = origHtml;
       btn.disabled = false;
+      btn.removeAttribute("aria-busy");
       delete btn.dataset.pmBusy;
+      if (res && res.error) announceStatus(res.error);
       return res;
     } catch (err) {
+      if (tId) clearTimeout(tId);
       lblSpan.innerHTML = origHtml;
       btn.disabled = false;
+      btn.removeAttribute("aria-busy");
       delete btn.dataset.pmBusy;
+      announceStatus(err?.message || "नेटवर्क त्रुटी");
       throw err;
     }
   }

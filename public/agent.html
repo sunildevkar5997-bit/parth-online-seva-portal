@@ -145,8 +145,23 @@ async function agLogin(silent) {
   const pin = (silent ? AG_PIN : agPinIn.value).trim();
   agLoginErr.textContent = "";
   if (!code || !pin) { agLoginErr.textContent = "एजंट कोड व पिन टाका."; return; }
-  const r = await fetch("/api/agent/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, pin }) });
-  const j = await r.json();
+  const btn = document.querySelector("#agLoginBox button.btn-p");
+  let j;
+  try {
+    const run = async () => {
+      const r = await fetch("/api/agent/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, pin }) });
+      const data = await r.json().catch(() => ({ ok: false }));
+      if (!r.ok && !data.error) data.error = "लॉगिन सर्व्हर त्रुटी.";
+      return data;
+    };
+    j = (!silent && btn && window.PortalMotion?.runButtonProgress)
+      ? await window.PortalMotion.runButtonProgress(btn, run, { pendingText: "तपासत आहे..." })
+      : await run();
+  } catch {
+    agLoginErr.textContent = "इंटरनेट त्रुटी — कृपया पुन्हा प्रयत्न करा.";
+    return;
+  }
+  if (!j || j.skipped) return;
   if (!j.ok) { agLoginErr.textContent = j.error || "लॉगिन अवैध!"; return; }
   AG_CODE = code; AG_PIN = pin;
   sessionStorage.setItem("parth_ag_code", code);
@@ -181,10 +196,16 @@ async function agLogin(silent) {
 function agLogout() {
   sessionStorage.removeItem("parth_ag_code"); sessionStorage.removeItem("parth_ag_pin"); location.reload();
 }
-function copyAgLink() {
+async function copyAgLink() {
   const url = `${location.origin}/?agent=${encodeURIComponent(AG_CODE)}`;
-  navigator.clipboard?.writeText(url).catch(() => {});
-  alert("तुमची पार्टनर लिंक कॉपी झाली: " + url);
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+    await navigator.clipboard.writeText(url);
+    window.PortalMotion?.hapticTick?.(10);
+    alert("तुमची पार्टनर लिंक कॉपी झाली: " + url);
+  } catch {
+    prompt("खालील पार्टनर लिंक स्वतः कॉपी करा:", url);
+  }
 }
 if (AG_CODE && AG_PIN) agLogin(true);
 </script>

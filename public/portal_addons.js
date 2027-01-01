@@ -199,6 +199,7 @@
     const m = LANG_MAP[PORTAL_LANG];
     const lb = document.getElementById("btnLangToggle");
     if (lb) {
+      lb.setAttribute("aria-pressed", String(PORTAL_LANG === "en"));
       if (window.PortalMotion) window.PortalMotion.setBtnIcon(lb, "globe", PORTAL_LANG === "en" ? "मराठी" : "EN", { size: "sm" });
       else lb.textContent = PORTAL_LANG === "en" ? "मराठी" : "EN";
     }
@@ -222,7 +223,7 @@
     if (spans.length >= 4) { spans[0].textContent = m.bOrder; spans[1].textContent = m.bTrack; spans[2].textContent = m.bRev; spans[3].textContent = m.bWa; }
     if (typeof render === "function" && typeof CFG !== "undefined" && Array.isArray(CFG.cards) && CFG.cards.length) render();
   };
-  window.togglePortalLang = () => applyPortalLang(PORTAL_LANG === "en" ? "mr" : "en");
+  window.togglePortalLang = () => { window.PortalMotion?.hapticTick?.(6); applyPortalLang(PORTAL_LANG === "en" ? "mr" : "en"); };
 
   // Dark / Light Theme Toggle
   const K_THEME = "parth_portal_theme_v1";
@@ -230,13 +231,14 @@
     document.documentElement.classList.toggle("dark-theme", !!dark);
     const tb = document.getElementById("btnThemeToggle");
     if (tb) {
+      tb.setAttribute("aria-pressed", String(!!dark));
       const lbl = dark ? "लाईट मोड चालू करा" : "डार्क मोड चालू करा";
       if (window.PortalMotion) window.PortalMotion.setBtnIcon(tb, dark ? "sun" : "moon", "", { size: "md", ariaLabel: lbl, title: dark ? "Light Mode" : "Dark Mode" });
       else { tb.textContent = dark ? "Light" : "Dark"; tb.setAttribute("aria-label", lbl); }
     }
     try { localStorage.setItem(K_THEME, dark ? "dark" : "light"); } catch {}
   };
-  window.togglePortalTheme = () => window.applyPortalTheme(!document.documentElement.classList.contains("dark-theme"));
+  window.togglePortalTheme = () => { window.PortalMotion?.hapticTick?.(6); window.applyPortalTheme(!document.documentElement.classList.contains("dark-theme")); };
   try { if (localStorage.getItem(K_THEME) === "dark") window.applyPortalTheme(true); } catch {}
 
   // Multi-Service Cart
@@ -378,16 +380,30 @@
 
   window.applyCartCoupon = async () => {
     const cIn = document.getElementById("cartCoupIn");
+    const errEl = document.getElementById("cartErrOut");
     const code = (cIn?.value || "").trim().toUpperCase();
     if (!code || !PORTAL_CART.length) { CART_COUPON = { code: "", discount: 0 }; renderCartModalBody(); return; }
     const total = PORTAL_CART.reduce((s, x) => s + (Number(x.rate) || 0), 0);
-    const r = await fetch("/api/validate-coupon", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ couponCode: code, customRate: total, buyerMobile: PORTAL_CART[0]?.mobile || "" })
-    }).then((x) => x.json()).catch(() => ({ ok: false }));
-    CART_COUPON = r.ok ? { code: r.couponCode, discount: r.discount } : { code: "", discount: 0 };
-    renderCartModalBody();
+    try {
+      const res = await fetch("/api/validate-coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ couponCode: code, customRate: total, buyerMobile: PORTAL_CART[0]?.mobile || "" })
+      });
+      const r = await res.json().catch(() => ({ ok: false }));
+      if (r && r.ok) {
+        CART_COUPON = { code: r.couponCode, discount: r.discount };
+        window.PortalMotion?.hapticTick?.(8);
+        renderCartModalBody();
+      } else {
+        CART_COUPON = { code: "", discount: 0 };
+        renderCartModalBody();
+        const nextErr = document.getElementById("cartErrOut");
+        if (nextErr) nextErr.textContent = r?.error || "❌ अवैध किंवा कालबाह्य कूपन कोड.";
+      }
+    } catch {
+      if (errEl) errEl.textContent = "नेटवर्क त्रुटी — कूपन तपासता आले नाही.";
+    }
   };
 
   function getCartFinalAmt() {
@@ -472,26 +488,44 @@
     else m.classList.remove("open");
   };
 
+  let __cartSubmitBusy = false;
   async function finalizeCartSubmit(extra = {}) {
     const errEl = document.getElementById("cartErrOut");
+    const sb = document.getElementById("btnCartSubmitAll");
     const agCode = sessionStorage.getItem(K_AGENT) || "";
     const utr = (document.getElementById("cartUtrIn")?.value || "").trim();
-    const res = await fetch("/api/submit-cart", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        items: PORTAL_CART,
-        couponCode: CART_COUPON.code || "",
-        utr,
-        payProofUrl: CART_PAY_PROOF ? CART_PAY_PROOF.dataUrl : "",
-        agentCode: agCode,
-        ...extra
-      })
-    });
-    const j = await res.json();
+    const doCart = async () => {
+      const res = await fetch("/api/submit-cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: PORTAL_CART,
+          couponCode: CART_COUPON.code || "",
+          utr,
+          payProofUrl: CART_PAY_PROOF ? CART_PAY_PROOF.dataUrl : "",
+          agentCode: agCode,
+          ...extra
+        })
+      });
+      const j = await res.json().catch(() => ({ ok: false }));
+      if (!res.ok && !j.error) j.error = "ऑर्डर सबमिट होऊ शकली नाही.";
+      return j;
+    };
+    let j;
+    try {
+      j = (sb && window.PortalMotion?.runButtonProgress)
+        ? await window.PortalMotion.runButtonProgress(sb, doCart, { pendingText: "कार्ट पाठवत आहे..." })
+        : await doCart();
+    } catch {
+      if (errEl) errEl.textContent = "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा.";
+      if (sb) sb.disabled = false;
+      __cartSubmitBusy = false;
+      return;
+    }
+    __cartSubmitBusy = false;
+    if (!j || j.skipped) return;
     if (!j.ok) {
       if (errEl) errEl.textContent = j.error || "सबमिट त्रुटी";
-      const sb = document.getElementById("btnCartSubmitAll");
       if (sb) sb.disabled = false;
       return;
     }
@@ -532,8 +566,9 @@
 
   window.submitCartOrders = async () => {
     const errEl = document.getElementById("cartErrOut");
-    if (!PORTAL_CART.length) return;
+    if (!PORTAL_CART.length || __cartSubmitBusy) return;
     const sb = document.getElementById("btnCartSubmitAll");
+    if (errEl) errEl.textContent = "";
     if (CART_PAY_MODE !== "razorpay") {
       const uRaw = document.getElementById("cartUtrIn")?.value || "";
       const validUtr = typeof isValidPortalUtr === "function" ? isValidPortalUtr(uRaw) : /^\d{12}$|^T\d{18,24}$/.test(uRaw.replace(/[^0-9A-Za-z]/g, "").toUpperCase());
@@ -541,28 +576,37 @@
         if (errEl) errEl.textContent = "⚠️ अचूक १२ अंकी UTR क्रमांक आणि पेमेंट यशस्वी स्क्रीनशॉट जोडा.";
         return;
       }
-      if (sb) sb.disabled = true;
+      __cartSubmitBusy = true;
       await finalizeCartSubmit();
       return;
     }
-    if (sb) sb.disabled = true;
-    const ord = await fetch("/api/create-razorpay-order", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cartItems: PORTAL_CART.map((x) => ({ cardType: x.cardType, subOptId: x.subOptId })), couponCode: CART_COUPON.code || "", buyerMobile: PORTAL_CART[0]?.mobile || "" })
-    }).then((r) => r.json());
-    if (ord.ok && ord.orderId && typeof Razorpay === "function") {
-      const rzp = new Razorpay({
-        key: ord.keyId, amount: ord.amount, currency: "INR",
-        name: CFG.shop, description: `Cart (${PORTAL_CART.length} Services)`, order_id: ord.orderId,
-        prefill: { name: PORTAL_CART[0]?.customerName || "", contact: PORTAL_CART[0]?.mobile || "" },
-        modal: { ondismiss: () => { if (errEl) errEl.textContent = "पेमेंट रद्द केले."; if (sb) sb.disabled = false; } },
-        handler: (resp) => finalizeCartSubmit({ razorpayOrderId: resp.razorpay_order_id, razorpayPaymentId: resp.razorpay_payment_id, razorpaySignature: resp.razorpay_signature })
+    __cartSubmitBusy = true;
+    if (sb) { sb.disabled = true; sb.setAttribute("aria-busy", "true"); }
+    try {
+      const r = await fetch("/api/create-razorpay-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cartItems: PORTAL_CART.map((x) => ({ cardType: x.cardType, subOptId: x.subOptId })), couponCode: CART_COUPON.code || "", buyerMobile: PORTAL_CART[0]?.mobile || "" })
       });
-      rzp.open();
-    } else {
-      if (errEl) errEl.textContent = ord.error || "Razorpay त्रुटी — कृपया UPI QR वापरा.";
-      if (sb) sb.disabled = false;
+      const ord = await r.json().catch(() => ({ ok: false }));
+      if (ord.ok && ord.orderId && typeof Razorpay === "function") {
+        const rzp = new Razorpay({
+          key: ord.keyId, amount: ord.amount, currency: "INR",
+          name: CFG.shop, description: `Cart (${PORTAL_CART.length} Services)`, order_id: ord.orderId,
+          prefill: { name: PORTAL_CART[0]?.customerName || "", contact: PORTAL_CART[0]?.mobile || "" },
+          modal: { ondismiss: () => { if (errEl) errEl.textContent = "पेमेंट रद्द केले."; if (sb) { sb.disabled = false; sb.removeAttribute("aria-busy"); } __cartSubmitBusy = false; } },
+          handler: (resp) => finalizeCartSubmit({ razorpayOrderId: resp.razorpay_order_id, razorpayPaymentId: resp.razorpay_payment_id, razorpaySignature: resp.razorpay_signature })
+        });
+        rzp.open();
+      } else {
+        if (errEl) errEl.textContent = ord.error || "Razorpay त्रुटी — कृपया UPI QR वापरा.";
+        if (sb) { sb.disabled = false; sb.removeAttribute("aria-busy"); }
+        __cartSubmitBusy = false;
+      }
+    } catch {
+      if (errEl) errEl.textContent = "नेटवर्क त्रुटी — पेमेंट गेटवे सुरू होऊ शकला नाही.";
+      if (sb) { sb.disabled = false; sb.removeAttribute("aria-busy"); }
+      __cartSubmitBusy = false;
     }
   };
 

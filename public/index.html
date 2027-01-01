@@ -545,8 +545,8 @@
         </div>
         <input id="pubFbName" placeholder="तुमचे नाव *" style="padding:6px 8px;font-size:12px;margin-bottom:5px;" />
         <input id="pubFbNote" placeholder="तुमचा अनुभव लिहा (उदा. खूप छान व जलद सेवा)" style="padding:6px 8px;font-size:12px;margin-bottom:6px;" />
-        <button type="button" class="btn" style="margin:0;padding:8px;font-size:12px;background:#15803D;color:#FFF;" onclick="submitPublicFeedback()">⭐ रिव्ह्यू सबमिट करा</button>
-        <div id="pubFbOut" style="font-size:11.5px;font-weight:800;margin-top:5px;color:#15803D;"></div>
+        <button type="button" id="pubFbSubmitBtn" class="btn" style="margin:0;padding:8px;font-size:12px;background:#15803D;color:#FFF;" onclick="submitPublicFeedback()">⭐ रिव्ह्यू सबमिट करा</button>
+        <div id="pubFbOut" role="status" aria-live="polite" style="font-size:11.5px;font-weight:800;margin-top:5px;color:#15803D;"></div>
       </div>
     </div>
   </div>
@@ -1657,10 +1657,10 @@ async function runTrackSearch() {
         </div>
         <input id="trkFbNote_${idx}" placeholder="तुमचा अनुभव लिहा (ऐच्छिक)" style="padding:6px 8px;font-size:12px;margin-bottom:6px;" />
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn" style="margin:0;flex:1;padding:7px;font-size:12px;background:#15803D;color:#FFF;" onclick="submitTrackFeedback(${idx})">✅ रेटिंग पाठवा</button>
+          <button type="button" id="trkFbSubmitBtn_${idx}" class="btn" style="margin:0;flex:1;padding:7px;font-size:12px;background:#15803D;color:#FFF;" onclick="submitTrackFeedback(${idx})">✅ रेटिंग पाठवा</button>
           ${CFG.phone ? `<a class="cat" target="_blank" style="background:#DCFCE7;border-color:#16A34A;color:#15803D;text-decoration:none;display:inline-flex;align-items:center;" href="https://wa.me/91${String(CFG.phone).replace(/\D/g,"").slice(-10)}?text=${encodeURIComponent(`नमस्कार! माझा अर्ज #${o.token} (${o.cardLabel}) बद्दल माहिती हवी आहे.`)}">📲 WhatsApp विचारपूस</a>` : ""}
         </div>
-        <div id="trkFbOut_${idx}" style="font-size:11.5px;font-weight:800;margin-top:5px;color:#15803D;"></div>
+        <div id="trkFbOut_${idx}" role="status" aria-live="polite" style="font-size:11.5px;font-weight:800;margin-top:5px;color:#15803D;"></div>
       </div>
     </div>`;
   }).join("");
@@ -1675,12 +1675,14 @@ async function runTrackSearch() {
 const TRK_STARS = {};
 function pickTrackStar(idx, stars) {
   TRK_STARS[idx] = stars;
+  window.PortalMotion?.hapticTick?.(6);
   const wrap = document.getElementById("trkStars_" + idx);
   if (!wrap) return;
   [...wrap.querySelectorAll("button")].forEach((b) => {
     const s = Number(b.getAttribute("data-st") || 5);
     b.style.background = s <= stars ? "#FEF08A" : "#FFF";
     b.style.borderColor = s <= stars ? "#F59E0B" : "#CBD5E1";
+    b.setAttribute("aria-pressed", String(s <= stars));
   });
 }
 
@@ -1690,22 +1692,35 @@ async function submitTrackFeedback(idx) {
   const stars = TRK_STARS[idx] || 5;
   const comment = (document.getElementById("trkFbNote_" + idx)?.value || "").trim();
   const outEl = document.getElementById("trkFbOut_" + idx);
-  try {
+  const btnEl = document.getElementById("trkFbSubmitBtn_" + idx);
+  const sendFb = async () => {
     const r = await fetch("/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token: o.token, customerName: o.customerName, cardLabel: o.cardLabel, stars, comment })
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (!r.ok && !j.error) j.error = "रेटिंग सेव्ह करताना त्रुटी आली.";
+    return j;
+  };
+  try {
+    const j = (btnEl && window.PortalMotion?.runButtonProgress)
+      ? await window.PortalMotion.runButtonProgress(btnEl, sendFb, { pendingText: "रेटिंग पाठवत आहे..." })
+      : await sendFb();
+    if (!j || j.skipped) return;
     if (j.ok && outEl) {
+      outEl.style.color = "#15803D";
       const mapUrlSafe = /^https?:\/\//i.test(String(CFG.mapUrl || "")) ? escAttr(CFG.mapUrl) : "";
       const mapHtml = (stars >= 4 && mapUrlSafe)
         ? ` <a target="_blank" rel="noopener" href="${mapUrlSafe}" style="display:inline-block;margin-top:5px;padding:6px 10px;border-radius:8px;background:#1D4ED8;color:#FFF;text-decoration:none;font-weight:900;">🗺️ Google Maps वर ५-स्टार रिव्ह्यू द्या ⭐</a>`
         : "";
       outEl.innerHTML = `🙏 तुमच्या ${stars}★ रेटिंगबद्दल धन्यवाद!${mapHtml}`;
+    } else if (outEl) {
+      outEl.style.color = "#DC2626";
+      outEl.textContent = j.error || "रेटिंग सेव्ह होऊ शकली नाही — कृपया पुन्हा प्रयत्न करा.";
     }
   } catch {
-    if (outEl) outEl.textContent = "रेटिंग सेव्ह करताना त्रुटी आली.";
+    if (outEl) { outEl.style.color = "#DC2626"; outEl.textContent = "इंटरनेट त्रुटी — कृपया पुन्हा प्रयत्न करा."; }
   }
 }
 
@@ -1852,28 +1867,39 @@ async function resubmitTrackOrder(idx) {
     if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = "कृपया दुरुस्त माहिती भरा किंवा हवे ते कागदपत्र निवडा."; }
     return;
   }
-  if (btnEl) btnEl.disabled = true;
   if (msgEl) { msgEl.style.color = "#1E3A8A"; msgEl.textContent = "⏳ पाठवत आहे..."; }
-  const r = await fetch("/api/track/resubmit", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      id: o.id,
-      q: trackQIn.value.trim() || o.token,
-      utr,
-      note,
-      correctedDetails,
-      files: files.slice(0, 8),
-      ...(files[0] || {})
-    })
-  });
-  const j = await r.json();
-  if (j.ok) {
-    slots.forEach((_, sIdx) => { delete TRK_SLOT_FILES[`${idx}__${sIdx}`]; delete TRK_SLOT_PROOFS[`${idx}__${sIdx}`]; });
-    if (msgEl) { msgEl.style.color = "#15803D"; msgEl.textContent = "✅ दुरुस्त कागदपत्र यशस्वीरित्या पाठवले!"; }
-    setTimeout(runTrackSearch, 700);
-  } else {
-    if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = j.error || "त्रुटी आली"; }
+  const sendResub = async () => {
+    const r = await fetch("/api/track/resubmit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: o.id,
+        q: trackQIn.value.trim() || o.token,
+        utr,
+        note,
+        correctedDetails,
+        files: files.slice(0, 8),
+        ...(files[0] || {})
+      })
+    });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (!r.ok && !j.error) j.error = "दुरुस्त माहिती पाठवताना त्रुटी आली.";
+    return j;
+  };
+  try {
+    const j = (btnEl && window.PortalMotion?.runButtonProgress)
+      ? await window.PortalMotion.runButtonProgress(btnEl, sendResub, { pendingText: "दुरुस्ती पाठवत आहे..." })
+      : await sendResub();
+    if (!j || j.skipped) return;
+    if (j.ok) {
+      slots.forEach((_, sIdx) => { delete TRK_SLOT_FILES[`${idx}__${sIdx}`]; delete TRK_SLOT_PROOFS[`${idx}__${sIdx}`]; });
+      if (msgEl) { msgEl.style.color = "#15803D"; msgEl.textContent = "✅ दुरुस्त कागदपत्र यशस्वीरित्या पाठवले!"; }
+      setTimeout(runTrackSearch, 700);
+    } else {
+      if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = j.error || "त्रुटी आली"; }
+    }
+  } catch {
+    if (msgEl) { msgEl.style.color = "#DC2626"; msgEl.textContent = "नेटवर्क त्रुटी — कृपया इंटरनेट तपासून पुन्हा पाठवा."; }
     if (btnEl) btnEl.disabled = false;
   }
 }
@@ -3689,7 +3715,15 @@ async function payAndSubmit() {
   }
   paySubmitBtn.disabled = true;
   if (PAY_MODE === "razorpay" && CFG.razorpayEnabled && typeof Razorpay === "function") {
-    const ord = await (await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "", couponCode: COUPON.code || "", buyerMobile: mob, useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked) }) })).json();
+    let ord = null;
+    try {
+      const r = await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "", couponCode: COUPON.code || "", buyerMobile: mob, useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked) }) });
+      ord = await r.json().catch(() => ({ ok: false }));
+    } catch {
+      errBox.textContent = "नेटवर्क त्रुटी — पेमेंट गेटवे जोडला गेला नाही. कृपया पुन्हा प्रयत्न करा.";
+      paySubmitBtn.disabled = false;
+      return;
+    }
     if (ord.ok && ord.orderId) {
       const rzp = new Razorpay({
         key: ord.keyId, amount: ord.amount, currency: "INR",
@@ -3714,12 +3748,14 @@ async function payAndSubmit() {
 let PUB_FB_STARS = 5;
 function pickPubStar(s) {
   PUB_FB_STARS = s;
+  window.PortalMotion?.hapticTick?.(6);
   const w = document.getElementById("pubFbStars");
   if (!w) return;
   [...w.querySelectorAll("button")].forEach((b) => {
     const n = Number(b.getAttribute("data-st") || 5);
     b.style.background = n <= s ? "#FEF08A" : "#FFF";
     b.style.borderColor = n <= s ? "#F59E0B" : "#CBD5E1";
+    b.setAttribute("aria-pressed", String(n <= s));
   });
 }
 function renderPublicReviews(d) {
@@ -3739,14 +3775,23 @@ async function submitPublicFeedback() {
   const nm = (document.getElementById("pubFbName")?.value || "").trim();
   const comment = (document.getElementById("pubFbNote")?.value || "").trim();
   const out = document.getElementById("pubFbOut");
-  if (!nm) { if (out) { out.style.color = "#DC2626"; out.textContent = "कृपया तुमचे नाव लिहा."; } return; }
-  try {
+  const btn = document.getElementById("pubFbSubmitBtn");
+  if (!nm) { if (out) { out.style.color = "#DC2626"; out.textContent = "कृपया तुमचे नाव लिहा."; } document.getElementById("pubFbName")?.focus(); return; }
+  const sendPubFb = async () => {
     const r = await fetch("/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ customerName: nm, cardLabel: "ऑनलाईन पोर्टल सेवा", stars: PUB_FB_STARS, comment: comment || "उत्तम व जलद सेवा!" })
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (!r.ok && !j.error) j.error = "रिव्ह्यू सबमिट होऊ शकला नाही.";
+    return j;
+  };
+  try {
+    const j = (btn && window.PortalMotion?.runButtonProgress)
+      ? await window.PortalMotion.runButtonProgress(btn, sendPubFb, { pendingText: "रिव्ह्यू पाठवत आहे..." })
+      : await sendPubFb();
+    if (!j || j.skipped) return;
     if (j.ok && out) {
       out.style.color = "#15803D";
       const mapUrlSafe = /^https?:\/\//i.test(String(CFG.mapUrl || "")) ? escAttr(CFG.mapUrl) : "";
@@ -3764,9 +3809,12 @@ async function submitPublicFeedback() {
         }
         renderPublicReviews(fresh);
       }
+    } else if (out) {
+      out.style.color = "#DC2626";
+      out.textContent = j.error || "रिव्ह्यू पाठवता आला नाही — कृपया पुन्हा प्रयत्न करा.";
     }
   } catch {
-    if (out) { out.style.color = "#DC2626"; out.textContent = "रिव्ह्यू पाठवताना त्रुटी आली."; }
+    if (out) { out.style.color = "#DC2626"; out.textContent = "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा."; }
   }
 }
 function applyPortalDesktopUi(on) {
@@ -3775,6 +3823,7 @@ function applyPortalDesktopUi(on) {
   if (vp) vp.setAttribute("content", on ? "width=1160, viewport-fit=cover, interactive-widget=resizes-content" : "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content");
   const btn = document.getElementById("btnPortalDesktopToggle");
   if (btn) {
+    btn.setAttribute("aria-pressed", String(!!on));
     if (window.PortalMotion) window.PortalMotion.setBtnIcon(btn, on ? "smartphone" : "monitor", on ? "Mobile" : "Desktop", { size: "sm" });
     else btn.textContent = on ? "Mobile" : "Desktop";
   }

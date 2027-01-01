@@ -14,6 +14,7 @@
 }
 button, .tile, .cat, .tab, .qtool, .pbnav-btn, .trend-card, .back-btn, .wiz-btn-next, .wiz-btn-prev, .subp, .btn {
   -webkit-tap-highlight-color: transparent;
+  transition: transform 130ms var(--pm-ease-out), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
 }
 
 /* Accessible sr-only live region */
