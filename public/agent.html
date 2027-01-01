@@ -99,8 +99,8 @@
 
     <div class="kpis">
       <div class="kpi"><b id="akTot">0</b><span>एकूण अर्ज</span></div>
-      <div class="kpi"><b id="akPend" style="color:#D97706;">0</b><span>प्रलंबित</span></div>
-      <div class="kpi"><b id="akDone" style="color:#15803D;">0</b><span>पूर्ण अर्ज</span></div>
+      <div class="kpi"><b id="akPend" style="color:#92400E;">0</b><span>प्रलंबित</span></div>
+      <div class="kpi"><b id="akDone" style="color:var(--success);">0</b><span>पूर्ण अर्ज</span></div>
       <div class="kpi"><b id="akComm" style="color:var(--brand);">₹0</b><span>कमिशन (मिळाले / बाकी)</span></div>
     </div>
 
@@ -118,59 +118,105 @@
 
 <script>
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
-let AG_CODE = sessionStorage.getItem("parth_ag_code") || "";
-let AG_PIN = sessionStorage.getItem("parth_ag_pin") || "";
+// Never store raw agent PIN or credentials in sessionStorage/localStorage; scrub legacy keys immediately
+try { sessionStorage.removeItem("parth_ag_pin"); sessionStorage.removeItem("parth_ag_code"); localStorage.removeItem("parth_ag_pin"); } catch {}
+let AG_CODE = "";
 let AG_RESUB_ID = "";
+let AG_ORDERS_CACHE = [];
+let AG_ORD_LIMIT = 20;
+let __agAuthClient = null;
+function getAgentAuth() {
+  if (!__agAuthClient && window.PortalMotion?.auth?.createAuthClient) {
+    __agAuthClient = window.PortalMotion.auth.createAuthClient({
+      role: "agent",
+      refreshUrl: "/api/agent/session/refresh",
+      logoutUrl: "/api/agent/logout",
+      onSessionLost: () => handleAgentSessionLost()
+    });
+  }
+  return __agAuthClient;
+}
+function handleAgentSessionLost() {
+  AG_ORDERS_CACHE = [];
+  agMainBox.classList.add("hid");
+  btnAgLogout.classList.add("hid");
+  agLoginBox.classList.remove("hid");
+  agLoginErr.textContent = "सत्र संपले — कृपया पुन्हा लॉगिन करा.";
+}
+
+function renderAgentOrders() {
+  const paint = () => {
+    const ords = AG_ORDERS_CACHE || [];
+    const vis = ords.slice(0, AG_ORD_LIMIT);
+    const moreBtn = ords.length > vis.length
+      ? `<button type="button" class="pm-loadmore-btn" onclick="AG_ORD_LIMIT+=20;renderAgentOrders()">⬇️ पुढील ऑर्डर्स पहा (दाखवले: ${vis.length} / ${ords.length})</button>`
+      : "";
+    agOrdersOut.innerHTML = (vis.length ? vis.map(o => `
+      <div class="ord" style="border-inline-start-color:${o.status === "Done" ? "#15803D" : (o.status === "Reverted" ? "#EA580C" : "#D97706")};">
+        <div style="font-weight:900;font-size:14px;">#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate})</div>
+        <div style="font-size:12px;margin-top:2px;">👤 ${esc(o.customerName)} (${esc(o.mobile)}) • स्थिती: <b>${esc(o.status)}</b> • कमिशन: <b style="color:var(--brand);">₹${o.agentComm || 0}</b></div>
+        ${o.statusNote ? `<div style="font-size:11.5px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+          ${o.hasReadyPdf ? `<a class="btn btn-g" style="padding:6px 10px;font-size:12px;min-height:44px;display:inline-flex;align-items:center;" href="${esc(o.mediaUrls?.ready || `/api/order-result?id=${encodeURIComponent(o.id)}`)}" data-media-id="${esc(o.id)}" data-media-kind="ready" onclick="return window.PortalMotion?.handleSignedMediaClick?.(event,this,{authClient:getAgentAuth()}) ?? true">⬇️ तयार PDF डाउनलोड</a>` : ""}
+          ${o.status === "Reverted" ? `<button type="button" class="btn btn-o" style="padding:6px 10px;font-size:12px;" onclick="pickAgResub('${esc(o.id)}')">📤 पुन्हा कागदपत्र जोडा</button>` : ""}
+        </div>
+      </div>
+    `).join("") : `<div style="color:var(--text-muted);font-size:13px;padding:10px 0;">अद्याप या कोडवरून कोणताही अर्ज नाही.</div>`) + moreBtn;
+  };
+  if (window.PortalMotion?.errors?.withFeatureBoundary) {
+    window.PortalMotion.errors.withFeatureBoundary(agOrdersOut, "agentOrdersRender", paint, { onRetry: () => agLogin(true), onGoHome: () => { location.href = "/"; } });
+  } else paint();
+}
 
 function pickAgResub(id) { AG_RESUB_ID = id; document.getElementById("agResubInp").click(); }
 function onAgResubFile(inp) {
   const f = inp.files && inp.files[0]; inp.value = "";
   if (!f || !AG_RESUB_ID) return;
+  const targetOrdId = AG_RESUB_ID;
+  AG_RESUB_ID = "";
   const fr = new FileReader();
   fr.onload = async () => {
     const note = prompt("दुरुस्ती टीप लिहा:", "पार्टनरने सुधारित कागदपत्र पुन्हा अपलोड केले") || "सुधारित कागदपत्र अपलोड केले";
-    const r = await fetch("/api/track/resubmit", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: AG_RESUB_ID, agentCode: AG_CODE, agentPin: AG_PIN, note, files: [{ fileName: f.name, mime: f.type || "image/jpeg", dataUrl: fr.result }] })
-    }).then(x => x.json());
-    AG_RESUB_ID = "";
+    const auth = getAgentAuth();
+    if (!auth) return;
+    // Save only non-sensitive intended action/note in encrypted account-scoped draft in case session needs reauth
+    await window.PortalMotion?.drafts?.save(`agent:${AG_CODE}`, { pendingResubOrderId: targetOrdId, note });
+    const res = await auth.fetchAuthed("/api/track/resubmit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: targetOrdId, note, files: [{ fileName: f.name, mime: f.type || "image/jpeg", dataUrl: fr.result }] })
+    });
+    if (res.forbidden) {
+      alert("❌ परवानगी नाही (Forbidden): ही ऑर्डर दुसऱ्या एजंटची आहे.");
+      return;
+    }
+    if (res.reauthMutationBlocked || res.authExpired) {
+      alert("⚠️ सत्र अद्ययावत / समाप्त झाले — कृपया ताज्या स्थितीनंतर पुन्हा कागदपत्र अपलोड करा.");
+      if (!res.authExpired) await agLogin(true);
+      return;
+    }
+    const r = res.data || { ok: false };
     alert(r.ok ? "✅ सुधारित कागदपत्र मुख्य केंद्राकडे पाठवले!" : (r.error || "त्रुटी"));
-    if (r.ok) agLogin(true);
+    if (r.ok) {
+      window.PortalMotion?.drafts?.clearScope(`agent:${AG_CODE}`);
+      agLogin(true);
+    }
   };
   fr.readAsDataURL(f);
 }
 
-async function agLogin(silent) {
-  const code = (silent ? AG_CODE : agCodeIn.value).trim().toUpperCase();
-  const pin = (silent ? AG_PIN : agPinIn.value).trim();
-  agLoginErr.textContent = "";
-  if (!code || !pin) { agLoginErr.textContent = "एजंट कोड व पिन टाका."; return; }
-  const btn = document.querySelector("#agLoginBox button.btn-p");
-  let j;
-  try {
-    const run = async () => {
-      const r = await fetch("/api/agent/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, pin }) });
-      const data = await r.json().catch(() => ({ ok: false }));
-      if (!r.ok && !data.error) data.error = "लॉगिन सर्व्हर त्रुटी.";
-      return data;
-    };
-    j = (!silent && btn && window.PortalMotion?.runButtonProgress)
-      ? await window.PortalMotion.runButtonProgress(btn, run, { pendingText: "तपासत आहे..." })
-      : await run();
-  } catch {
-    agLoginErr.textContent = "इंटरनेट त्रुटी — कृपया पुन्हा प्रयत्न करा.";
-    return;
+function applyAgentPortalPayload(j) {
+  const prevCode = AG_CODE;
+  const ag = j.agent || {};
+  AG_CODE = String(ag.code || j.subject || AG_CODE || "").toUpperCase();
+  if (prevCode && prevCode !== AG_CODE) {
+    window.PortalMotion?.drafts?.clearScope(`agent:${prevCode}`);
+    AG_ORDERS_CACHE = [];
   }
-  if (!j || j.skipped) return;
-  if (!j.ok) { agLoginErr.textContent = j.error || "लॉगिन अवैध!"; return; }
-  AG_CODE = code; AG_PIN = pin;
-  sessionStorage.setItem("parth_ag_code", code);
-  sessionStorage.setItem("parth_ag_pin", pin);
   agLoginBox.classList.add("hid");
   agMainBox.classList.remove("hid");
   btnAgLogout.classList.remove("hid");
-  const ag = j.agent || {};
-  agNameOut.textContent = `👤 ${ag.name || code} (कोड: ${ag.code})`;
+  agNameOut.textContent = `👤 ${ag.name || AG_CODE} (कोड: ${ag.code})`;
   agMetaOut.textContent = `📞 ${ag.mobile || "-"} • कमिशन दर: ${ag.commissionPct || 10}%`;
   agNewOrderLink.href = `/?agent=${encodeURIComponent(ag.code)}`;
   akTot.textContent = j.stats?.total || 0;
@@ -179,22 +225,106 @@ async function agLogin(silent) {
   akComm.textContent = `₹${j.stats?.commission || 0} (जमा ₹${j.stats?.paidOut || 0} / बाकी ₹${j.stats?.pendingPayout || 0})`;
   const pays = Array.isArray(j.payouts) ? j.payouts : [];
   agPayoutsBox.innerHTML = `<div style="font-weight:900;font-size:13px;color:#6B21A8;margin-bottom:4px;">💳 कमिशन पेआउट हिशोब • जमा: ₹${j.stats?.paidOut || 0} • बाकी: <b style="color:#DC2626;">₹${j.stats?.pendingPayout || 0}</b></div>` +
-    (pays.length ? pays.map(p => `<div style="font-size:12px;border-top:1px dashed #DDD6FE;padding:3px 0;">✅ ₹${p.amount} — ${esc(p.note)} (${new Date(p.ts).toLocaleDateString("en-IN")})</div>`).join("") : `<div style="font-size:12px;color:#64748B;">अद्याप कोणतेही पेआउट नोंद नाही.</div>`);
-  const ords = Array.isArray(j.orders) ? j.orders : [];
-  agOrdersOut.innerHTML = ords.length ? ords.map(o => `
-    <div class="ord" style="border-inline-start-color:${o.status === "Done" ? "#15803D" : (o.status === "Reverted" ? "#EA580C" : "#D97706")};">
-      <div style="font-weight:900;font-size:14px;">#${esc(o.token)} • ${esc(o.cardLabel)} (₹${o.rate})</div>
-      <div style="font-size:12px;margin-top:2px;">👤 ${esc(o.customerName)} (${esc(o.mobile)}) • स्थिती: <b>${esc(o.status)}</b> • कमिशन: <b style="color:var(--brand);">₹${o.agentComm || 0}</b></div>
-      ${o.statusNote ? `<div style="font-size:11.5px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-        ${o.hasReadyPdf ? `<a class="btn btn-g" style="padding:6px 10px;font-size:12px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(o.token)}">⬇️ तयार PDF डाउनलोड</a>` : ""}
-        ${o.status === "Reverted" ? `<button type="button" class="btn btn-o" style="padding:6px 10px;font-size:12px;" onclick="pickAgResub('${esc(o.id)}')">📤 पुन्हा कागदपत्र जोडा</button>` : ""}
-      </div>
-    </div>
-  `).join("") : `<div style="color:#64748B;font-size:13px;padding:10px 0;">अद्याप या कोडवरून कोणताही अर्ज नाही.</div>`;
+    (pays.length ? pays.map(p => `<div style="font-size:12px;border-top:1px dashed var(--border);padding:3px 0;">✅ ₹${p.amount} — ${esc(p.note)} (${new Date(p.ts).toLocaleDateString("en-IN")})</div>`).join("") : `<div style="font-size:12px;color:var(--text-muted);">अद्याप कोणतेही पेआउट नोंद नाही.</div>`);
+  AG_ORDERS_CACHE = Array.isArray(j.orders) ? j.orders : [];
+  AG_ORD_LIMIT = 20;
+  renderAgentOrders();
+  resolveAgentDeepLink();
 }
-function agLogout() {
-  sessionStorage.removeItem("parth_ag_code"); sessionStorage.removeItem("parth_ag_pin"); location.reload();
+async function resolveAgentDeepLink() {
+  const rt = window.PortalMotion?.routing;
+  const auth = getAgentAuth();
+  if (!rt || !auth?.hasSession()) return;
+  const pending = rt.consumePendingNav("agent");
+  const parsed = rt.parseUntrustedDeepLink(location.href);
+  const orderRef = pending?.orderRef || (parsed?.ok && parsed.orderRef ? parsed.orderRef : "");
+  const invalidOrder = !pending && parsed?.invalidOrderRequested;
+  if (invalidOrder) {
+    rt.renderUnavailableContent(agOrdersOut, { title: "अवैध ऑर्डर लिंक", actionLabel: "माझे सर्व अर्ज पहा", onReturn: () => { try { history.replaceState(null, "", "/agent"); } catch {} renderAgentOrders(); } });
+    return;
+  }
+  if (!orderRef || !rt.dedupeNotificationOpen(`ag:${orderRef}`)) return;
+  const res = await rt.resolveDeepLinkTarget({ kind: "agent_order", target: orderRef, authClient: auth });
+  if (!res.ok || res.unavailable || !res.data?.id) {
+    rt.renderUnavailableContent(agOrdersOut, {
+      title: "हा अर्ज उपलब्ध नाही",
+      message: "हा अर्ज कदाचित काढला गेला आहे किंवा तुमच्या एजंट खात्याशी संबंधित नाही.",
+      actionLabel: "माझे सर्व अर्ज पहा",
+      onReturn: () => { try { history.replaceState(null, "", "/agent"); } catch {} renderAgentOrders(); }
+    });
+    return;
+  }
+  const hit = AG_ORDERS_CACHE.find((x) => x.id === res.data.id || x.token === res.data.token);
+  if (hit) {
+    const prev = AG_ORDERS_CACHE;
+    AG_ORDERS_CACHE = [hit, ...prev.filter((x) => x.id !== hit.id)];
+    renderAgentOrders();
+  }
+}
+
+async function agLogin(silent) {
+  const auth = getAgentAuth();
+  if (silent && auth) {
+    agLoginErr.textContent = "";
+    const res = await auth.fetchAuthed("/api/agent/orders", { method: "GET", cancelKey: "agentOrders" });
+    if (res.ok && res.data?.ok) {
+      applyAgentPortalPayload(res.data);
+      const dr = await window.PortalMotion?.drafts?.load(`agent:${AG_CODE}`);
+      if (dr?.pendingResubOrderId && agLoginErr) {
+        agLoginErr.textContent = `📝 यापूर्वीची प्रलंबित दुरुस्ती (${dr.pendingResubOrderId}) पुन्हा अपलोड करा.`;
+      }
+    }
+    return;
+  }
+  const code = agCodeIn.value.trim().toUpperCase();
+  const pin = agPinIn.value.trim();
+  agLoginErr.textContent = "";
+  if (!code || !pin) { agLoginErr.textContent = "एजंट कोड व पिन टाका."; return; }
+  const btn = document.querySelector("#agLoginBox button.btn-p");
+  let j;
+  try {
+    const run = async () => {
+      const fetcher = window.PortalMotion?.network?.fetch || fetch;
+      const r = await fetcher("/api/agent/login", {
+        method: "POST",
+        credentials: "same-origin",
+        cancelKey: "agentLogin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, pin })
+      });
+      const data = await r.json().catch(() => ({ ok: false }));
+      if (!r.ok && !data.error) data.error = "लॉगिन सर्व्हर त्रुटी.";
+      return data;
+    };
+    j = (btn && window.PortalMotion?.runButtonProgress)
+      ? await window.PortalMotion.runButtonProgress(btn, run, { pendingText: "तपासत आहे..." })
+      : await run();
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    agLoginErr.textContent = "इंटरनेट त्रुटी — कृपया पुन्हा प्रयत्न करा.";
+    return;
+  }
+  if (!j || j.skipped) return;
+  if (!j.ok || !j.accessToken) { agLoginErr.textContent = j.error || "लॉगिन अवैध!"; return; }
+  agPinIn.value = "";
+  if (auth) auth.setSession(j);
+  applyAgentPortalPayload(j);
+  const verifiedSub = String(j.agent?.code || j.subject || "").toUpperCase();
+  if (verifiedSub && window.PortalMotion?.drafts) {
+    const dr = await window.PortalMotion.drafts.load(`agent:${verifiedSub}`);
+    if (dr?.note) {
+      agOrdersOut.insertAdjacentHTML("beforebegin", `<div id="agDraftNotice" style="background:#EFF6FF;border:1px solid #93C5FD;color:#1E3A8A;padding:8px 10px;border-radius:10px;font-size:12px;margin-bottom:8px;">📝 जतन केलेला मसुदा (${esc(verifiedSub)}): "${esc(dr.note)}" — ताज्या यादीतून पुन्हा निवडा.</div>`);
+    }
+  }
+}
+async function agLogout() {
+  const prev = AG_CODE;
+  AG_CODE = "";
+  AG_ORDERS_CACHE = [];
+  window.PortalMotion?.drafts?.clearScope(`agent:${prev}`);
+  try { sessionStorage.removeItem("parth_ag_code"); sessionStorage.removeItem("parth_ag_pin"); } catch {}
+  await getAgentAuth()?.logout();
+  location.reload();
 }
 async function copyAgLink() {
   const url = `${location.origin}/?agent=${encodeURIComponent(AG_CODE)}`;
@@ -207,7 +337,19 @@ async function copyAgLink() {
     prompt("खालील पार्टनर लिंक स्वतः कॉपी करा:", url);
   }
 }
-if (AG_CODE && AG_PIN) agLogin(true);
+window.addEventListener("DOMContentLoaded", async () => {
+  window.PortalMotion?.drafts?.purgeExpired?.();
+  const rt = window.PortalMotion?.routing;
+  const initParsed = rt ? rt.parseUntrustedDeepLink(location.href) : null;
+  if (initParsed?.ok && initParsed.orderRef) {
+    rt.savePendingNav("agent", initParsed);
+  }
+  const auth = getAgentAuth();
+  if (auth) {
+    const ref = await auth.refresh();
+    if (ref?.ok && ref.agent) applyAgentPortalPayload(ref);
+  }
+});
 </script>
 </body>
 </html>

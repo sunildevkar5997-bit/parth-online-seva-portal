@@ -1,9 +1,22 @@
 (() => {
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
   let LAST_TRACK_PIN_MAP = {};
+  window.openSignedTrackMedia = (ev, anchor) => {
+    if (!anchor || !window.PortalMotion?.handleSignedMediaClick) return true;
+    const qRaw = String(anchor.dataset?.mediaQ || document.getElementById("trackQIn")?.value || "").trim().toUpperCase().replace(/^#/, "");
+    const pin = LAST_TRACK_PIN_MAP[qRaw] || "";
+    return window.PortalMotion.handleSignedMediaClick(ev, anchor, { q: qRaw, pin });
+  };
   let LAST_VAULT_DOCS = [];
   let LAST_VAULT_MOB = "";
   let IFSC_CACHE = {};
+
+  const reqJson = (u, o) => window.PortalMotion?.http?.requestJson
+    ? window.PortalMotion.http.requestJson(u, o)
+    : fetch(u, o).then(async (r) => {
+        const d = await r.json().catch(() => ({ ok: false }));
+        return r.ok && d?.ok !== false ? { ...d, ok: true, status: r.status } : { ...d, ok: false, status: r.status, error: d?.error || `HTTP ${r.status}` };
+      }).catch(() => ({ ok: false, status: 0, error: "नेटवर्क त्रुटी." }));
 
   function setStatus(id, html, col) {
     const el = document.getElementById(id);
@@ -83,11 +96,11 @@
     } catch {}
     // Reliable Server-Side Node Zlib Fallback
     try {
-      const r = await fetch("/api/decode-aadhaar-qr", {
+      const r = await reqJson("/api/decode-aadhaar-qr", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ raw: digits })
-      }).then((x) => x.json());
+      });
       if (r && r.ok && r.info) return r.info;
     } catch {}
     return null;
@@ -212,6 +225,9 @@
         if (codes && codes[0]?.rawValue) return codes[0].rawValue;
       } catch {}
     }
+    if (typeof window.jsQR !== "function" && window.ensureJsQrLoaded) {
+      await window.ensureJsQrLoaded();
+    }
     if (typeof window.jsQR !== "function") return "";
     const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
     if (!W || !H) return "";
@@ -334,7 +350,7 @@
     const act = typeof getActiveCard === "function" ? getActiveCard() : null;
     if (act && dupEl) {
       try {
-        const d = await fetch(`/api/check-duplicate?mobile=${m10}&cardType=${encodeURIComponent(act.id)}`).then((r) => r.json());
+        const d = await reqJson(`/api/check-duplicate?mobile=${m10}&cardType=${encodeURIComponent(act.id)}`);
         if (d.ok && d.duplicate) {
           dupEl.classList.remove("hid");
           dupEl.innerHTML = `<span>⚠️ <b>सावधान:</b> या मोबाईलवर <b>#${esc(d.duplicate.token)}</b> (${esc(d.duplicate.cardLabel)} • ${esc(d.duplicate.status)}) आधीच सुरू आहे!</span><button type="button" class="cat" style="background:#FFF;border-color:#EA580C;color:#C2410C;padding:3px 8px;font-size:11px;" onclick="setPortalPage('track','${esc(d.duplicate.token)}')">पहा →</button>`;
@@ -365,7 +381,7 @@
           if (Array.isArray(rec) && rec[0]?.token) tok = String(rec[0].token).toUpperCase();
         } catch {}
       }
-      const res = await fetch(`/api/vault?mobile=${m10}&pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(tok)}`).then((r) => r.json());
+      const res = await reqJson(`/api/vault?mobile=${m10}&pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(tok)}`);
       const docCount = Number(res.docCount || (Array.isArray(res.docs) ? res.docs.length : 0));
       if (!res.ok || docCount <= 0) {
         vBox.classList.add("hid");
@@ -447,18 +463,18 @@
     const op = (document.getElementById("setTrackPinOld")?.value || "").trim();
     const out = document.getElementById("setTrackPinMsg");
     if (np && np.length !== 4) { if (out) { out.style.color = "#DC2626"; out.textContent = "४ अंकी PIN टाका किंवा लॉक काढण्यासाठी रिकामा ठेवा."; } return; }
-    const j = await fetch("/api/track/set-pin", {
+    const j = await reqJson("/api/track/set-pin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mobile: mob, token, oldPin: op || LAST_TRACK_PIN_MAP[mob] || "", newPin: np })
-    }).then((r) => r.json());
+    });
     if (j.ok) {
       if (np) LAST_TRACK_PIN_MAP[mob] = np;
       else delete LAST_TRACK_PIN_MAP[mob];
       if (out) { out.style.color = "#15803D"; out.textContent = j.pinEnabled ? "✅ ४ अंकी सुरक्षा PIN लॉक सुरू झाले!" : "🔓 ट्रॅक सुरक्षा PIN लॉक काढले."; }
     } else if (out) {
       out.style.color = "#DC2626";
-      out.textContent = j.error || "PIN सेव्ह त्रुटी";
+      out.textContent = `${j.error || "PIN सेव्ह त्रुटी"}${j.correlationId ? ` (Ref: ${j.correlationId})` : ""}`;
     }
   };
 
@@ -514,7 +530,7 @@
         if (o.hasSubmissionProof) {
           extraHtml.push(`<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#ECFDF5;border:1px solid #6EE7B7;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;font-weight:800;color:#065F46;">
             <span>🏛️ शासकीय पोर्टलवर अर्ज दाखल ✓ (${esc(o.submissionProofName || "पावती")})</span>
-            <a class="cat" style="background:#15803D;color:#FFF;border-color:#15803D;text-decoration:none;padding:4px 9px;font-size:11px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(o.token)}&pin=${pinVal}&kind=proof" download>📥 पावती पहा</a>
+            <a class="cat" style="background:#15803D;color:#FFF;border-color:#15803D;text-decoration:none;padding:4px 9px;font-size:11px;min-height:44px;display:inline-flex;align-items:center;" href="${esc(o.mediaUrls?.proof || `/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(o.token)}&kind=proof`)}" data-media-id="${esc(o.id)}" data-media-kind="proof" data-media-q="${esc(o.token)}" onclick="return window.openSignedTrackMedia?.(event,this) ?? true" download>📥 पावती पहा</a>
           </div>`);
         }
         if (Number(o.dueAmt) > 0) {
@@ -558,11 +574,15 @@
     if (!note || !note.trim()) return;
     const qRaw = String(document.getElementById("trackQIn")?.value || "").trim().toUpperCase().replace(/^#/, "");
     const pin = LAST_TRACK_PIN_MAP[qRaw] || LAST_TRACK_PIN_MAP[String(mobile || "")] || "";
-    const j = await fetch("/api/track/correction-ticket", {
+    const j = await reqJson("/api/track/correction-ticket", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, token, mobile: mobile || "", pin, note: note.trim() })
-    }).then((r) => r.json());
-    if (j.ok && typeof runTrackSearch === "function") runTrackSearch();
+    });
+    if (!j.ok) {
+      window.alert?.(`${j.error || "दुरुस्ती तिकीट त्रुटी."}${j.correlationId ? ` (Ref: ${j.correlationId})` : ""}`);
+      return;
+    }
+    if (typeof runTrackSearch === "function") runTrackSearch();
   };
 
   window.submitCallbackLead = async () => {
@@ -571,13 +591,13 @@
     const service = document.getElementById("cbSvcIn")?.value || "माहिती हवी";
     const note = (document.getElementById("cbNoteIn")?.value || "").trim();
     const out = document.getElementById("cbLeadOut");
-    const j = await fetch("/api/leads/callback", {
+    const j = await reqJson("/api/leads/callback", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, mobile, service, note })
-    }).then((r) => r.json());
+    });
     if (out) {
       out.style.color = j.ok ? "#15803D" : "#DC2626";
-      out.textContent = j.ok ? "✅ तुमची विनंती पोहोचली! आमचे केंद्र लवकरच तुम्हाला कॉल करेल." : (j.error || "त्रुटी");
+      out.textContent = j.ok ? "✅ तुमची विनंती पोहोचली! आमचे केंद्र लवकरच तुम्हाला कॉल करेल." : `${j.error || "त्रुटी"}${j.correlationId ? ` (Ref: ${j.correlationId})` : ""}`;
     }
     if (j.ok && document.getElementById("cbNoteIn")) document.getElementById("cbNoteIn").value = "";
   };
@@ -596,7 +616,7 @@
     ctx.fillStyle = "#FFF"; ctx.font = `bold ${Math.max(12, Math.round(c.width * 0.025))}px sans-serif`;
     ctx.fillText("XXXX XXXX", Math.round(c.width * 0.27), Math.round(c.height * (yBand + 0.07)));
     const url = c.toDataURL("image/jpeg", 0.92);
-    if (out) out.innerHTML = `<img src="${url}" class="pm-img-doc" alt="मास्क केलेला आधार कार्ड प्रिव्ह्यू" onerror="window.PortalMotion?.handleImgError?.(this)" style="max-height:175px;" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Masked_Aadhaar_${Date.now()}.jpg">⬇️ Masked Aadhaar डाउनलोड</a>`;
+    if (out) out.innerHTML = `<img src="${url}" class="pm-img-doc" width="320" height="240" decoding="async" alt="मास्क केलेला आधार कार्ड प्रिव्ह्यू" onerror="window.PortalMotion?.handleImgError?.(this)" style="max-height:175px;" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Masked_Aadhaar_${Date.now()}.jpg">⬇️ Masked Aadhaar डाउनलोड</a>`;
   };
 
   window.runStampedPhotoPortal = async () => {
@@ -623,7 +643,7 @@
       if (dt) { ctx.font = "bold 22px sans-serif"; ctx.fillText(`DOP: ${dt}`, 206, nm ? 506 : 486); }
     }
     const url = c.toDataURL("image/jpeg", 0.90);
-    if (out) out.innerHTML = `<img src="${url}" class="pm-img-passport" alt="नाव व तारखेसह पासपोर्ट फोटो" onerror="window.PortalMotion?.handleImgError?.(this)" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Photo_NameDate_${Date.now()}.jpg">⬇️ भर्ती फोटो डाउनलोड</a>`;
+    if (out) out.innerHTML = `<img src="${url}" class="pm-img-passport" width="126" height="162" decoding="async" alt="नाव व तारखेसह पासपोर्ट फोटो" onerror="window.PortalMotion?.handleImgError?.(this)" /><br/><a class="btn btn-pay" style="margin-top:6px;padding:7px;font-size:12px;" href="${url}" download="Photo_NameDate_${Date.now()}.jpg">⬇️ भर्ती फोटो डाउनलोड</a>`;
   };
 
   window.calcPortalLandAge = () => {

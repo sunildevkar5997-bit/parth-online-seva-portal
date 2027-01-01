@@ -489,23 +489,68 @@
   };
 
   let __cartSubmitBusy = false;
+  let __activeCartClientId = "";
+  let __activeCartCtrl = null;
+  function renderCartProg(pct, msg) {
+    const errEl = document.getElementById("cartErrOut");
+    if (!errEl || !errEl.parentElement) return;
+    let box = document.getElementById("cartProgBox");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "cartProgBox";
+      box.className = "pm-prog-wrap";
+      errEl.parentElement.insertBefore(box, errEl);
+    }
+    if (pct == null && !msg) { box.remove(); return; }
+    const hasPct = typeof pct === "number" && pct >= 0 && pct <= 100;
+    box.innerHTML = `<div class="pm-prog-row"><span>${escAttr(msg || "कार्ट अपलोड होत आहे...")}${hasPct ? ` <b>${pct}%</b>` : ""}</span>${__activeCartCtrl && (!hasPct || pct < 100) ? `<button type="button" class="pm-cancel-btn" onclick="window.__cancelCartUpload?.()">रद्द करा</button>` : ""}</div>${hasPct ? `<div class="pm-prog-track"><div class="pm-prog-fill" style="width:${pct}%"></div></div>` : ""}`;
+  }
+  window.__cancelCartUpload = () => { try { __activeCartCtrl?.abort(); } catch {} };
+  let __activeCartClientSig = "";
+  function ensureCartClientId() {
+    const sig = PORTAL_CART.map((x) => `${x.cardType}:${x.subOptId || ""}`).join(",") + "|" + (CART_COUPON.code || "");
+    if (!__activeCartClientId || (__activeCartClientSig && __activeCartClientSig !== sig)) {
+      __activeCartClientId = `cart_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+      __activeCartClientSig = sig;
+    }
+    return __activeCartClientId;
+  }
   async function finalizeCartSubmit(extra = {}) {
     const errEl = document.getElementById("cartErrOut");
     const sb = document.getElementById("btnCartSubmitAll");
     const agCode = sessionStorage.getItem(K_AGENT) || "";
     const utr = (document.getElementById("cartUtrIn")?.value || "").trim();
+    const cartClientId = ensureCartClientId();
+    const payload = {
+      clientOrderId: cartClientId,
+      items: PORTAL_CART,
+      couponCode: CART_COUPON.code || "",
+      utr,
+      payProofUrl: CART_PAY_PROOF ? CART_PAY_PROOF.dataUrl : "",
+      agentCode: agCode,
+      ...extra
+    };
+    __activeCartCtrl = typeof AbortController === "function" ? new AbortController() : null;
     const doCart = async () => {
-      const res = await fetch("/api/submit-cart", {
+      const net = window.PortalMotion?.network;
+      if (net?.uploadJson) {
+        return net.uploadJson("/api/submit-cart", payload, {
+          idempotencyKey: cartClientId,
+          deadlineKey: "upload",
+          signal: __activeCartCtrl?.signal,
+          onProgress: ({ pct }) => {
+            renderCartProg(pct < 100 ? pct : null, pct < 100 ? "📤 कार्ट फाईल्स अपलोड होत आहेत..." : "⏳ सर्व्हर पडताळणी सुरू...");
+          }
+        });
+      }
+      const fetcher = net?.fetch || fetch;
+      const res = await fetcher("/api/submit-cart", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: PORTAL_CART,
-          couponCode: CART_COUPON.code || "",
-          utr,
-          payProofUrl: CART_PAY_PROOF ? CART_PAY_PROOF.dataUrl : "",
-          agentCode: agCode,
-          ...extra
-        })
+        deadlineKey: "upload",
+        idempotencyKey: cartClientId,
+        retries: 1,
+        headers: { "Content-Type": "application/json", "X-Idempotency-Key": cartClientId },
+        body: JSON.stringify(payload)
       });
       const j = await res.json().catch(() => ({ ok: false }));
       if (!res.ok && !j.error) j.error = "ऑर्डर सबमिट होऊ शकली नाही.";
@@ -516,19 +561,30 @@
       j = (sb && window.PortalMotion?.runButtonProgress)
         ? await window.PortalMotion.runButtonProgress(sb, doCart, { pendingText: "कार्ट पाठवत आहे..." })
         : await doCart();
-    } catch {
-      if (errEl) errEl.textContent = "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा.";
+    } catch (err) {
+      renderCartProg(null, "");
+      __activeCartCtrl = null;
+      if (errEl) {
+        errEl.textContent = err?.isCancel
+          ? "अपलोड रद्द केला — कार्ट मधील माहिती सुरक्षित आहे."
+          : (err?.isTimeout ? "अपलोड वेळ (Timeout) संपली — कृपया पुन्हा प्रयत्न करा." : "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा.");
+      }
       if (sb) sb.disabled = false;
       __cartSubmitBusy = false;
       return;
     }
+    renderCartProg(null, "");
+    __activeCartCtrl = null;
     __cartSubmitBusy = false;
-    if (!j || j.skipped) return;
-    if (!j.ok) {
+    if (!j || j.skipped) { if (sb) sb.disabled = false; return; }
+    if (!j.ok && !(j.idempotentReplay && (j.token || (Array.isArray(j.tokens) && j.tokens.length)))) {
+      if (j.conflict || !j.duplicate) { __activeCartClientId = ""; __activeCartClientSig = ""; }
       if (errEl) errEl.textContent = j.error || "सबमिट त्रुटी";
       if (sb) sb.disabled = false;
       return;
     }
+    __activeCartClientId = "";
+    __activeCartClientSig = "";
     const tokens = Array.isArray(j.tokens) ? j.tokens : [j.token];
     try {
       const prev = JSON.parse(localStorage.getItem("parth_recent_tokens_v1") || "[]");
@@ -582,16 +638,47 @@
     }
     __cartSubmitBusy = true;
     if (sb) { sb.disabled = true; sb.setAttribute("aria-busy", "true"); }
+    const cartClientId = ensureCartClientId();
     try {
-      const r = await fetch("/api/create-razorpay-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cartItems: PORTAL_CART.map((x) => ({ cardType: x.cardType, subOptId: x.subOptId })), couponCode: CART_COUPON.code || "", buyerMobile: PORTAL_CART[0]?.mobile || "" })
-      });
-      const ord = await r.json().catch(() => ({ ok: false }));
-      if (ord.ok && ord.orderId && typeof Razorpay === "function") {
+      let ord = null;
+      try {
+        const r = await fetch("/api/create-razorpay-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Idempotency-Key": cartClientId },
+          body: JSON.stringify({ clientOrderId: cartClientId, cartItems: PORTAL_CART.map((x) => ({ cardType: x.cardType, subOptId: x.subOptId })), couponCode: CART_COUPON.code || "", buyerMobile: PORTAL_CART[0]?.mobile || "" })
+        });
+        ord = await r.json().catch(() => ({ ok: false }));
+      } catch {
+        ord = { ok: false, ambiguousTimeout: true };
+      }
+      if ((!ord || !ord.ok) && ord?.ambiguousTimeout) {
+        try {
+          const recR = await fetch(`/api/checkout/reconcile?clientOrderId=${encodeURIComponent(cartClientId)}`);
+          const rec = await recR.json().catch(() => null);
+          if (rec?.orderSubmitted && rec?.token) {
+            __activeCartClientId = ""; __activeCartClientSig = ""; __cartSubmitBusy = false;
+            PORTAL_CART = []; saveCart(); closeCartModal();
+            if (typeof doneBox !== "undefined") { doneBox.style.display = "block"; tkOut.textContent = "#" + rec.token; }
+            if (typeof updateStickyBar === "function") updateStickyBar();
+            return;
+          }
+          if (rec?.rzpOrderId && !rec?.alreadyPaid) {
+            ord = { ok: true, orderId: rec.rzpOrderId, amount: Math.round((getCartFinalAmt() || 0) * 100), keyId: CFG.razorpayKeyId || "" };
+          } else if (rec?.alreadyPaid && rec?.paymentId) {
+            ord = { ok: true, recovered: true, alreadyPaid: true, orderId: rec.rzpOrderId, paymentId: rec.paymentId };
+          }
+        } catch {}
+      }
+      if (ord?.ok && ord?.recovered && ord?.alreadyPaid) {
+        await finalizeCartSubmit({ razorpayOrderId: ord.orderId, razorpayPaymentId: ord.paymentId || "", alreadyPaidRecovered: true });
+        return;
+      }
+      if (ord?.ok && ord.orderId) {
+        await (window.ensureRazorpayLoaded ? window.ensureRazorpayLoaded() : Promise.resolve());
+      }
+      if (ord?.ok && ord.orderId && typeof Razorpay === "function") {
         const rzp = new Razorpay({
-          key: ord.keyId, amount: ord.amount, currency: "INR",
+          key: ord.keyId || CFG.razorpayKeyId || "", amount: ord.amount, currency: "INR",
           name: CFG.shop, description: `Cart (${PORTAL_CART.length} Services)`, order_id: ord.orderId,
           prefill: { name: PORTAL_CART[0]?.customerName || "", contact: PORTAL_CART[0]?.mobile || "" },
           modal: { ondismiss: () => { if (errEl) errEl.textContent = "पेमेंट रद्द केले."; if (sb) { sb.disabled = false; sb.removeAttribute("aria-busy"); } __cartSubmitBusy = false; } },
@@ -599,7 +686,8 @@
         });
         rzp.open();
       } else {
-        if (errEl) errEl.textContent = ord.error || "Razorpay त्रुटी — कृपया UPI QR वापरा.";
+        if (ord?.conflict) { __activeCartClientId = ""; __activeCartClientSig = ""; }
+        if (errEl) errEl.textContent = ord?.error || "Razorpay त्रुटी — कृपया UPI QR वापरा.";
         if (sb) { sb.disabled = false; sb.removeAttribute("aria-busy"); }
         __cartSubmitBusy = false;
       }
@@ -813,18 +901,24 @@
     const o = typeof LAST_TRACK_ORDERS !== "undefined" ? LAST_TRACK_ORDERS[idx] : null;
     if (!o) return;
     const msgEl = document.getElementById("extMsg_" + idx);
+    const reqJson = (u, o) => window.PortalMotion?.http?.requestJson
+      ? window.PortalMotion.http.requestJson(u, o)
+      : fetch(u, o).then(async (r) => {
+          const d = await r.json().catch(() => ({ ok: false }));
+          return r.ok && d?.ok !== false ? { ...d, ok: true, status: r.status } : { ...d, ok: false, status: r.status, error: d?.error || `HTTP ${r.status}` };
+        }).catch(() => ({ ok: false, status: 0, error: "नेटवर्क त्रुटी." }));
     const sendExtra = async (extra = {}) => {
-      const r = await fetch("/api/pay-extra-fee", {
+      const r = await reqJson("/api/pay-extra-fee", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: o.id, ...extra })
-      }).then((x) => x.json());
+      });
       if (r.ok) {
         if (msgEl) { msgEl.style.color = "#15803D"; msgEl.textContent = "✅ अतिरिक्त शुल्क यशस्वीरीत्या जमा झाले!"; }
         setTimeout(() => typeof runTrackSearch === "function" && runTrackSearch(), 700);
       } else if (msgEl) {
         msgEl.style.color = "#B91C1C";
-        msgEl.textContent = r.error || "पेमेंट त्रुटी";
+        msgEl.textContent = `${r.error || "पेमेंट त्रुटी"}${r.correlationId ? ` (Ref: ${r.correlationId})` : ""}`;
       }
     };
     const utr = (document.getElementById("extUtr_" + idx)?.value || "").trim();
@@ -834,14 +928,21 @@
       const b64 = await readB64(f);
       return sendExtra({ utr, payProofUrl: b64 });
     }
+    if (typeof CFG !== "undefined" && CFG.razorpayEnabled) {
+      await (window.ensureRazorpayLoaded ? window.ensureRazorpayLoaded() : Promise.resolve());
+    }
     if (typeof CFG !== "undefined" && CFG.razorpayEnabled && typeof Razorpay === "function") {
-      const r = await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ extraOrderId: o.id }) }).then((x) => x.json());
+      const r = await reqJson("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ extraOrderId: o.id }) });
       if (r.ok && r.orderId) {
         new Razorpay({
           key: r.keyId, amount: Number(o.extraFeeReq) * 100, currency: "INR", name: CFG.shop,
           description: `Extra Fee #${o.token}`, order_id: r.orderId,
           handler: (resp) => sendExtra({ razorpayOrderId: resp.razorpay_order_id, razorpayPaymentId: resp.razorpay_payment_id, razorpaySignature: resp.razorpay_signature })
         }).open();
+        return;
+      } else if (!r.ok && msgEl) {
+        msgEl.style.color = "#B91C1C";
+        msgEl.textContent = `${r.error || "पेमेंट गेटवे सुरू होऊ शकला नाही."}${r.correlationId ? ` (Ref: ${r.correlationId})` : ""}`;
         return;
       }
     }
@@ -893,7 +994,7 @@
   // Reverted order alert check + Prefill referral/svc on load
   const origFetch = window.fetch;
   if (typeof window !== "undefined") {
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       updateCartBadge();
       renderFaq();
       applyPortalLang(PORTAL_LANG);
@@ -918,9 +1019,13 @@
         }
       } catch {}
       try {
-        const dr = JSON.parse(localStorage.getItem("parth_form_draft_v1") || "null");
+        localStorage.removeItem("parth_form_draft_v1");
+        window.PortalMotion?.drafts?.purgeExpired?.();
+        const profs = JSON.parse(localStorage.getItem("parth_cust_profiles_v1") || "{}");
+        const mobKey = profs?.__last__?.mob || "guest";
+        const dr = window.PortalMotion?.drafts ? await window.PortalMotion.drafts.load(`customer:${mobKey}`) : null;
         const rc = document.getElementById("recentOrderChip");
-        if (rc && dr && dr.cardId && rc.style.display !== "flex" && (Date.now() - (dr.ts || 0)) < 48 * 3600 * 1000) {
+        if (rc && dr && dr.cardId && rc.style.display !== "flex") {
           rc.style.display = "flex";
           rc.innerHTML = `<span>📝 अपूर्ण अर्ज (${esc(dr.name || dr.mob || "सेवा")}) पुढे पूर्ण करा</span><button type="button" class="cat" style="background:#D97706;color:#FFF;border-color:#D97706;padding:4px 9px;font-size:11px;" onclick="if(typeof jumpService==='function')jumpService('${esc(dr.cardId)}','')">पुढे घ्या →</button>`;
         }

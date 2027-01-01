@@ -5,6 +5,7 @@ const https = require("https");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const zlib = require("zlib");
 
 const PORT = Number(process.env.PORT) || 3000;
 const SHOP_NAME = process.env.SHOP_NAME || "PARTH ONLINE SEVA";
@@ -1318,6 +1319,298 @@ const CARDS = [
     "rate": 500
   },
   {
+    "id": "gst",
+    "cat": "biz",
+    "ic": "🧾",
+    "lbl": "GST नोंदणी (GST Registration)",
+    "defMode": "no_pdf",
+    "docIdLbl": "PAN कार्ड नंबर (१० अंकी) *",
+    "docIdPh": "उदा. ABCDE1234F",
+    "docIdReq": true,
+    "feeNote": "नवीन GST नोंदणी अर्ज, कागदपत्रे अपलोड व GSTIN प्रमाणपत्र",
+    "docs": [
+      "अर्जदाराचे PAN कार्ड व आधार कार्ड (OTP साठी मोबाईल लिंक)",
+      "पासपोर्ट साईज फोटो, ई-मेल आयडी व मोबाईल नंबर",
+      "व्यवसाय जागा पत्ता पुरावा (वीजबिल / मालकी कागदपत्र / कर पावती / भाडेकरार / म्युनिसिपल खाता)",
+      "दुकान किंवा ऑफिसचा GPS लोकेशन मॅप फोटो",
+      "बँक कॅन्सल चेक किंवा पासबुक पहिले पान / बँक स्टेटमेंट"
+    ],
+    "docSlots": [
+      {
+        "k": "PAN",
+        "l": "💳 अर्जदाराचे PAN कार्ड *"
+      },
+      {
+        "k": "आधार",
+        "l": "🪪 अर्जदाराचे आधार कार्ड *"
+      },
+      {
+        "k": "व्यवसाय_पत्ता",
+        "l": "🏠 व्यवसाय जागा पत्ता पुरावा *",
+        "proofOpts": [
+          "वीजबिल (Electricity Bill)",
+          "मालकी हक्क कागदपत्र (Legal Ownership Document)",
+          "कर पावती (Tax Paid Receipt)",
+          "भाडेकरार (Rent / Lease Agreement)",
+          "म्युनिसिपल खाता उतारा (Municipal Khata Copy)"
+        ]
+      },
+      {
+        "k": "GPS_फोटो",
+        "l": "📍 दुकान / ऑफिस GPS मॅप फोटो *"
+      },
+      {
+        "k": "फोटो",
+        "l": "📷 अर्जदाराचा पासपोर्ट फोटो (ऐच्छिक)"
+      },
+      {
+        "k": "बँक_पुरावा",
+        "l": "🏦 कॅन्सल चेक / बँक पासबुक (ऐच्छिक)"
+      }
+    ],
+    "rate": 1499
+  },
+  {
+    "id": "gazette",
+    "cat": "cert",
+    "ic": "📰",
+    "lbl": "राजपत्र (Gazetted Certificate)",
+    "defMode": "no_pdf",
+    "feeNote": "महाराष्ट्र शासन राजपत्र नाव बदल / धर्म बदल / दुरुस्ती ऑनलाइन अर्ज व राजपत्र प्रत",
+    "docs": [
+      "अर्जदाराचा पासपोर्ट साईज फोटो",
+      "स्वाक्षरी केलेले घोषणापत्र (Signed Gazette Affidavit / Form)",
+      "ओळखपत्र पुरावा (Photo ID: आधार / PAN / मतदार ओळखपत्र / पासपोर्ट)",
+      "पत्ता पुरावा (Address Proof: आधार / वीजबिल / रेशन कार्ड / रहिवासी दाखला)",
+      "कायदेशीर कागदपत्र (नाव बदल प्रतिज्ञापत्र / लग्नपत्रिका / विवाह नोंद)",
+      "वय पुरावा (१८ वर्षांखालील मायनर असल्यास जन्म दाखला / शाळा दाखला)",
+      "जात प्रमाणपत्र (मागासवर्गीय SC/ST/VJ/NT/SBC शुल्क सवलतीसाठी)"
+    ],
+    "docSlots": [
+      {
+        "k": "फोटो",
+        "l": "📷 अर्जदाराचा पासपोर्ट साईज फोटो *"
+      },
+      {
+        "k": "घोषणापत्र",
+        "l": "📝 स्वाक्षरी घोषणापत्र (Declaration / Form) *"
+      },
+      {
+        "k": "ओळखपत्र",
+        "l": "🪪 ओळखपत्र पुरावा (Photo ID Proof) *",
+        "proofOpts": [
+          "आधार कार्ड (Aadhaar Card)",
+          "PAN कार्ड",
+          "मतदार ओळखपत्र (Voter ID)",
+          "पासपोर्ट / ड्रायव्हिंग लायसन्स"
+        ]
+      },
+      {
+        "k": "पत्ता_पुरावा",
+        "l": "🏠 रहिवासी पत्ता पुरावा (Address Proof) *",
+        "proofOpts": [
+          "आधार कार्ड (Aadhaar Card)",
+          "वीजबिल (Light Bill)",
+          "रेशन कार्ड (Ration Card)",
+          "रहिवासी दाखला (Domicile Certificate)"
+        ]
+      },
+      {
+        "k": "कायदेशीर_पुरावा",
+        "l": "📜 कायदेशीर पुरावा (Affidavit / विवाह नोंद / लग्नपत्रिका) *",
+        "proofOpts": [
+          "नाव बदल प्रतिज्ञापत्र (Affidavit)",
+          "विवाह नोंदणी प्रमाणपत्र / लग्नपत्रिका",
+          "राजपत्र नाव बदल फॉर्म (Gazette Form)"
+        ]
+      },
+      {
+        "k": "वय_पुरावा",
+        "l": "🎂 वय पुरावा (१८ वर्षांखालील असल्यास)",
+        "proofOpts": [
+          "जन्म दाखला (Birth Certificate)",
+          "शाळा सोडल्याचा दाखला / बोनाफाईड (LC)"
+        ]
+      }
+    ],
+    "subOpts": [
+      {
+        "sid": "open",
+        "lbl": "📄 खुल्या / OBC प्रवर्गासाठी (Open / OBC Category)",
+        "rate": 749,
+        "mode": "no_pdf",
+        "feeNote": "Open / OBC प्रवर्गासाठी महाराष्ट्र राजपत्र नाव/धर्म बदल अर्ज"
+      },
+      {
+        "sid": "backward",
+        "lbl": "🏷️ मागासवर्गीय सवलत (SC / ST / VJ / NT / SBC)",
+        "rate": 499,
+        "mode": "no_pdf",
+        "feeNote": "मागासवर्गीय सवलत दराने राजपत्र नाव/धर्म बदल अर्ज (जात प्रमाणपत्र आवश्यक)",
+        "docSlots": [
+          {
+            "k": "फोटो",
+            "l": "📷 अर्जदाराचा पासपोर्ट साईज फोटो *"
+          },
+          {
+            "k": "घोषणापत्र",
+            "l": "📝 स्वाक्षरी घोषणापत्र (Declaration / Form) *"
+          },
+          {
+            "k": "ओळखपत्र",
+            "l": "🪪 ओळखपत्र पुरावा (Photo ID Proof) *",
+            "proofOpts": [
+              "आधार कार्ड (Aadhaar Card)",
+              "PAN कार्ड",
+              "मतदार ओळखपत्र (Voter ID)",
+              "पासपोर्ट / ड्रायव्हिंग लायसन्स"
+            ]
+          },
+          {
+            "k": "पत्ता_पुरावा",
+            "l": "🏠 रहिवासी पत्ता पुरावा (Address Proof) *",
+            "proofOpts": [
+              "आधार कार्ड (Aadhaar Card)",
+              "वीजबिल (Light Bill)",
+              "रेशन कार्ड (Ration Card)",
+              "रहिवासी दाखला (Domicile Certificate)"
+            ]
+          },
+          {
+            "k": "कायदेशीर_पुरावा",
+            "l": "📜 कायदेशीर पुरावा (Affidavit / विवाह नोंद / लग्नपत्रिका) *"
+          },
+          {
+            "k": "जात_प्रमाणपत्र",
+            "l": "📋 जात प्रमाणपत्र (Caste Certificate सवलतीसाठी) *"
+          },
+          {
+            "k": "वय_पुरावा",
+            "l": "🎂 वय पुरावा (१८ वर्षांखालील असल्यास)"
+          }
+        ]
+      }
+    ],
+    "rate": 749
+  },
+  {
+    "id": "gst_return",
+    "cat": "biz",
+    "ic": "📑",
+    "lbl": "GST रिटर्न (GST Return Filing)",
+    "defMode": "no_pdf",
+    "docIdLbl": "१५ अंकी GSTIN नंबर *",
+    "docIdPh": "उदा. 27ABCDE1234F1Z5",
+    "docIdReq": true,
+    "feeNote": "मासिक / त्रैमासिक GST रिटर्न फायलिंग (GSTR-1, GSTR-3B, CMP-08 व NIL रिटर्न)",
+    "docs": [
+      "१५ अंकी GSTIN नंबर व कर कालावधी (महिना / तिमाही)",
+      "GSTR-1 विक्री बिले / इनव्हॉइस समरी (PDF / फोटो / Excel)",
+      "GSTR-3B खरेदी बिले व ITC तपशील (PDF / फोटो / Excel)",
+      "बँक स्टेटमेंट / इतर संबंधित कागदपत्रे (असल्यास)"
+    ],
+    "docSlots": [
+      {
+        "k": "GSTR1_विक्री",
+        "l": "📊 GSTR-1 विक्री बिले / समरी (PDF / Photo / Excel) *",
+        "accept": "application/pdf,image/*,.xls,.xlsx,.csv"
+      },
+      {
+        "k": "GSTR3B_खरेदी",
+        "l": "🧾 GSTR-3B खरेदी व ITC समरी (Regular साठी)",
+        "accept": "application/pdf,image/*,.xls,.xlsx,.csv"
+      },
+      {
+        "k": "बँक_इतर",
+        "l": "🏦 बँक स्टेटमेंट / इतर कागदपत्रे (ऐच्छिक)",
+        "accept": "application/pdf,image/*,.xls,.xlsx,.csv"
+      }
+    ],
+    "subOpts": [
+      {
+        "sid": "regular",
+        "lbl": "📊 Regular / Quarterly (GSTR-1 + 3B)",
+        "rate": 399,
+        "mode": "no_pdf",
+        "feeNote": "मासिक / त्रैमासिक GSTR-1, GSTR-3B व CMP-08 रिटर्न फायलिंग"
+      },
+      {
+        "sid": "nil",
+        "lbl": "📄 NIL Return (शून्य व्यवहार रिटर्न)",
+        "rate": 199,
+        "mode": "no_pdf",
+        "feeNote": "व्यवहार नसलेल्या महिन्याचा / तिमाहीचा NIL GST रिटर्न",
+        "docSlots": [
+          {
+            "k": "GST_तपशील",
+            "l": "📄 जुनी पावती / मागील रिटर्न कॉपी (असल्यास)",
+            "accept": "application/pdf,image/*,.xls,.xlsx,.csv"
+          }
+        ]
+      }
+    ],
+    "rate": 399
+  },
+  {
+    "id": "itr",
+    "cat": "biz",
+    "ic": "📊",
+    "lbl": "ITR फाइलिंग (ITR Application)",
+    "defMode": "no_pdf",
+    "docIdLbl": "१० अंकी PAN नंबर *",
+    "docIdPh": "उदा. ABCDE1234F",
+    "docIdReq": true,
+    "feeNote": "इन्कम टॅक्स रिटर्न (ITR-1 / ITR-4) ई-फायलिंग, 26AS/AIS तपासणी व ई-व्हेरिफिकेशन",
+    "docs": [
+      "PAN कार्ड व आधार कार्ड (लिंक मोबाईलसह)",
+      "वार्षिक बँक स्टेटमेंट (१ एप्रिल ते ३१ मार्च - मुख्य रिफंड खाते + इतर खाती)",
+      "Form 16 / पगार स्लिप / व्यवसाय उत्पन्न व खर्च हिशोब",
+      "बँक खाते क्र., IFSC कोड व गुंतवणूक पुरावे (LIC / PPF / कर्ज व्याज इ.)"
+    ],
+    "docSlots": [
+      {
+        "k": "PAN",
+        "l": "💳 अर्जदाराचे PAN कार्ड *"
+      },
+      {
+        "k": "आधार",
+        "l": "🪪 अर्जदाराचे आधार कार्ड *"
+      },
+      {
+        "k": "बँक_स्टेटमेंट",
+        "l": "🏦 बँक स्टेटमेंट (१ एप्रिल - ३१ मार्च) PDF *"
+      },
+      {
+        "k": "Form16_इतर",
+        "l": "📄 Form 16 / गुंतवणूक / इतर पुरावे (ऐच्छिक)"
+      }
+    ],
+    "subOpts": [
+      {
+        "sid": "itr1",
+        "lbl": "💼 पगारदार / इतर उत्पन्न (ITR-1)",
+        "rate": 499,
+        "mode": "no_pdf",
+        "feeNote": "पगारदार व व्याज उत्पन्नासाठी ITR-1 ई-फायलिंग"
+      },
+      {
+        "sid": "itr4",
+        "lbl": "🏪 व्यवसाय / शेती / प्रोफेशन (ITR-4)",
+        "rate": 699,
+        "mode": "no_pdf",
+        "feeNote": "व्यवसाय, दुकानदार व प्रोफेशनल व्यक्तींसाठी ITR-4 ई-फायलिंग"
+      },
+      {
+        "sid": "ca_bs",
+        "lbl": "📑 बॅलन्स शीट व फायनल अकौंटसह ITR",
+        "rate": 1499,
+        "mode": "no_pdf",
+        "feeNote": "बँक कर्ज / टेंडरसाठी कॅपिटल व बॅलन्स शीटसह ITR फायलिंग"
+      }
+    ],
+    "rate": 599
+  },
+  {
     "id": "combo_farmer",
     "cat": "combo",
     "ic": "🌾",
@@ -1375,7 +1668,13 @@ const DB = {
   couponUsage: {},
   agentPayouts: [],
   leads: [],
-  archivedOrders: []
+  archivedOrders: [],
+  jobs: [],
+  idempotencyKeys: {},
+  rzpCheckouts: {},
+  webhookEvents: {},
+  authSecret: "",
+  refreshSessions: {}
 };
 const ORDERS = DB.orders;
 const FEEDBACKS = DB.feedbacks;
@@ -1401,6 +1700,14 @@ function loadDb() {
       if (Array.isArray(parsed.agentPayouts)) DB.agentPayouts = parsed.agentPayouts;
       if (Array.isArray(parsed.leads)) DB.leads = parsed.leads;
       if (Array.isArray(parsed.archivedOrders)) DB.archivedOrders = parsed.archivedOrders.slice(0, 200);
+      if (Array.isArray(parsed.jobs)) {
+        DB.jobs = parsed.jobs.slice(0, 40).map((jb) => jb && jb.status === "running" ? { ...jb, status: "interrupted", updatedAt: Date.now() } : jb);
+      }
+      if (parsed.idempotencyKeys && typeof parsed.idempotencyKeys === "object") DB.idempotencyKeys = parsed.idempotencyKeys;
+      if (parsed.rzpCheckouts && typeof parsed.rzpCheckouts === "object") DB.rzpCheckouts = parsed.rzpCheckouts;
+      if (parsed.webhookEvents && typeof parsed.webhookEvents === "object") DB.webhookEvents = parsed.webhookEvents;
+      if (typeof parsed.authSecret === "string" && parsed.authSecret) DB.authSecret = parsed.authSecret;
+      if (parsed.refreshSessions && typeof parsed.refreshSessions === "object") DB.refreshSessions = parsed.refreshSessions;
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
@@ -1513,6 +1820,13 @@ let cloudHydratedOk = getCloudDbKind() === "local";
 let ratesHydratedOk = getCloudDbKind() === "local";
 let cloudHydrateRetryAt = 0;
 let lastCloudDiag = {};
+function sanitizeDiagStr(v) {
+  return String(v || "")
+    .replace(/https?:\/\/[^@\s]+@/gi, "https://[redacted]@")
+    .replace(/([?&](?:token|key|secret|pin|auth|password)=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
+    .slice(0, 140);
+}
 
 function applyRatesPayload(src) {
   if (!src || typeof src !== "object") return;
@@ -1553,8 +1867,8 @@ async function hydrateCloudDb() {
         cloudDbGetDetailed("parth_portal_vault_v1")
       ]);
       lastCloudDiag = {
-        rOk: rRes.ok, rSt: rRes.st || 0, rHas: !!(rRes.val && rRes.val.rates), rErr: rRes.err || "",
-        mOk: mRes.ok, mSt: mRes.st || 0, mHas: !!(mRes.val && mRes.val.rates), mErr: mRes.err || ""
+        rOk: rRes.ok, rSt: rRes.st || 0, rHas: !!(rRes.val && rRes.val.rates), rErr: sanitizeDiagStr(rRes.err || ""),
+        mOk: mRes.ok, mSt: mRes.st || 0, mHas: !!(mRes.val && mRes.val.rates), mErr: sanitizeDiagStr(mRes.err || "")
       };
       const m = mRes.ok ? mRes.val : null;
       const rDoc = rRes.ok ? rRes.val : null;
@@ -1604,7 +1918,7 @@ async function hydrateCloudDb() {
         return true;
       }
     } catch (e) {
-      console.error("Cloud DB hydrate warn:", e.message);
+      console.error("Cloud DB hydrate warn:", sanitizeDiagStr(e?.message || "hydrate_error"));
     }
     if (attempt < 2) await new Promise((res) => setTimeout(res, 500 * (attempt + 1)));
   }
@@ -1625,8 +1939,8 @@ function computeExpectedReadyStr(cardType, reqMode, isUrgent) {
   const ct = String(cardType || "").toLowerCase();
   let days = reqMode === "pdf" ? 0 : 3;
   if (/satbara|aath_a|idautocut|a4combo|voterpvc|aadhaar|pan$/.test(ct)) days = 1;
-  else if (/farmercard|newpan|eshram|abha|ayushman|npci/.test(ct)) days = 2;
-  else if (/income|domicile|caste|ncl|rationcard|gazette|shopact/.test(ct)) days = 5;
+  else if (/farmercard|newpan|eshram|abha|ayushman|npci|gst_return/.test(ct)) days = 2;
+  else if (/income|domicile|caste|ncl|rationcard|gazette|shopact|^gst$|itr/.test(ct)) days = 5;
   const d = new Date();
   let added = 0;
   while (added < days) {
@@ -1708,7 +2022,7 @@ function buildCompactVaultForCloud() {
 async function saveDb(opts = {}) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
   } catch (e) {
     console.error("DB save warn:", e.message);
   }
@@ -1883,8 +2197,26 @@ function sanitizeOrderDetails(raw, depth = 0) {
   return out;
 }
 
-const ALLOWED_UPLOAD_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
-const SAFE_DL_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
+const ALLOWED_UPLOAD_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/csv"
+]);
+const SAFE_DL_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/csv"
+]);
 const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
 function validateUploadDataUrl(dataUrl, declaredMime = "", maxBytes = MAX_UPLOAD_BYTES) {
   const s = String(dataUrl || "");
@@ -1911,43 +2243,165 @@ function validateUploadDataUrl(dataUrl, declaredMime = "", maxBytes = MAX_UPLOAD
   return { ok: true, mime, byteLen };
 }
 
-function sendJson(res, status, obj) {
-  const body = Buffer.from(JSON.stringify(obj), "utf8");
-  res.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Content-Length": body.length,
-    "Cache-Control": "no-store, no-cache, must-revalidate",
+const STATIC_ASSET_CACHE = new Map();
+function computeWeakEtag(buf) {
+  const hash = crypto.createHash("sha1").update(buf).digest("base64url").slice(0, 14);
+  return `W/"${buf.length}-${hash}"`;
+}
+function acceptsGzip(req) {
+  return !!(req && /\bgzip\b/i.test(String(req.headers["accept-encoding"] || "")));
+}
+function isCompressibleMime(mime) {
+  const m = String(mime || "").toLowerCase();
+  return m.includes("text/") || m.includes("javascript") || m.includes("json") || m.includes("svg") || m.includes("manifest");
+}
+function sendCompressed(req, res, status, contentType, bodyBuf, extraHeaders = {}) {
+  const buf = Buffer.isBuffer(bodyBuf) ? bodyBuf : Buffer.from(String(bodyBuf || ""), "utf8");
+  const cc = String(extraHeaders["Cache-Control"] || "no-store, no-cache, must-revalidate");
+  const canEtag = !/no-store/i.test(cc) && status === 200;
+  const etag = canEtag ? (extraHeaders.ETag || computeWeakEtag(buf)) : "";
+  if (etag && req && req.headers["if-none-match"] === etag) {
+    res.writeHead(304, { "ETag": etag, "Cache-Control": cc, "Vary": "Accept-Encoding" });
+    return res.end();
+  }
+  const canGzip = !extraHeaders["Content-Encoding"] && buf.length >= 1024 && isCompressibleMime(contentType) && acceptsGzip(req);
+  const out = canGzip ? (extraHeaders._preGzip || zlib.gzipSync(buf, { level: 6 })) : buf;
+  const headers = {
+    "Content-Type": contentType,
+    "Content-Length": out.length,
+    "Vary": "Accept-Encoding",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "SAMEORIGIN",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, X-Shop-Pin"
+    ...extraHeaders
+  };
+  delete headers._preGzip;
+  if (etag) headers.ETag = etag;
+  if (canGzip) headers["Content-Encoding"] = "gzip";
+  res.writeHead(status, headers);
+  res.end(out);
+}
+function sendStaticFile(req, res, filePath, contentType, cacheControl = "public, max-age=300, must-revalidate", extraHeaders = {}) {
+  if (!fs.existsSync(filePath)) return false;
+  const st = fs.statSync(filePath);
+  const cacheKey = filePath;
+  let entry = STATIC_ASSET_CACHE.get(cacheKey);
+  if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
+    const raw = fs.readFileSync(filePath);
+    const gz = (raw.length >= 1024 && isCompressibleMime(contentType)) ? zlib.gzipSync(raw, { level: 6 }) : null;
+    entry = { mtimeMs: st.mtimeMs, size: st.size, raw, gz, etag: computeWeakEtag(raw) };
+    STATIC_ASSET_CACHE.set(cacheKey, entry);
+  }
+  sendCompressed(req, res, 200, contentType, entry.raw, {
+    "Cache-Control": cacheControl,
+    "ETag": entry.etag,
+    _preGzip: entry.gz,
+    ...extraHeaders
   });
-  res.end(body);
+  return true;
+}
+
+function sendJson(res, status, obj, extraHeaders = {}) {
+  const payloadObj = (status >= 400 && obj && typeof obj === "object" && !Array.isArray(obj) && res._cid && !obj.correlationId)
+    ? { ...obj, correlationId: res._cid }
+    : obj;
+  const body = Buffer.from(JSON.stringify(payloadObj), "utf8");
+  const autoHdrs = {};
+  if (res._cid) autoHdrs["X-Correlation-Id"] = res._cid;
+  if (status === 429 && !extraHeaders["Retry-After"]) {
+    autoHdrs["Retry-After"] = String(Math.max(1, Number(obj?.retryAfterSec) || 60));
+  }
+  return sendCompressed(res._req || null, res, status, "application/json; charset=utf-8", body, {
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Shop-Pin, X-Idempotency-Key, X-Correlation-Id",
+    "Access-Control-Expose-Headers": "Retry-After, ETag, X-Correlation-Id",
+    ...autoHdrs,
+    ...extraHeaders
+  });
+}
+
+const JOB_RUNTIME_FLAGS = new Map();
+function createDurableJob(type, total = 0) {
+  if (!Array.isArray(DB.jobs)) DB.jobs = [];
+  const job = {
+    id: "job_" + Date.now() + "_" + crypto.randomBytes(3).toString("hex"),
+    type: String(type || "task"),
+    status: "running",
+    processed: 0,
+    total: Math.max(0, Number(total) || 0),
+    progressPct: total > 0 ? 0 : null,
+    count: 0,
+    error: "",
+    result: null,
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  DB.jobs.unshift(job);
+  if (DB.jobs.length > 40) DB.jobs.length = 40;
+  JOB_RUNTIME_FLAGS.set(job.id, { cancelled: false });
+  return job;
+}
+function serializeJob(j) {
+  if (!j) return null;
+  const pct = j.total > 0 ? Math.min(100, Math.round((Number(j.processed || 0) / j.total) * 100)) : null;
+  return {
+    id: j.id, type: j.type, status: j.status,
+    processed: Number(j.processed || 0), total: Number(j.total || 0),
+    progressPct: pct, count: Number(j.count || 0),
+    error: j.error || "", result: j.result || null,
+    createdAt: j.createdAt, updatedAt: j.updatedAt
+  };
 }
 
 const PENDING_RZP_ORDERS = new Map();
-const IDEMPOTENCY_KEYS = new Map();
-function claimIdempotencyKey(raw) {
+function computeCheckoutBindingHash(bindingObj) {
+  if (!bindingObj || typeof bindingObj !== "object") return "";
+  const canonical = JSON.stringify({
+    kind: String(bindingObj.kind || "order"),
+    customer: String(bindingObj.customer || "").replace(/\D/g, "").slice(-10),
+    orderRef: String(bindingObj.orderRef || ""),
+    amount: Math.round((Number(bindingObj.amount) || 0) * 100),
+    currency: String(bindingObj.currency || "INR").toUpperCase()
+  });
+  return crypto.createHash("sha256").update(canonical).digest("hex").slice(0, 32);
+}
+function claimIdempotencyKey(raw, bindingObj = null) {
   const k = String(raw || "").trim().slice(0, 80);
-  if (!k || k.length < 8) return { key: "", ok: true };
+  if (!k || k.length < 8) return { key: "", ok: true, bindingHash: "" };
+  const store = (DB.idempotencyKeys && typeof DB.idempotencyKeys === "object") ? DB.idempotencyKeys : (DB.idempotencyKeys = {});
   const now = Date.now();
-  if (IDEMPOTENCY_KEYS.size > 1000) {
-    for (const [id, v] of IDEMPOTENCY_KEYS.entries()) {
-      if (now - v.ts > 24 * 60 * 60 * 1000) IDEMPOTENCY_KEYS.delete(id);
+  const keys = Object.keys(store);
+  if (keys.length > 500) {
+    for (const id of keys) {
+      if (now - Number(store[id]?.ts || 0) > 24 * 60 * 60 * 1000) delete store[id];
     }
   }
-  const existing = IDEMPOTENCY_KEYS.get(k);
-  if (existing && now - existing.ts <= 24 * 60 * 60 * 1000) {
-    return { key: k, ok: false, existing };
+  const bindingHash = bindingObj ? computeCheckoutBindingHash(bindingObj) : "";
+  const existing = store[k];
+  if (existing && now - Number(existing.ts || 0) <= 24 * 60 * 60 * 1000) {
+    const conflict = !!(bindingHash && existing.bindingHash && existing.bindingHash !== bindingHash);
+    return { key: k, ok: false, conflict, bindingHash, existing };
   }
-  IDEMPOTENCY_KEYS.set(k, { state: "pending", ts: now, token: "" });
-  return { key: k, ok: true };
+  store[k] = { state: "pending", ts: now, bindingHash, token: "", orderId: "", paymentStatus: "" };
+  return { key: k, ok: true, bindingHash };
 }
-function finishIdempotencyKey(key, ok, token = "") {
+function finishIdempotencyKey(key, ok, token = "", extra = {}) {
   if (!key) return;
-  if (ok) IDEMPOTENCY_KEYS.set(key, { state: "done", ts: Date.now(), token });
-  else IDEMPOTENCY_KEYS.delete(key);
+  const store = (DB.idempotencyKeys && typeof DB.idempotencyKeys === "object") ? DB.idempotencyKeys : (DB.idempotencyKeys = {});
+  if (ok) {
+    const prev = store[key] || {};
+    store[key] = {
+      state: "done",
+      ts: Date.now(),
+      bindingHash: extra.bindingHash || prev.bindingHash || "",
+      token: String(token || prev.token || ""),
+      orderId: String(extra.orderId || prev.orderId || ""),
+      paymentStatus: String(extra.paymentStatus || prev.paymentStatus || "")
+    };
+  } else {
+    delete store[key];
+  }
 }
 const AUTH_FAIL_MAP = new Map();
 function getClientIp(req) {
@@ -1963,8 +2417,9 @@ function checkAuthRateLimit(key, maxAttempts = 6) {
     return { ok: true };
   }
   if (row.count >= maxAttempts) {
-    const mins = Math.max(1, Math.ceil((row.resetAt - now) / 60000));
-    return { ok: false, mins };
+    const retryAfterSec = Math.max(1, Math.ceil((row.resetAt - now) / 1000));
+    const mins = Math.max(1, Math.ceil(retryAfterSec / 60));
+    return { ok: false, mins, retryAfterSec };
   }
   return { ok: true };
 }
@@ -2006,17 +2461,183 @@ function maskTrackDetails(det) {
   if (acc.length >= 6) out.bankAccNo = "XXXX" + acc.slice(-4);
   return out;
 }
+function getAuthSecret() {
+  const envSec = String(process.env.AUTH_SECRET || process.env.SESSION_SECRET || "").trim();
+  if (envSec) return envSec;
+  if (!DB.authSecret) DB.authSecret = crypto.randomBytes(32).toString("hex");
+  return DB.authSecret;
+}
+function getAccessTtlMs() {
+  return Math.max(200, Number(process.env.ACCESS_TOKEN_TTL_MS) || 15 * 60 * 1000);
+}
+function getRefreshTtlMs() {
+  return Math.max(500, Number(process.env.REFRESH_TOKEN_TTL_MS) || 7 * 24 * 60 * 60 * 1000);
+}
+function pinDigest(pin) {
+  return crypto.createHash("sha256").update(String(pin ?? "")).digest("hex").slice(0, 16);
+}
+function b64uEnc(bufOrStr) {
+  return Buffer.from(bufOrStr).toString("base64url");
+}
+function b64uDec(str) {
+  return Buffer.from(String(str || ""), "base64url").toString("utf8");
+}
+function signAuthAccessToken(role, sub, pinVer) {
+  const now = Date.now();
+  const ttl = getAccessTtlMs();
+  const payload = { typ: "access", role, sub, pinVer, iat: now, exp: now + ttl, jti: crypto.randomBytes(8).toString("hex") };
+  const bodyB64 = b64uEnc(JSON.stringify(payload));
+  const sig = crypto.createHmac("sha256", getAuthSecret()).update(bodyB64).digest("base64url");
+  return { token: `${bodyB64}.${sig}`, expiresIn: Math.ceil(ttl / 1000), exp: payload.exp };
+}
+function verifyAuthAccessToken(rawTok) {
+  const parts = String(rawTok || "").trim().split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return { ok: false, code: "UNAUTHENTICATED" };
+  const expSig = crypto.createHmac("sha256", getAuthSecret()).update(parts[0]).digest("base64url");
+  if (!safeEqualStr(expSig, parts[1])) return { ok: false, code: "UNAUTHENTICATED" };
+  let payload = null;
+  try { payload = JSON.parse(b64uDec(parts[0])); } catch {}
+  if (!payload || payload.typ !== "access" || !payload.role || !payload.sub) return { ok: false, code: "UNAUTHENTICATED" };
+  if (Date.now() > Number(payload.exp || 0)) return { ok: false, expired: true, code: "TOKEN_EXPIRED", payload };
+  const liveVer = payload.role === "admin"
+    ? pinDigest(SHOP_PIN)
+    : (() => {
+        const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === String(payload.sub || "").toUpperCase());
+        return ag ? pinDigest(ag.pin || "") : "";
+      })();
+  if (!liveVer || !safeEqualStr(liveVer, payload.pinVer || "")) return { ok: false, code: "SESSION_REVOKED" };
+  return { ok: true, payload };
+}
+function parseCookies(req) {
+  const raw = String(req.headers?.cookie || "");
+  const out = {};
+  if (!raw) return out;
+  raw.split(";").forEach((part) => {
+    const eq = part.indexOf("=");
+    if (eq <= 0) return;
+    const k = part.slice(0, eq).trim();
+    const v = part.slice(eq + 1).trim();
+    if (k) out[k] = decodeURIComponent(v);
+  });
+  return out;
+}
+function buildRefreshCookie(req, name, val, maxAgeSec) {
+  const isHttps = String(req.headers?.["x-forwarded-proto"] || "").toLowerCase() === "https" || !!req.socket?.encrypted;
+  const parts = [`${name}=${encodeURIComponent(val || "")}`, "Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${Math.max(0, Math.floor(maxAgeSec))}`];
+  if (isHttps) parts.push("Secure");
+  return parts.join("; ");
+}
+function createRefreshSession(role, sub, pinVer) {
+  if (!DB.refreshSessions || typeof DB.refreshSessions !== "object") DB.refreshSessions = {};
+  const now = Date.now();
+  if (Object.keys(DB.refreshSessions).length > 300) {
+    for (const [k, v] of Object.entries(DB.refreshSessions)) {
+      if (!v || v.revoked || now > Number(v.exp || 0)) delete DB.refreshSessions[k];
+    }
+  }
+  const familyId = crypto.randomBytes(10).toString("hex");
+  const secret = crypto.randomBytes(24).toString("base64url");
+  const hash = crypto.createHash("sha256").update(secret).digest("hex");
+  const ttl = getRefreshTtlMs();
+  DB.refreshSessions[familyId] = { role, sub, pinVer, curHash: hash, prevHashes: [], exp: now + ttl, revoked: false, ts: now };
+  return { cookieVal: `${familyId}.${secret}`, maxAgeSec: Math.ceil(ttl / 1000), familyId };
+}
+function rotateRefreshSession(rawCookieVal, expectedRole) {
+  const [familyId, secret] = String(rawCookieVal || "").split(".");
+  const rec = (familyId && DB.refreshSessions && typeof DB.refreshSessions === "object") ? DB.refreshSessions[familyId] : null;
+  if (!rec || !secret) return { ok: false, code: "UNAUTHENTICATED" };
+  if (rec.revoked || rec.role !== expectedRole || Date.now() > Number(rec.exp || 0)) {
+    return { ok: false, code: rec.revoked ? "REFRESH_REVOKED" : "SESSION_EXPIRED" };
+  }
+  const liveVer = rec.role === "admin"
+    ? pinDigest(SHOP_PIN)
+    : (() => {
+        const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === String(rec.sub || "").toUpperCase());
+        return ag ? pinDigest(ag.pin || "") : "";
+      })();
+  if (!liveVer || !safeEqualStr(liveVer, rec.pinVer || "")) {
+    rec.revoked = true;
+    return { ok: false, code: "SESSION_REVOKED" };
+  }
+  const hash = crypto.createHash("sha256").update(secret).digest("hex");
+  if (!safeEqualStr(rec.curHash, hash)) {
+    if (Array.isArray(rec.prevHashes) && rec.prevHashes.some((ph) => safeEqualStr(ph, hash))) {
+      // Refresh token reuse detected -> revoke entire token family!
+      rec.revoked = true;
+      return { ok: false, code: "REFRESH_REUSED" };
+    }
+    return { ok: false, code: "UNAUTHENTICATED" };
+  }
+  const nextSecret = crypto.randomBytes(24).toString("base64url");
+  const nextHash = crypto.createHash("sha256").update(nextSecret).digest("hex");
+  rec.prevHashes = [rec.curHash, ...(Array.isArray(rec.prevHashes) ? rec.prevHashes : [])].slice(0, 3);
+  rec.curHash = nextHash;
+  const ttl = getRefreshTtlMs();
+  rec.exp = Date.now() + ttl;
+  return { ok: true, role: rec.role, sub: rec.sub, pinVer: liveVer, cookieVal: `${familyId}.${nextSecret}`, maxAgeSec: Math.ceil(ttl / 1000) };
+}
+function revokeRefreshSession(rawCookieVal) {
+  const [familyId] = String(rawCookieVal || "").split(".");
+  if (familyId && DB.refreshSessions && DB.refreshSessions[familyId]) {
+    DB.refreshSessions[familyId].revoked = true;
+  }
+}
+function extractBearerToken(req) {
+  const h = String(req.headers?.authorization || "").trim();
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  return m ? m[1].trim() : "";
+}
+function getMediaUrlTtlMs() {
+  return Math.max(150, Number(process.env.MEDIA_URL_TTL_MS) || 10 * 60 * 1000);
+}
+function signMediaUrl(ordId, kind, role, sub) {
+  const exp = Date.now() + getMediaUrlTtlMs();
+  const payload = `${String(ordId)}|${String(kind)}|${String(role)}|${String(sub)}|${exp}`;
+  const sig = crypto.createHmac("sha256", getAuthSecret()).update(payload).digest("base64url");
+  return `/api/order-result?id=${encodeURIComponent(ordId)}&kind=${encodeURIComponent(kind)}&role=${encodeURIComponent(role)}&sub=${encodeURIComponent(sub)}&exp=${exp}&sig=${encodeURIComponent(sig)}`;
+}
+function verifyMediaSignature(ordId, kind, role, sub, expStr, sig) {
+  const exp = Number(expStr || 0);
+  if (!sig || !role || !sub || !Number.isFinite(exp) || exp <= 0) return { ok: false, code: "INVALID_SIGNATURE" };
+  const payload = `${String(ordId)}|${String(kind)}|${String(role)}|${String(sub)}|${exp}`;
+  const expSig = crypto.createHmac("sha256", getAuthSecret()).update(payload).digest("base64url");
+  if (!safeEqualStr(expSig, String(sig))) return { ok: false, code: "INVALID_SIGNATURE" };
+  if (Date.now() > exp) return { ok: false, expired: true, code: "SIGNED_URL_EXPIRED" };
+  return { ok: true };
+}
+function buildSignedOrderMediaUrls(ord, role, sub) {
+  if (!ord) return {};
+  return {
+    ready: (ord.readyFile && ord.readyFile.dataUrl && !(Number(ord.dueAmt) > 0)) ? signMediaUrl(ord.id, "ready", role, sub) : "",
+    proof: (ord.submissionProof && ord.submissionProof.dataUrl) ? signMediaUrl(ord.id, "proof", role, sub) : "",
+    challan: (ord.govtChallan && ord.govtChallan.dataUrl) ? signMediaUrl(ord.id, "challan", role, sub) : ""
+  };
+}
 function requireShopPin(req, res) {
+  const bearer = extractBearerToken(req);
+  if (bearer) {
+    const v = verifyAuthAccessToken(bearer);
+    if (v.ok) {
+      if (v.payload.role !== "admin") {
+        sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "ही कृती फक्त Admin साठी आहे (Forbidden)." });
+        return false;
+      }
+      req.auth = v.payload;
+      return true;
+    }
+    sendJson(res, 401, { ok: false, code: v.code || "UNAUTHENTICATED", error: v.expired ? "Admin सत्र संपले — कृपया पुन्हा लॉगिन करा." : "अवैध Admin टोकन — पुन्हा लॉगिन करा." });
+    return false;
+  }
   const rlKey = `pin:${getClientIp(req)}`;
   const rl = checkAuthRateLimit(rlKey, 6);
   if (!rl.ok) {
-    sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा PIN टाकला आहे. कृपया ${rl.mins} मिनिटांनी पुन्हा प्रयत्न करा.` });
+    sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा PIN टाकला आहे. कृपया ${rl.mins} मिनिटांनी पुन्हा प्रयत्न करा.` });
     return false;
   }
   const given = String(req.headers["x-shop-pin"] || "");
   if (!given || !safeEqualStr(given, SHOP_PIN)) {
-    recordAuthFail(rlKey);
-    sendJson(res, 401, { ok: false, error: "अवैध Shop Sync PIN!" });
+    if (given) recordAuthFail(rlKey);
+    sendJson(res, 401, { ok: false, code: given ? "INVALID_PIN" : "UNAUTHENTICATED", error: "अवैध Shop Sync PIN!" });
     return false;
   }
   clearAuthFail(rlKey);
@@ -2027,19 +2648,32 @@ function readJsonBody(req, maxBytes = 22 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
+    let rejected = false;
     req.on("data", (c) => {
+      if (rejected) return;
       total += c.length;
       if (total > maxBytes) {
-        req.destroy();
-        return reject(new Error("Payload too large"));
+        rejected = true;
+        try { req.pause(); } catch {}
+        return reject(Object.assign(new Error("Payload too large"), { statusCode: 413, code: "PAYLOAD_TOO_LARGE" }));
       }
       chunks.push(c);
     });
     req.on("end", () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); }
-      catch (e) { reject(e); }
+      if (rejected) return;
+      try {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          return reject(Object.assign(new Error("JSON object expected"), { statusCode: 400, code: "BAD_JSON" }));
+        }
+        resolve(parsed);
+      } catch (e) {
+        reject(Object.assign(new Error("Malformed JSON body"), { statusCode: 400, code: "BAD_JSON" }));
+      }
     });
-    req.on("error", reject);
+    req.on("error", (err) => {
+      if (!rejected) reject(Object.assign(err || new Error("Request read error"), { statusCode: 400, code: "READ_ERROR" }));
+    });
   });
 }
 
@@ -2049,32 +2683,130 @@ function getRzpCreds() {
   return { id, secret, enabled: !!(id && secret) };
 }
 
-function rzpRequest(method, apiPath, payloadObj) {
+function rzpRequest(method, apiPath, payloadObj, extraHeaders = {}, timeoutMs = Number(process.env.RAZORPAY_TIMEOUT_MS) || 10000) {
   return new Promise((resolve, reject) => {
     const rzp = getRzpCreds();
     const data = payloadObj ? JSON.stringify(payloadObj) : "";
     const auth = Buffer.from(`${rzp.id}:${rzp.secret}`).toString("base64");
-    const req = https.request({
-      hostname: "api.razorpay.com",
-      path: apiPath,
+    const baseStr = String(process.env.RAZORPAY_API_BASE || "").trim();
+    let reqLib = https;
+    let hostname = "api.razorpay.com";
+    let port;
+    let basePrefix = "";
+    if (baseStr) {
+      try {
+        const bu = new URL(baseStr);
+        reqLib = bu.protocol === "http:" ? http : https;
+        hostname = bu.hostname;
+        port = bu.port ? Number(bu.port) : undefined;
+        basePrefix = bu.pathname.replace(/\/+$/, "");
+      } catch {}
+    }
+    const req = reqLib.request({
+      hostname,
+      ...(port ? { port } : {}),
+      path: basePrefix + apiPath,
       method,
+      timeout: timeoutMs,
       headers: {
         Authorization: `Basic ${auth}`,
         "Content-Type": "application/json",
-        "Content-Length": Buffer.byteLength(data)
+        ...(data ? { "Content-Length": Buffer.byteLength(data) } : {}),
+        ...extraHeaders
       }
     }, (r) => {
       const b = [];
       r.on("data", (d) => b.push(d));
       r.on("end", () => {
-        try { resolve(JSON.parse(Buffer.concat(b).toString("utf8") || "{}")); }
-        catch (e) { reject(e); }
+        const raw = Buffer.concat(b).toString("utf8") || "{}";
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") parsed._httpStatus = r.statusCode || 200;
+          resolve(parsed);
+        } catch (e) {
+          reject(Object.assign(new Error("Malformed provider response (HTTP " + (r.statusCode || 0) + ")"), { status: r.statusCode || 0 }));
+        }
       });
+    });
+    req.on("timeout", () => {
+      try { req.destroy(); } catch {}
+      reject(Object.assign(new Error("Razorpay API timeout"), { isTimeout: true }));
     });
     req.on("error", reject);
     if (data) req.write(data);
     req.end();
   });
+}
+
+const PAY_STATE_RANK = { created: 1, pending_verification: 1, failed: 1, authorized: 2, captured: 3, refunded: 4 };
+function applyMonotonicPayState(ord, nextState) {
+  if (!ord || !nextState) return false;
+  const norm = String(nextState || "").toLowerCase();
+  const curRank = PAY_STATE_RANK[String(ord.paymentStatus || "").toLowerCase()] || 0;
+  const nextRank = PAY_STATE_RANK[norm] || 0;
+  if (nextRank < curRank) return false;
+  if (curRank === nextRank && String(ord.paymentStatus || "").toLowerCase() === "captured" && norm !== "captured") return false;
+  ord.paymentStatus = norm;
+  if (norm === "captured") ord.razorpayVerified = true;
+  return true;
+}
+
+async function reconcileRzpOrderState(rzpOrderId) {
+  const oid = String(rzpOrderId || "").trim();
+  if (!oid) return { ok: false, error: "Missing orderId" };
+  let payments = [];
+  let rzpOrderStatus = "";
+  try {
+    const pRes = await rzpRequest("GET", `/v1/orders/${encodeURIComponent(oid)}/payments`);
+    if (Array.isArray(pRes?.items)) payments = pRes.items;
+    const oRes = await rzpRequest("GET", `/v1/orders/${encodeURIComponent(oid)}`);
+    if (oRes?.status) rzpOrderStatus = String(oRes.status).toLowerCase();
+  } catch (e) {
+    return { ok: false, isTimeout: !!e?.isTimeout, error: e?.message || "Reconcile error" };
+  }
+  const inrPays = payments.filter((p) => p && String(p.currency || "INR").toUpperCase() === "INR");
+  inrPays.sort((a, b) => (PAY_STATE_RANK[String(b.status || "").toLowerCase()] || 0) - (PAY_STATE_RANK[String(a.status || "").toLowerCase()] || 0));
+  const best = inrPays[0] || null;
+  let paymentStatus = best ? String(best.status || "").toLowerCase() : (rzpOrderStatus === "paid" ? "captured" : "created");
+  let paymentId = best?.id || "";
+  if (!best) {
+    const knownPayId = ORDERS.find((o) => o && o.razorpayOrderId === oid && o.razorpayPaymentId)?.razorpayPaymentId
+      || Object.values(DB.rzpCheckouts || {}).find((x) => x && x.rzpOrderId === oid && x.paymentId)?.paymentId;
+    if (knownPayId) {
+      try {
+        const pDirect = await rzpRequest("GET", `/v1/payments/${encodeURIComponent(knownPayId)}`);
+        if (pDirect && pDirect.id && String(pDirect.currency || "INR").toUpperCase() === "INR") {
+          paymentId = pDirect.id;
+          paymentStatus = String(pDirect.status || paymentStatus).toLowerCase();
+        }
+      } catch {}
+    }
+  }
+  const alreadyPaid = paymentStatus === "captured" || rzpOrderStatus === "paid";
+  if (paymentId && DB.rzpCheckouts && typeof DB.rzpCheckouts === "object") {
+    for (const rec of Object.values(DB.rzpCheckouts)) {
+      if (rec && rec.rzpOrderId === oid) {
+        applyMonotonicPayState(rec, paymentStatus);
+        rec.paymentId = paymentId;
+      }
+    }
+  }
+  for (const o of ORDERS) {
+    if (o && (o.razorpayOrderId === oid || (paymentId && o.razorpayPaymentId === paymentId))) {
+      applyMonotonicPayState(o, paymentStatus);
+      if (paymentId && !o.razorpayPaymentId) o.razorpayPaymentId = paymentId;
+    }
+  }
+  return {
+    ok: true,
+    rzpOrderId: oid,
+    rzpOrderStatus,
+    paymentId,
+    paymentStatus,
+    amountPaise: Number(best?.amount || 0),
+    currency: String(best?.currency || "INR").toUpperCase(),
+    alreadyPaid
+  };
 }
 
 function getWaCreds() {
@@ -2413,43 +3145,58 @@ async function verifyIncomingOrderPayment(body, effRate, rzp) {
   const payProofUrl = String(body.payProofUrl || "");
   if (body.razorpayOrderId || body.razorpayPaymentId || body.razorpaySignature) {
     if (!rzp.enabled) return { ok: false, status: 400, error: "Razorpay सेटिंग सर्व्हरवर सुरू नाही." };
-    if (!body.razorpayOrderId || !body.razorpayPaymentId || !body.razorpaySignature) {
+    const rzpOrdId = String(body.razorpayOrderId || "").trim();
+    const rzpPayId = String(body.razorpayPaymentId || "").trim();
+    const hasSig = !!String(body.razorpaySignature || "").trim();
+    if (!rzpOrdId || !rzpPayId) {
       return { ok: false, status: 403, error: "⚠️ Razorpay पेमेंट पूर्ण झालेले नाही!" };
     }
-    const rzpPayId = String(body.razorpayPaymentId || "").trim();
     if (ORDERS.some((o) => o && o.status !== "Rejected" && o.razorpayPaymentId === rzpPayId)) {
       return { ok: false, status: 400, error: "⚠️ हा Razorpay Payment ID आधीच वापरला गेला आहे!" };
     }
-    const expected = crypto.createHmac("sha256", rzp.secret)
-      .update(`${body.razorpayOrderId}|${rzpPayId}`)
-      .digest("hex");
-    if (!expected || !body.razorpaySignature || !safeEqualStr(expected, body.razorpaySignature)) {
-      return { ok: false, status: 403, error: "Invalid Razorpay payment signature" };
+    if (hasSig) {
+      const expected = crypto.createHmac("sha256", rzp.secret)
+        .update(`${rzpOrdId}|${rzpPayId}`)
+        .digest("hex");
+      if (!expected || !safeEqualStr(expected, body.razorpaySignature)) {
+        return { ok: false, status: 403, error: "Invalid Razorpay payment signature" };
+      }
     }
     let rzpVerifiedViaApi = false;
+    let rzpPayStatus = "pending_verification";
     try {
       const p = await rzpRequest("GET", `/v1/payments/${encodeURIComponent(rzpPayId)}`);
       if (p && p.id) {
-        if (p.order_id && p.order_id !== body.razorpayOrderId) {
+        if (p.order_id && p.order_id !== rzpOrdId) {
           return { ok: false, status: 403, error: "⚠️ Razorpay Order ID जुळत नाही!" };
         }
         if (p.status !== "captured" && p.status !== "authorized") {
           return { ok: false, status: 403, error: `⚠️ Razorpay पेमेंट पूर्ण झालेले नाही (${p.status})!` };
         }
+        if (String(p.currency || "INR").toUpperCase() !== "INR") {
+          return { ok: false, status: 403, error: "⚠️ पेमेंट चलन INR असणे आवश्यक आहे!" };
+        }
         if (Number(p.amount || 0) < Math.round(effRate * 100)) {
           return { ok: false, status: 403, error: `⚠️ पेमेंट रक्कम कमी आहे! कृपया ₹${effRate} पूर्ण भरा.` };
         }
+        rzpPayStatus = p.status === "captured" ? "captured" : "authorized";
         rzpVerifiedViaApi = true;
+      } else if (p && p._httpStatus && p._httpStatus >= 400 && p._httpStatus < 500) {
+        return { ok: false, status: 403, error: "⚠️ Razorpay पेमेंट नोंद सापडली नाही." };
       }
     } catch {}
+    if (!hasSig && (!rzpVerifiedViaApi || rzpPayStatus !== "captured")) {
+      return { ok: false, status: 403, error: "⚠️ Razorpay पेमेंट स्वाक्षरी किंवा थेट सर्व्हर पडताळणी अपूर्ण आहे!" };
+    }
     if (!rzpVerifiedViaApi) {
-      const rec = PENDING_RZP_ORDERS.get(String(body.razorpayOrderId || ""));
-      if (!rec || Number(rec.amount || 0) < Number(effRate || 0)) {
+      const rec = PENDING_RZP_ORDERS.get(rzpOrdId)
+        || Object.values(DB.rzpCheckouts || {}).find((x) => x && x.rzpOrderId === rzpOrdId);
+      if (!rec || String(rec.currency || "INR").toUpperCase() !== "INR" || Number(rec.amount || 0) < Number(effRate || 0)) {
         return { ok: false, status: 403, error: "⚠️ पेमेंट रक्कम पडताळणी होऊ शकली नाही. कृपया पुन्हा प्रयत्न करा." };
       }
     }
     return {
-      ok: true, razorpayVerified: true, upiAutoVerified: false, upiMismatchWarning: false,
+      ok: true, razorpayVerified: rzpPayStatus === "captured", paymentStatus: rzpPayStatus, upiAutoVerified: false, upiMismatchWarning: false,
       payMethod: "Razorpay", payProofUrl: "", payProofHash: "", utrClean: "", rzpPayId, matchedRx: null
     };
   }
@@ -2504,98 +3251,95 @@ function computeShopLiveStatus() {
 }
 
 const server = http.createServer(async (req, res) => {
+  res._req = req;
+  const rawCid = String(req.headers?.["x-correlation-id"] || req.headers?.["x-request-id"] || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 48);
+  const cid = rawCid || ("cor_" + crypto.randomBytes(6).toString("hex"));
+  req._cid = cid;
+  res._cid = cid;
   if (req.method === "OPTIONS") {
-    res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Shop-Pin", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" });
+    res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Shop-Pin, X-Idempotency-Key, X-Correlation-Id", "Access-Control-Expose-Headers": "X-Correlation-Id", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "X-Correlation-Id": cid });
     return res.end();
   }
 
   try {
     const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
 
-    await ensureCloudHydrated();
-    if (req.method === "GET" && (u.pathname === "/health" || u.pathname === "/api/health")) {
-      return sendJson(res, 200, {
-        ok: true,
-        service: "parth-online-seva-portal",
-        orders: ORDERS.length,
-        ratesCount: Object.keys(DB.rates).length,
-        ratesUpdatedAt: Number(DB.meta.ratesUpdatedAt) || 0,
-        customCards: (DB.customCards || []).length,
-        cloudDb: getCloudDbKind(),
-        cloudHydrated: cloudHydratedOk,
-        ratesHydrated: ratesHydratedOk,
-        cloudDiag: lastCloudDiag
-      });
+    // Lightweight first-party reachability check: non-blocking, supports HEAD/GET, no internal diagnostics leaked
+    if ((req.method === "GET" || req.method === "HEAD") && (u.pathname === "/health" || u.pathname === "/api/health")) {
+      if (req.method === "HEAD") {
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store, no-cache, must-revalidate", "X-Content-Type-Options": "nosniff" });
+        return res.end();
+      }
+      return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", ts: Date.now() });
     }
 
+    await ensureCloudHydrated();
+
     if (req.method === "GET" && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
-      const html = fs.readFileSync(path.join(__dirname, "public", "index.html"));
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "strict-origin-when-cross-origin" });
-      return res.end(html);
+      return sendStaticFile(req, res, path.join(__dirname, "public", "index.html"), "text/html; charset=utf-8", "public, max-age=60, must-revalidate");
     }
 
     if (req.method === "GET" && u.pathname === "/portal_addons.js") {
-      const js = fs.readFileSync(path.join(__dirname, "public", "portal_addons.js"));
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "Content-Length": js.length });
-      return res.end(js);
+      sendStaticFile(req, res, path.join(__dirname, "public", "portal_addons.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate");
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/portal_v61_suite.js") {
-      const p61 = path.join(__dirname, "public", "portal_v61_suite.js");
-      const js = fs.existsSync(p61) ? fs.readFileSync(p61) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "Content-Length": js.length });
-      return res.end(js);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_v61_suite.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
+        sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
+      }
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/portal_scanner.js") {
-      const ps = path.join(__dirname, "public", "portal_scanner.js");
-      const js = fs.existsSync(ps) ? fs.readFileSync(ps) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "Content-Length": js.length });
-      return res.end(js);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_scanner.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
+        sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
+      }
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/portal_scanseprint.js") {
-      const psp = path.join(__dirname, "public", "portal_scanseprint.js");
-      const js = fs.existsSync(psp) ? fs.readFileSync(psp) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "Content-Length": js.length });
-      return res.end(js);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_scanseprint.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
+        sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
+      }
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/portal_motion.js") {
-      const pmj = path.join(__dirname, "public", "portal_motion.js");
-      const js = fs.existsSync(pmj) ? fs.readFileSync(pmj) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "X-Content-Type-Options": "nosniff", "Content-Length": js.length });
-      return res.end(js);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_motion.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
+        sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
+      }
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/portal_motion.css") {
-      const pmc = path.join(__dirname, "public", "portal_motion.css");
-      const css = fs.existsSync(pmc) ? fs.readFileSync(pmc) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=300, must-revalidate", "X-Content-Type-Options": "nosniff", "Content-Length": css.length });
-      return res.end(css);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_motion.css"), "text/css; charset=utf-8", "public, max-age=300, must-revalidate")) {
+        sendCompressed(req, res, 200, "text/css; charset=utf-8", "");
+      }
+      return;
     }
 
     if (req.method === "GET" && (u.pathname === "/pdfjs/pdf.min.mjs" || u.pathname === "/pdfjs/pdf.worker.min.mjs")) {
       const fn = u.pathname.endsWith("worker.min.mjs") ? "pdf.worker.min.mjs" : "pdf.min.mjs";
       const fp = path.join(__dirname, "public", "pdfjs", fn);
-      if (!fs.existsSync(fp)) return sendJson(res, 404, { ok: false, error: "PDF module not found" });
-      const buf = fs.readFileSync(fp);
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=86400", "Content-Length": buf.length });
-      return res.end(buf);
+      if (!sendStaticFile(req, res, fp, "application/javascript; charset=utf-8", "public, max-age=86400")) {
+        return sendJson(res, 404, { ok: false, error: "PDF module not found" });
+      }
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/portal_v63_orders.js") {
-      const p63 = path.join(__dirname, "public", "portal_v63_orders.js");
-      const js = fs.existsSync(p63) ? fs.readFileSync(p63) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": js.length });
-      return res.end(js);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "portal_v63_orders.js"), "application/javascript; charset=utf-8", "public, max-age=300, must-revalidate")) {
+        sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
+      }
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/jsQR.min.js") {
-      const pj = path.join(__dirname, "public", "jsQR.min.js");
-      const js = fs.existsSync(pj) ? fs.readFileSync(pj) : Buffer.from("");
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=86400", "Content-Length": js.length });
-      return res.end(js);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "jsQR.min.js"), "application/javascript; charset=utf-8", "public, max-age=86400")) {
+        sendCompressed(req, res, 200, "application/javascript; charset=utf-8", "");
+      }
+      return;
     }
 
     if (req.method === "POST" && u.pathname === "/api/decode-aadhaar-qr") {
@@ -2650,45 +3394,36 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && u.pathname === "/manifest.json") {
-      const mf = fs.readFileSync(path.join(__dirname, "public", "manifest.json"));
-      res.writeHead(200, { "Content-Type": "application/manifest+json; charset=utf-8", "Content-Length": mf.length });
-      return res.end(mf);
+      return sendStaticFile(req, res, path.join(__dirname, "public", "manifest.json"), "application/manifest+json; charset=utf-8", "public, max-age=3600");
     }
 
     if (req.method === "GET" && u.pathname === "/sw.js") {
-      const sw = fs.readFileSync(path.join(__dirname, "public", "sw.js"));
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Content-Length": sw.length });
-      return res.end(sw);
+      return sendStaticFile(req, res, path.join(__dirname, "public", "sw.js"), "application/javascript; charset=utf-8", "no-cache, must-revalidate");
     }
 
     if (req.method === "GET" && u.pathname === "/icon.svg") {
-      const ic = fs.readFileSync(path.join(__dirname, "public", "icon.svg"));
-      res.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8", "Content-Length": ic.length });
-      return res.end(ic);
+      return sendStaticFile(req, res, path.join(__dirname, "public", "icon.svg"), "image/svg+xml; charset=utf-8", "public, max-age=86400");
     }
 
     if (req.method === "GET" && u.pathname === "/og-banner.png") {
-      const p = path.join(__dirname, "public", "og-banner.png");
-      if (!fs.existsSync(p)) return sendJson(res, 404, { ok: false });
-      const png = fs.readFileSync(p);
-      res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "Content-Length": png.length });
-      return res.end(png);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "og-banner.png"), "image/png", "public, max-age=86400")) {
+        return sendJson(res, 404, { ok: false });
+      }
+      return;
     }
 
     if (req.method === "GET" && (u.pathname === "/agent" || u.pathname === "/agent.html")) {
-      const aPath = path.join(__dirname, "public", "agent.html");
-      if (!fs.existsSync(aPath)) return sendJson(res, 404, { ok: false, error: "agent.html missing" });
-      const html = fs.readFileSync(aPath);
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length });
-      return res.end(html);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "agent.html"), "text/html; charset=utf-8", "no-cache, must-revalidate")) {
+        return sendJson(res, 404, { ok: false, error: "agent.html missing" });
+      }
+      return;
     }
 
     if (req.method === "GET" && (u.pathname === "/display" || u.pathname === "/display.html")) {
-      const dPath = path.join(__dirname, "public", "display.html");
-      if (!fs.existsSync(dPath)) return sendJson(res, 404, { ok: false, error: "display.html missing" });
-      const html = fs.readFileSync(dPath);
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length });
-      return res.end(html);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "display.html"), "text/html; charset=utf-8", "public, max-age=60, must-revalidate")) {
+        return sendJson(res, 404, { ok: false, error: "display.html missing" });
+      }
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/api/display") {
@@ -2745,17 +3480,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && (u.pathname === "/admin" || u.pathname === "/admin.html")) {
-      const adminPath = path.join(__dirname, "public", "admin.html");
-      if (!fs.existsSync(adminPath)) return sendJson(res, 404, { ok: false, error: "admin.html missing" });
-      const html = fs.readFileSync(adminPath);
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": html.length, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "strict-origin-when-cross-origin" });
-      return res.end(html);
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "admin.html"), "text/html; charset=utf-8", "no-cache, must-revalidate")) {
+        return sendJson(res, 404, { ok: false, error: "admin.html missing" });
+      }
+      return;
     }
 
     if (req.method === "GET" && u.pathname === "/mh-geo.json") {
-      const geo = fs.readFileSync(path.join(__dirname, "public", "mh_geo.json"));
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Content-Length": geo.length });
-      return res.end(geo);
+      return sendStaticFile(req, res, path.join(__dirname, "public", "mh_geo.json"), "application/json; charset=utf-8", "public, max-age=86400");
     }
 
     if (req.method === "GET" && u.pathname === "/mh-villages.json") {
@@ -2806,7 +3538,7 @@ const server = http.createServer(async (req, res) => {
         hiddenIds: Array.isArray(DB.hiddenIds) ? DB.hiddenIds : [],
         serviceOverrides: (DB.serviceOverrides && typeof DB.serviceOverrides === "object") ? DB.serviceOverrides : {},
         cards: getEffectiveCards()
-      });
+      }, { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" });
     }
 
     if (req.method === "POST" && u.pathname === "/api/feedback") {
@@ -2841,17 +3573,31 @@ const server = http.createServer(async (req, res) => {
       const savedPin = (ordMob.length === 10 && DB.trackPins) ? String(DB.trackPins[ordMob] || "") : "";
       const agCodeArg = String(body.agentCode || "").trim().toUpperCase();
       const agPinArg = String(body.agentPin || "").trim();
+      const bearerAg = extractBearerToken(req);
       let okAgent = false;
-      if (agCodeArg && agPinArg) {
+      if (bearerAg) {
+        const av = verifyAuthAccessToken(bearerAg);
+        if (!av.ok) {
+          return sendJson(res, 401, { ok: false, code: av.code || "UNAUTHENTICATED", error: av.expired ? "एजंट सत्र संपले — कृपया पुन्हा लॉगिन करा." : "अवैध एजंट टोकन." });
+        }
+        if (av.payload.role !== "agent" || String(ord.agentCode || "").toUpperCase() !== String(av.payload.sub || "").toUpperCase()) {
+          return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "ही ऑर्डर दुसऱ्या एजंट/खात्याची आहे (Forbidden)." });
+        }
+        okAgent = true;
+      } else if (agCodeArg && agPinArg) {
         const agRlKey = `agresub:${getClientIp(req)}:${agCodeArg}`;
         const agRl = checkAuthRateLimit(agRlKey, 8);
         if (!agRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा एजंट PIN! ${agRl.mins} मिनिटांनी प्रयत्न करा.` });
         const agObj = Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCodeArg) : null;
-        if (agObj && safeEqualStr(String(agObj.pin || ""), agPinArg) && String(ord.agentCode || "").toUpperCase() === agCodeArg) {
-          okAgent = true;
+        if (agObj && safeEqualStr(String(agObj.pin || ""), agPinArg)) {
           clearAuthFail(agRlKey);
+          if (String(ord.agentCode || "").toUpperCase() !== agCodeArg) {
+            return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "ही ऑर्डर दुसऱ्या एजंट/खात्याची आहे (Forbidden)." });
+          }
+          okAgent = true;
         } else {
           recordAuthFail(agRlKey);
+          return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "अवैध एजंट PIN." });
         }
       }
       const qRaw = String(body.q || "").trim().toUpperCase().replace(/^#/, "");
@@ -2925,6 +3671,78 @@ const server = http.createServer(async (req, res) => {
       await saveDb();
       notifyOwnerText(`Resubmit #${ord.token}`, `🔁 ग्राहकाने पुन्हा कागदपत्र/माहिती पाठवली! #${ord.token}\nनाव: ${ord.customerName} (${ord.mobile})\nसेवा: ${ord.cardLabel}\nटीप: ${ord.statusNote}`).catch(() => {});
       return sendJson(res, 200, { ok: true, resubmittedAt: ord.resubmittedAt });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/deep-link/resolve") {
+      const kind = String(u.searchParams.get("kind") || "").trim().toLowerCase();
+      const target = String(u.searchParams.get("target") || "").trim().slice(0, 64);
+      const q = String(u.searchParams.get("q") || target).trim().toUpperCase().replace(/^#/, "");
+      const pinParam = String(u.searchParams.get("pin") || "").trim();
+      const unavail = () => sendJson(res, 404, {
+        ok: false,
+        unavailable: true,
+        code: "CONTENT_UNAVAILABLE",
+        error: "ही माहिती सध्या उपलब्ध नाही (कदाचित ती काढली असेल, मुदत संपली असेल किंवा ती पाहण्याची परवानगी नसेल)."
+      });
+
+      if (kind === "service") {
+        if (!/^[a-z0-9_]{2,32}$/i.test(target)) return unavail();
+        const card = getEffectiveCards().find((c) => c && c.id === target);
+        if (!card) return unavail();
+        return sendJson(res, 200, { ok: true, kind: "service", target: card.id, label: card.lbl });
+      }
+
+      if (kind === "admin_tab") {
+        if (!requireShopPin(req, res)) return;
+        const allowed = new Set(["orders", "rep", "cfg"]);
+        if (!allowed.has(target)) return unavail();
+        return sendJson(res, 200, { ok: true, kind: "admin_tab", target });
+      }
+
+      if (kind === "admin_order") {
+        if (!requireShopPin(req, res)) return;
+        if (!/^[A-Za-z0-9_.-]{2,48}$/.test(target)) return unavail();
+        const ord = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])].find((o) =>
+          o && (String(o.id || "") === target || String(o.token || "").toUpperCase() === target.toUpperCase())
+        );
+        if (!ord) return unavail();
+        return sendJson(res, 200, { ok: true, kind: "admin_order", id: ord.id, token: ord.token, status: ord.status });
+      }
+
+      if (kind === "agent_order") {
+        const bearer = extractBearerToken(req);
+        if (!bearer) return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "एजंट लॉगिन आवश्यक आहे." });
+        const av = verifyAuthAccessToken(bearer);
+        if (!av.ok) return sendJson(res, 401, { ok: false, code: av.code || "UNAUTHENTICATED", error: "एजंट सत्र संपले." });
+        if (av.payload.role !== "agent") return unavail();
+        if (!/^[A-Za-z0-9_.-]{2,48}$/.test(target)) return unavail();
+        const agSub = String(av.payload.sub || "").toUpperCase();
+        const ord = ORDERS.find((o) =>
+          o && (String(o.id || "") === target || String(o.token || "").toUpperCase() === target.toUpperCase())
+        );
+        // Never leak existence of orders belonging to another agent or deleted orders!
+        if (!ord || String(ord.agentCode || "").toUpperCase() !== agSub) return unavail();
+        return sendJson(res, 200, { ok: true, kind: "agent_order", id: ord.id, token: ord.token, status: ord.status });
+      }
+
+      if (kind === "track") {
+        if (!/^(?:WEB-[A-Z0-9]{3,14}|[6-9]\d{9}|web_[0-9_]{6,28})$/i.test(q)) return unavail();
+        const digits = q.replace(/\D/g, "").slice(-10);
+        const isFullTok = q.startsWith("WEB-");
+        const pool = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])];
+        const ord = pool.find((o) =>
+          o && ((isFullTok && String(o.token || "").toUpperCase() === q) || (digits.length === 10 && String(o.mobile || "").endsWith(digits)) || String(o.id || "") === q)
+        );
+        if (!ord) return unavail();
+        const m10 = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+        const savedPin = (m10.length === 10 && DB.trackPins) ? String(DB.trackPins[m10] || "") : "";
+        if (savedPin && (!pinParam || !safeEqualStr(savedPin, pinParam))) {
+          return sendJson(res, 200, { ok: true, kind: "track", pinRequired: true, target: ord.token });
+        }
+        return sendJson(res, 200, { ok: true, kind: "track", id: ord.id, token: ord.token, status: ord.status });
+      }
+
+      return unavail();
     }
 
     if (req.method === "GET" && u.pathname === "/api/track") {
@@ -3010,7 +3828,8 @@ const server = http.createServer(async (req, res) => {
         statusNote: o.statusNote || "",
         ts: o.ts,
         hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl),
-        readyFileName: o.readyFile?.name || ""
+        readyFileName: o.readyFile?.name || "",
+        mediaUrls: buildSignedOrderMediaUrls(o, "customer", o.token || mobForLoy || "")
       }));
       const loyaltyBonus = (mobForLoy.length === 10 && DB.loyaltyPoints) ? (Number(DB.loyaltyPoints[mobForLoy]) || 0) : 0;
       const vaultCount = (mobForLoy.length === 10 && DB.vault && Array.isArray(DB.vault[mobForLoy])) ? DB.vault[mobForLoy].length : 0;
@@ -3240,11 +4059,65 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, baseRate: calc.baseRate, discount: calc.discount, loyaltyUsed: calc.loyaltyUsed, finalRate: calc.finalRate, couponCode: calc.couponCode });
     }
 
+    if (req.method === "POST" && u.pathname === "/api/media/refresh") {
+      const body = await readJsonBody(req, 16 * 1024);
+      const id = String(body.id || "").trim();
+      const kind = String(body.kind || "ready").trim();
+      const allO = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])];
+      const ord = allO.find((o) => o.id === id);
+      if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही." });
+      const targetFile = kind === "proof" ? ord?.submissionProof : (kind === "challan" ? ord?.govtChallan : ord?.readyFile);
+      if (!targetFile || !targetFile.dataUrl) return sendJson(res, 404, { ok: false, error: "तयार फाईल अद्याप उपलब्ध नाही." });
+      if (kind === "ready" && Number(ord.dueAmt) > 0) {
+        return sendJson(res, 402, { ok: false, dueAmt: Number(ord.dueAmt), error: `⚠️ PDF डाउनलोड करण्यासाठी बाकी रक्कम ₹${Number(ord.dueAmt)} भरा.` });
+      }
+      let grantedRole = "";
+      let grantedSub = "";
+      const bearer = extractBearerToken(req);
+      if (bearer) {
+        const av = verifyAuthAccessToken(bearer);
+        if (!av.ok) return sendJson(res, 401, { ok: false, code: av.code || "UNAUTHENTICATED", error: av.expired ? "सत्र संपले — कृपया पुन्हा लॉगिन करा." : "अवैध टोकन." });
+        if (av.payload.role === "admin") {
+          grantedRole = "admin"; grantedSub = "admin";
+        } else if (av.payload.role === "agent") {
+          if (String(ord.agentCode || "").toUpperCase() !== String(av.payload.sub || "").toUpperCase()) {
+            return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "ही फाईल दुसऱ्या एजंटच्या ऑर्डरची आहे (Forbidden)." });
+          }
+          grantedRole = "agent"; grantedSub = String(av.payload.sub || "").toUpperCase();
+        }
+      } else {
+        const q = String(body.q || "").trim().toUpperCase().replace(/^#/, "");
+        const pinParam = String(body.pin || "").trim();
+        const digits = q.replace(/\D/g, "").slice(-10);
+        const m10 = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+        const savedPin = (m10.length === 10 && DB.trackPins) ? String(DB.trackPins[m10] || "") : "";
+        const dlRlKey = `dl:${getClientIp(req)}:${m10 || ord.id}`;
+        if (savedPin) {
+          const rl = checkAuthRateLimit(dlRlKey, 8);
+          if (!rl.ok) return sendJson(res, 429, { ok: false, retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+        }
+        const okCust = (q && String(ord.token || "").toUpperCase() === q) || (digits.length === 10 && String(ord.mobile || "").endsWith(digits));
+        if (!okCust) return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "पडताळणी आवश्यक आहे — कृपया पुन्हा लॉगिन/ट्रॅक करा." });
+        if (savedPin && (!pinParam || !safeEqualStr(savedPin, pinParam))) {
+          if (pinParam) recordAuthFail(dlRlKey);
+          return sendJson(res, 403, { ok: false, code: "PIN_REQUIRED", error: "डाउनलोड पडताळणी जुळली नाही." });
+        }
+        if (savedPin) clearAuthFail(dlRlKey);
+        grantedRole = "customer"; grantedSub = ord.token || m10 || "";
+      }
+      const signedUrl = signMediaUrl(ord.id, kind, grantedRole, grantedSub);
+      return sendJson(res, 200, { ok: true, url: signedUrl, expiresIn: Math.ceil(getMediaUrlTtlMs() / 1000) });
+    }
+
     if (req.method === "GET" && u.pathname === "/api/order-result") {
       const id = String(u.searchParams.get("id") || "");
       const kind = String(u.searchParams.get("kind") || "ready");
       const q = String(u.searchParams.get("q") || "").trim().toUpperCase().replace(/^#/, "");
       const pinParam = String(u.searchParams.get("pin") || "").trim();
+      const sigParam = String(u.searchParams.get("sig") || "").trim();
+      const expParam = String(u.searchParams.get("exp") || "").trim();
+      const roleParam = String(u.searchParams.get("role") || "").trim();
+      const subParam = String(u.searchParams.get("sub") || "").trim();
       const digits = q.replace(/\D/g, "").slice(-10);
       const allO = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])];
       const ord = allO.find((o) => o.id === id);
@@ -3255,19 +4128,48 @@ const server = http.createServer(async (req, res) => {
       if (kind === "ready" && Number(ord.dueAmt) > 0) {
         return sendJson(res, 402, { ok: false, dueAmt: Number(ord.dueAmt), error: `⚠️ PDF डाउनलोड करण्यासाठी बाकी रक्कम ₹${Number(ord.dueAmt)} भरा.` });
       }
-      const m10 = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
-      const savedPin = (m10.length === 10 && DB.trackPins) ? String(DB.trackPins[m10] || "") : "";
-      const dlRlKey = `dl:${getClientIp(req)}:${m10 || ord.id}`;
-      if (savedPin) {
-        const rl = checkAuthRateLimit(dlRlKey, 8);
-        if (!rl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+      let authorized = false;
+      const bearer = extractBearerToken(req);
+      if (sigParam || expParam) {
+        const sv = verifyMediaSignature(ord.id, kind, roleParam, subParam, expParam, sigParam);
+        if (!sv.ok) {
+          return sendJson(res, sv.expired ? 401 : 403, {
+            ok: false,
+            expired: !!sv.expired,
+            code: sv.code,
+            error: sv.expired ? "मीडिया लिंकची मुदत संपली — कृपया रिफ्रेश करा." : "अवैध मीडिया स्वाक्षरी."
+          });
+        }
+        const m10 = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+        const ownerOk = roleParam === "admin"
+          || (roleParam === "agent" && String(ord.agentCode || "").toUpperCase() === subParam.toUpperCase())
+          || (roleParam === "customer" && (String(ord.token || "").toUpperCase() === subParam.toUpperCase() || (m10 && subParam === m10)));
+        if (!ownerOk) return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "ही फाईल पाहण्याची परवानगी नाही." });
+        authorized = true;
+      } else if (bearer) {
+        const av = verifyAuthAccessToken(bearer);
+        if (!av.ok) return sendJson(res, 401, { ok: false, code: av.code || "UNAUTHENTICATED", error: av.expired ? "सत्र संपले." : "अवैध टोकन." });
+        if (av.payload.role === "admin" || (av.payload.role === "agent" && String(ord.agentCode || "").toUpperCase() === String(av.payload.sub || "").toUpperCase())) {
+          authorized = true;
+        } else {
+          return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "ही फाईल पाहण्याची परवानगी नाही (Forbidden)." });
+        }
       }
-      const okAuth = (q && String(ord.token || "").toUpperCase() === q) || (digits.length === 10 && String(ord.mobile || "").endsWith(digits));
-      if (!okAuth || (savedPin && !safeEqualStr(savedPin, pinParam))) {
-        if (savedPin && pinParam) recordAuthFail(dlRlKey);
-        return sendJson(res, 403, { ok: false, error: "डाउनलोड पडताळणी जुळली नाही." });
+      if (!authorized) {
+        const m10 = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
+        const savedPin = (m10.length === 10 && DB.trackPins) ? String(DB.trackPins[m10] || "") : "";
+        const dlRlKey = `dl:${getClientIp(req)}:${m10 || ord.id}`;
+        if (savedPin) {
+          const rl = checkAuthRateLimit(dlRlKey, 8);
+          if (!rl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+        }
+        const okAuth = (q && String(ord.token || "").toUpperCase() === q) || (digits.length === 10 && String(ord.mobile || "").endsWith(digits));
+        if (!okAuth || (savedPin && !safeEqualStr(savedPin, pinParam))) {
+          if (savedPin && pinParam) recordAuthFail(dlRlKey);
+          return sendJson(res, 403, { ok: false, error: "डाउनलोड पडताळणी जुळली नाही." });
+        }
+        if (savedPin) clearAuthFail(dlRlKey);
       }
-      if (savedPin) clearAuthFail(dlRlKey);
       const b64Part = String(targetFile.dataUrl).split(",")[1] || "";
       const buf = Buffer.from(b64Part, "base64");
       const safeName = sanitizeDlFilename(ord, targetFile.name, targetFile.mime);
@@ -3276,6 +4178,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {
         "Content-Type": safeMime,
         "Content-Disposition": `attachment; filename="${safeName}"`,
+        "Cache-Control": "private, no-store, no-cache, must-revalidate",
         "X-Content-Type-Options": "nosniff",
         "Content-Length": buf.length
       });
@@ -3287,58 +4190,201 @@ const server = http.createServer(async (req, res) => {
       const ord = ORDERS.find((o) => o.id === body.id);
       if (!ord || !(Number(ord.dueAmt) > 0)) return sendJson(res, 404, { ok: false, error: "कोणतीही बाकी रक्कम प्रलंबित नाही." });
       const amt = Number(ord.dueAmt);
-      const payCheck = await verifyIncomingOrderPayment(body, amt, getRzpCreds());
-      if (!payCheck.ok) return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error });
-      if (payCheck.matchedRx) payCheck.matchedRx.usedByOrder = `${ord.token}_DUE`;
-      ord.dueAmt = 0;
-      if (payCheck.utrClean) ord.dueUtr = payCheck.utrClean;
-      ord.statusNote = `✅ बाकी रक्कम ₹${amt} जमा — PDF डाउनलोड अनलॉक!`;
-      appendAudit(ord, "Customer", `बाकी रक्कम ₹${amt} भरली (${payCheck.payMethod})`);
-      await saveDb();
-      notifyOwnerText(`Due Cleared #${ord.token}`, `🔓 बाकी रक्कम ₹${amt} जमा! #${ord.token} PDF अनलॉक झाले.`).catch(() => {});
-      return sendJson(res, 200, { ok: true, cleared: amt });
+      const dueIdemKey = String(body.clientOrderId || req.headers["x-idempotency-key"] || "").trim();
+      const idem = claimIdempotencyKey(dueIdemKey, { kind: "due", customer: ord.mobile || "", orderRef: ord.id, amount: amt, currency: "INR" });
+      if (!idem.ok) {
+        if (idem.conflict) return sendJson(res, 422, { ok: false, conflict: true, error: "बाकी रक्कम तपशील जुळत नाही." });
+        return sendJson(res, 409, { ok: false, duplicate: true, idempotentReplay: idem.existing?.state === "done", token: ord.token, cleared: amt, error: "बाकी रक्कम आधीच जमा झाली आहे." });
+      }
+      try {
+        const payCheck = await verifyIncomingOrderPayment(body, amt, getRzpCreds());
+        if (!payCheck.ok) { finishIdempotencyKey(idem.key, false); return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error }); }
+        if (payCheck.matchedRx) payCheck.matchedRx.usedByOrder = `${ord.token}_DUE`;
+        ord.dueAmt = 0;
+        if (payCheck.utrClean) ord.dueUtr = payCheck.utrClean;
+        applyMonotonicPayState(ord, payCheck.paymentStatus || (payCheck.razorpayVerified ? "captured" : "pending_verification"));
+        ord.statusNote = `✅ बाकी रक्कम ₹${amt} जमा — PDF डाउनलोड अनलॉक!`;
+        appendAudit(ord, "Customer", `बाकी रक्कम ₹${amt} भरली (${payCheck.payMethod})`);
+        finishIdempotencyKey(idem.key, true, ord.token, { bindingHash: idem.bindingHash, orderId: ord.id, paymentStatus: ord.paymentStatus || "" });
+        await saveDb();
+        notifyOwnerText(`Due Cleared #${ord.token}`, `🔓 बाकी रक्कम ₹${amt} जमा! #${ord.token} PDF अनलॉक झाले.`).catch(() => {});
+        return sendJson(res, 200, { ok: true, cleared: amt, paymentStatus: ord.paymentStatus || "captured" });
+      } catch (e) {
+        finishIdempotencyKey(idem.key, false);
+        throw e;
+      }
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/checkout/reconcile") {
+      const clientOrderId = String(u.searchParams.get("clientOrderId") || "").trim().slice(0, 80);
+      const qOrderId = String(u.searchParams.get("orderId") || "").trim().slice(0, 80);
+      const qPayId = String(u.searchParams.get("paymentId") || "").trim().slice(0, 80);
+      const rec = (clientOrderId && DB.rzpCheckouts?.[clientOrderId])
+        || (qOrderId && Object.values(DB.rzpCheckouts || {}).find((x) => x && x.rzpOrderId === qOrderId))
+        || null;
+      const rzpOrderId = qOrderId || rec?.rzpOrderId || "";
+      const existingOrd = ORDERS.find((o) =>
+        (clientOrderId && o.clientOrderId === clientOrderId)
+        || (rzpOrderId && o.razorpayOrderId === rzpOrderId)
+        || (qPayId && o.razorpayPaymentId === qPayId)
+      );
+      const idemRec = clientOrderId ? DB.idempotencyKeys?.[clientOrderId] : null;
+      const rzp = getRzpCreds();
+      let providerState = null;
+      if (rzp.enabled && rzpOrderId) {
+        providerState = await reconcileRzpOrderState(rzpOrderId);
+      } else if (rzp.enabled && qPayId) {
+        try {
+          const p = await rzpRequest("GET", `/v1/payments/${encodeURIComponent(qPayId)}`);
+          if (p && p.id) {
+            const st = String(p.status || "").toLowerCase();
+            if (existingOrd) applyMonotonicPayState(existingOrd, st);
+            providerState = {
+              ok: true,
+              rzpOrderId: p.order_id || rzpOrderId,
+              paymentId: p.id,
+              paymentStatus: st,
+              alreadyPaid: st === "captured"
+            };
+          }
+        } catch {}
+      }
+      if (providerState?.ok) await saveDb();
+      const candStates = [existingOrd?.paymentStatus, rec?.paymentStatus, providerState?.paymentStatus].filter(Boolean);
+      candStates.sort((a, b) => (PAY_STATE_RANK[String(b).toLowerCase()] || 0) - (PAY_STATE_RANK[String(a).toLowerCase()] || 0));
+      const mergedPayStatus = candStates[0] || "";
+      return sendJson(res, 200, {
+        ok: true,
+        found: !!(rec || existingOrd || providerState?.ok || idemRec),
+        rzpOrderId: providerState?.rzpOrderId || rzpOrderId || "",
+        paymentId: providerState?.paymentId || existingOrd?.razorpayPaymentId || rec?.paymentId || qPayId || "",
+        paymentStatus: mergedPayStatus,
+        alreadyPaid: !!(providerState?.alreadyPaid || mergedPayStatus === "captured"),
+        orderSubmitted: !!(existingOrd || (idemRec && idemRec.state === "done")),
+        token: existingOrd?.token || idemRec?.token || "",
+        orderId: existingOrd?.id || idemRec?.orderId || ""
+      });
     }
 
     if (req.method === "POST" && u.pathname === "/api/create-razorpay-order") {
       const body = await readJsonBody(req, 64 * 1024);
       const cardsNow = getEffectiveCards();
       let amt = 0;
+      let bindKind = "order";
+      let bindOrderRef = "";
+      let bindCustomer = String(body.buyerMobile || body.mobile || "").replace(/\D/g, "").slice(-10);
       if (body.dueOrderId) {
         const eo = ORDERS.find((x) => x.id === body.dueOrderId && Number(x.dueAmt) > 0);
         if (!eo) return sendJson(res, 404, { ok: false, error: "बाकी रक्कम सापडली नाही" });
         amt = Number(eo.dueAmt);
+        bindKind = "due"; bindOrderRef = eo.id; bindCustomer = bindCustomer || String(eo.mobile || "");
       } else if (body.extraOrderId) {
         const eo = ORDERS.find((x) => x.id === body.extraOrderId && Number(x.extraFeeReq) > 0);
         if (!eo) return sendJson(res, 404, { ok: false, error: "अतिरिक्त फी रिक्वेस्ट सापडली नाही" });
         amt = Number(eo.extraFeeReq);
+        bindKind = "extra"; bindOrderRef = eo.id; bindCustomer = bindCustomer || String(eo.mobile || "");
       } else if (Array.isArray(body.cartItems) && body.cartItems.length) {
         let baseTot = 0;
+        const refParts = [];
         for (const ci of body.cartItems.slice(0, 12)) {
           const c = cardsNow.find((x) => x.id === ci.cardType);
           if (!c) return sendJson(res, 400, { ok: false, error: "अवैध सेवा निवडली आहे." });
           const s = Array.isArray(c.subOpts) && ci.subOptId ? c.subOpts.find((x) => x.sid === ci.subOptId) : null;
           baseTot += Number((s && s.rate != null) ? s.rate : c.rate) || 0;
+          refParts.push(`${c.id}:${s ? s.sid : ""}`);
         }
-        amt = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, body.buyerMobile || "", baseTot).finalRate;
+        amt = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, bindCustomer, baseTot).finalRate;
+        bindKind = "cart"; bindOrderRef = refParts.join(",");
       } else if (body.cardType === "scan_print") {
         const spChk = validateScanPrintSpec(body.details?.printSpec);
         if (!spChk.ok) return sendJson(res, 400, { ok: false, error: spChk.error });
         amt = spChk.rate;
+        bindKind = "scan_print"; bindOrderRef = `scan_print:${amt}`;
       } else {
         const card = cardsNow.find((c) => c.id === body.cardType);
         if (!card) return sendJson(res, 400, { ok: false, error: "अवैध सेवा निवडली आहे." });
         const sub = Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
-        amt = computeOrderRateWithCoupon(card, sub, body.couponCode, body.buyerMobile || "", null, !!body.useLoyalty).finalRate;
+        amt = computeOrderRateWithCoupon(card, sub, body.couponCode, bindCustomer, null, !!body.useLoyalty).finalRate;
         if (body.isUrgent) amt += (Number(DB.meta.expressFee) || 20);
         if (body.advanceMode && amt >= 150) amt = Math.ceil(amt / 2);
+        bindOrderRef = `${card.id}:${sub ? sub.sid : ""}:${body.isUrgent ? 1 : 0}:${body.advanceMode ? 1 : 0}`;
       }
+      if (!Number.isFinite(amt) || amt <= 0) return sendJson(res, 400, { ok: false, error: "अवैध रक्कम (₹0 किंवा ऋण रक्कम स्वीकारली जात नाही)." });
       const rzp = getRzpCreds();
       if (!rzp.enabled) return sendJson(res, 200, { ok: true, manualMode: true, amount: amt });
-      const rzpOrder = await rzpRequest("POST", "/v1/orders", {
-        amount: amt * 100,
-        currency: "INR",
-        receipt: `pos_${Date.now()}`
-      });
+      const reqKey = String(body.clientOrderId || req.headers["x-idempotency-key"] || "").trim().slice(0, 80);
+      const bindingHash = computeCheckoutBindingHash({ kind: bindKind, customer: bindCustomer, orderRef: bindOrderRef, amount: amt, currency: "INR" });
+      if (!DB.rzpCheckouts || typeof DB.rzpCheckouts !== "object") DB.rzpCheckouts = {};
+      if (Object.keys(DB.rzpCheckouts).length > 400) {
+        const cut = Date.now() - 24 * 60 * 60 * 1000;
+        for (const [k, v] of Object.entries(DB.rzpCheckouts)) {
+          if (!v || Number(v.ts || 0) < cut) delete DB.rzpCheckouts[k];
+        }
+      }
+      const existingRec = reqKey ? DB.rzpCheckouts[reqKey] : null;
+      if (existingRec) {
+        if (existingRec.bindingHash && existingRec.bindingHash !== bindingHash) {
+          return sendJson(res, 422, { ok: false, conflict: true, error: "पेमेंट तपशील / रक्कम बदलली आहे. कृपया नवीन चेकआउट प्रयत्न सुरू करा." });
+        }
+        if (existingRec.inFlight) {
+          return sendJson(res, 409, { ok: false, inFlight: true, error: "पेमेंट प्रक्रिया सुरू आहे, कृपया थोडा वेळ थांबा." });
+        }
+        if (existingRec.rzpOrderId) {
+          const recon = await reconcileRzpOrderState(existingRec.rzpOrderId);
+          if (recon.ok && recon.alreadyPaid) {
+            await saveDb();
+            return sendJson(res, 200, {
+              ok: true, recovered: true, alreadyPaid: true,
+              orderId: existingRec.rzpOrderId, paymentId: recon.paymentId, paymentStatus: recon.paymentStatus,
+              amount: amt * 100, keyId: rzp.id
+            });
+          }
+          return sendJson(res, 200, {
+            ok: true, reused: true, orderId: existingRec.rzpOrderId,
+            amount: amt * 100, keyId: rzp.id
+          });
+        }
+      }
+      const detReceipt = reqKey
+        ? `pos_${crypto.createHash("sha256").update(reqKey).digest("hex").slice(0, 24)}`
+        : `pos_${Date.now()}`;
+      if (reqKey) {
+        DB.rzpCheckouts[reqKey] = {
+          key: reqKey, bindingHash, amount: amt, currency: "INR", receipt: detReceipt,
+          inFlight: true, paymentStatus: "created", ts: Date.now()
+        };
+      }
+      let rzpOrder = null;
+      try {
+        rzpOrder = await rzpRequest(
+          "POST",
+          "/v1/orders",
+          { amount: Math.round(amt * 100), currency: "INR", receipt: detReceipt },
+          reqKey ? { "X-Idempotency-Key": reqKey } : {}
+        );
+      } catch (err) {
+        // Ambiguous timeout / network drop: query provider by deterministic receipt before failing or creating a second order
+        if (err && (err.isTimeout || err.code === "ECONNRESET" || err.code === "ETIMEDOUT")) {
+          try {
+            const list = await rzpRequest("GET", `/v1/orders?receipt=${encodeURIComponent(detReceipt)}&count=1`);
+            const found = Array.isArray(list?.items) ? list.items[0] : null;
+            if (found && found.id) {
+              rzpOrder = found;
+            }
+          } catch {}
+        }
+        if (!rzpOrder || !rzpOrder.id) {
+          if (reqKey && DB.rzpCheckouts[reqKey]) DB.rzpCheckouts[reqKey].inFlight = false;
+          return sendJson(res, 504, {
+            ok: false,
+            ambiguousTimeout: true,
+            clientOrderId: reqKey,
+            error: "पेमेंट गेटवे प्रतिसाद विलंबाने आला. कृपया 'Verify / Retry' दाबून विद्यमान पेमेंट स्थिती तपासा."
+          });
+        }
+      } finally {
+        if (reqKey && DB.rzpCheckouts[reqKey]) DB.rzpCheckouts[reqKey].inFlight = false;
+      }
       if (rzpOrder && rzpOrder.id) {
         if (PENDING_RZP_ORDERS.size > 400) {
           const cutoff = Date.now() - 2 * 60 * 60 * 1000;
@@ -3346,37 +4392,34 @@ const server = http.createServer(async (req, res) => {
             if (v.ts < cutoff) PENDING_RZP_ORDERS.delete(k);
           }
         }
-        PENDING_RZP_ORDERS.set(String(rzpOrder.id), { amount: amt, ts: Date.now() });
+        PENDING_RZP_ORDERS.set(String(rzpOrder.id), { amount: amt, currency: "INR", ts: Date.now() });
+        if (reqKey && DB.rzpCheckouts[reqKey]) {
+          DB.rzpCheckouts[reqKey].rzpOrderId = String(rzpOrder.id);
+          await saveDb();
+        }
       }
       return sendJson(res, 200, {
-        ok: !!rzpOrder.id,
-        orderId: rzpOrder.id,
-        amount: rzpOrder.amount,
+        ok: !!(rzpOrder && rzpOrder.id),
+        orderId: rzpOrder?.id,
+        amount: rzpOrder?.amount,
         keyId: rzp.id,
-        error: rzpOrder.error?.description || ""
+        error: rzpOrder?.error?.description || ""
       });
     }
 
     if (req.method === "POST" && u.pathname === "/api/submit-order") {
       const body = await readJsonBody(req);
-      const idem = claimIdempotencyKey(body.clientOrderId);
-      if (!idem.ok) {
-        const tokTxt = idem.existing?.token ? ` (#${idem.existing.token})` : "";
-        return sendJson(res, 409, { ok: false, duplicate: true, token: idem.existing?.token || "", error: `ही ऑर्डर आधीच नोंदवली गेली आहे${tokTxt}.` });
-      }
-      const sendErr = (st, obj) => { finishIdempotencyKey(idem.key, false); return sendJson(res, st, obj); };
-      try {
       const isScanPrint = body.cardType === "scan_print";
       const cardsNow = getEffectiveCards();
       const card = isScanPrint
         ? { id: "scan_print", lbl: "🖨️ झटपट प्रिंट / झेरॉक्स", rate: Number(DB.meta.printBwRate) || 2 }
         : cardsNow.find((c) => c.id === body.cardType);
-      if (!card) return sendErr(400, { ok: false, error: "अवैध सेवा निवडली आहे." });
+      if (!card) return sendJson(res, 400, { ok: false, error: "अवैध सेवा निवडली आहे." });
       const sub = !isScanPrint && Array.isArray(card.subOpts) && body.subOptId ? card.subOpts.find((s) => s.sid === body.subOptId) : null;
       let effRate = 0, baseRate = 0, discount = 0, couponCode = "", calcRefMob = "", calcLoyaltyUsed = 0;
       if (isScanPrint) {
         const spChk = validateScanPrintSpec(body.details?.printSpec);
-        if (!spChk.ok) return sendErr(400, { ok: false, error: spChk.error });
+        if (!spChk.ok) return sendJson(res, 400, { ok: false, error: spChk.error });
         effRate = spChk.rate;
         baseRate = effRate;
       } else {
@@ -3392,38 +4435,68 @@ const server = http.createServer(async (req, res) => {
       const payAmtNow = advMode ? Math.ceil(effRate / 2) : effRate;
       const dueLater = (isScanPrint && body.payMethod === "cash_counter") ? effRate : (advMode ? (effRate - payAmtNow) : 0);
       const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
+      const reqIdemKey = String(body.clientOrderId || req.headers["x-idempotency-key"] || "").trim();
+      const idem = claimIdempotencyKey(reqIdemKey, {
+        kind: isScanPrint ? "scan_print" : "order",
+        customer: mob,
+        orderRef: `${card.id}:${sub ? sub.sid : ""}:${isUrg ? 1 : 0}:${advMode ? 1 : 0}`,
+        amount: payAmtNow,
+        currency: "INR"
+      });
+      if (!idem.ok) {
+        if (idem.conflict) {
+          return sendJson(res, 422, { ok: false, conflict: true, error: "ऑर्डर रक्कम किंवा ग्राहक तपशील जुन्या Idempotency Key शी जुळत नाही." });
+        }
+        const tokTxt = idem.existing?.token ? ` (#${idem.existing.token})` : "";
+        return sendJson(res, 409, {
+          ok: false,
+          duplicate: true,
+          idempotentReplay: idem.existing?.state === "done",
+          inProgress: idem.existing?.state === "pending",
+          token: idem.existing?.token || "",
+          id: idem.existing?.orderId || "",
+          paymentStatus: idem.existing?.paymentStatus || "",
+          error: `ही ऑर्डर आधीच नोंदवली गेली आहे${tokTxt}.`
+        });
+      }
+      const sendErr = (st, obj) => { finishIdempotencyKey(idem.key, false); return sendJson(res, st, obj); };
+      try {
       const mode = body.requestMode === "no_pdf" ? "no_pdf" : "pdf";
       const rawAtts = Array.isArray(body.attachments) ? body.attachments.slice(0, isScanPrint ? 10 : 8) : [];
       const atts = [];
       for (const a of rawAtts) {
         if (!a || !a.dataUrl) continue;
         const fv = validateUploadDataUrl(a.dataUrl, a.mime || "");
-        if (!fv.ok) return sendJson(res, 400, { ok: false, error: fv.error });
+        if (!fv.ok) return sendErr(400, { ok: false, error: fv.error });
         atts.push({ ...a, mime: fv.mime, name: String(a.name || "doc").slice(0, 80) });
       }
       if (body.dataUrl) {
         const dv = validateUploadDataUrl(body.dataUrl, body.mime || "");
-        if (!dv.ok) return sendJson(res, 400, { ok: false, error: dv.error });
+        if (!dv.ok) return sendErr(400, { ok: false, error: dv.error });
       }
       const firstDataUrl = body.dataUrl || (atts[0]?.dataUrl || "");
       const rzp = getRzpCreds();
       if (!body.customerName || mob.length !== 10 || (mode === "pdf" && !firstDataUrl)) {
-        return sendJson(res, 400, { ok: false, error: "नाव, १० अंकी WhatsApp क्र. व PDF/तपशील आवश्यक आहे." });
+        return sendErr(400, { ok: false, error: "नाव, १० अंकी WhatsApp क्र. व PDF/तपशील आवश्यक आहे." });
       }
       const payCheck = (isScanPrint && body.payMethod === "cash_counter")
-        ? { ok: true, razorpayVerified: false, upiAutoVerified: false, upiMismatchWarning: false, payMethod: "CounterCash", payProofUrl: "", payProofHash: "", utrClean: "", rzpPayId: "", matchedRx: null }
+        ? { ok: true, razorpayVerified: false, paymentStatus: "created", upiAutoVerified: false, upiMismatchWarning: false, payMethod: "CounterCash", payProofUrl: "", payProofHash: "", utrClean: "", rzpPayId: "", matchedRx: null }
         : await verifyIncomingOrderPayment(body, payAmtNow, rzp);
       if (!payCheck.ok) {
-        return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error });
+        return sendErr(payCheck.status || 400, { ok: false, error: payCheck.error });
       }
       const agCode = String(body.agentCode || "").trim().toUpperCase();
       const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
       const agentComm = agObj ? Math.round(effRate * ((Number(agObj.commissionPct) || 10) / 100)) : 0;
       const token = genWebToken();
       if (payCheck.matchedRx) payCheck.matchedRx.usedByOrder = token;
+      const payStatusNow = payCheck.paymentStatus || (payCheck.razorpayVerified ? "captured" : "pending_verification");
       const order = {
         id: "web_" + Date.now(),
         token,
+        clientOrderId: idem.key || "",
+        razorpayOrderId: String(body.razorpayOrderId || "").trim(),
+        paymentStatus: payStatusNow,
         requestMode: mode,
         cardType: card.id,
         subOptId: sub ? sub.sid : "",
@@ -3470,13 +4543,14 @@ const server = http.createServer(async (req, res) => {
       if (calcLoyaltyUsed > 0 && mob.length === 10 && DB.loyaltyPoints) {
         DB.loyaltyPoints[mob] = Math.max(0, (Number(DB.loyaltyPoints[mob]) || 0) - calcLoyaltyUsed);
       }
+      finishIdempotencyKey(idem.key, true, token, { bindingHash: idem.bindingHash, orderId: order.id, paymentStatus: order.paymentStatus });
+      if (idem.key && DB.rzpCheckouts?.[idem.key]) DB.rzpCheckouts[idem.key].submittedToken = token;
       await saveDb();
-      finishIdempotencyKey(idem.key, true, token);
       notifyOwnerWhatsApp(order).catch(() => {});
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(token)}` : `/track?q=${encodeURIComponent(token)}`;
       sendCustomerWa(mob, `नमस्कार ${order.customerName}, *${DB.meta.shop || SHOP_NAME}* कडे तुमचा *${order.cardLabel}* अर्ज (#${token}, ₹${order.rate}) नोंदवला गेला आहे ✅.\n🔍 थेट स्टेटस व PDF डाउनलोड लिंक:\n${trackUrl}`).catch(() => {});
-      return sendJson(res, 200, { ok: true, token, id: order.id });
+      return sendJson(res, 200, { ok: true, token, id: order.id, paymentStatus: order.paymentStatus });
       } catch (innerErr) {
         finishIdempotencyKey(idem.key, false);
         throw innerErr;
@@ -3485,43 +4559,68 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/submit-cart") {
       const body = await readJsonBody(req);
-      const idem = claimIdempotencyKey(body.clientOrderId);
-      if (!idem.ok) {
-        const tokTxt = idem.existing?.token ? ` (#${idem.existing.token})` : "";
-        return sendJson(res, 409, { ok: false, duplicate: true, token: idem.existing?.token || "", error: `ही कार्ट ऑर्डर आधीच नोंदवली गेली आहे${tokTxt}.` });
-      }
-      const sendCartErr = (st, obj) => { finishIdempotencyKey(idem.key, false); return sendJson(res, st, obj); };
-      try {
       const items = Array.isArray(body.items) ? body.items.slice(0, 12) : [];
-      if (!items.length) return sendCartErr(400, { ok: false, error: "कार्ट रिकामा आहे." });
+      if (!items.length) return sendJson(res, 400, { ok: false, error: "कार्ट रिकामा आहे." });
       const cardsNow = getEffectiveCards();
       let baseTot = 0;
+      const cartRefs = [];
       for (const it of items) {
         const c = cardsNow.find((x) => x.id === it.cardType);
         if (!c) return sendJson(res, 400, { ok: false, error: "कार्टमध्ये अवैध सेवा आहे." });
         const sb = Array.isArray(c.subOpts) && it.subOptId ? c.subOpts.find((x) => x.sid === it.subOptId) : null;
         baseTot += Number((sb && sb.rate != null) ? sb.rate : c.rate) || 0;
+        cartRefs.push(`${c.id}:${sb ? sb.sid : ""}`);
+      }
+      const firstCartMob = String(items[0]?.mobile || "").replace(/\D/g, "").slice(-10);
+      const calc = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, firstCartMob, baseTot);
+      const cartIdemKey = String(body.clientOrderId || req.headers["x-idempotency-key"] || "").trim();
+      const idem = claimIdempotencyKey(cartIdemKey, {
+        kind: "cart",
+        customer: firstCartMob,
+        orderRef: cartRefs.join(","),
+        amount: calc.finalRate,
+        currency: "INR"
+      });
+      if (!idem.ok) {
+        if (idem.conflict) {
+          return sendJson(res, 422, { ok: false, conflict: true, error: "कार्ट तपशील किंवा रक्कम Idempotency Key शी जुळत नाही." });
+        }
+        const tokTxt = idem.existing?.token ? ` (#${idem.existing.token})` : "";
+        return sendJson(res, 409, {
+          ok: false,
+          duplicate: true,
+          idempotentReplay: idem.existing?.state === "done",
+          inProgress: idem.existing?.state === "pending",
+          token: idem.existing?.token || "",
+          id: idem.existing?.orderId || "",
+          paymentStatus: idem.existing?.paymentStatus || "",
+          error: `ही कार्ट ऑर्डर आधीच नोंदवली गेली आहे${tokTxt}.`
+        });
+      }
+      const sendCartErr = (st, obj) => { finishIdempotencyKey(idem.key, false); return sendJson(res, st, obj); };
+      try {
+      for (const it of items) {
         if (it.dataUrl) {
           const dv = validateUploadDataUrl(it.dataUrl, it.mime || "");
-          if (!dv.ok) return sendJson(res, 400, { ok: false, error: dv.error });
+          if (!dv.ok) return sendCartErr(400, { ok: false, error: dv.error });
         }
         if (Array.isArray(it.attachments)) {
           for (const a of it.attachments.slice(0, 8)) {
             if (!a || !a.dataUrl) continue;
             const fv = validateUploadDataUrl(a.dataUrl, a.mime || "");
-            if (!fv.ok) return sendJson(res, 400, { ok: false, error: fv.error });
+            if (!fv.ok) return sendCartErr(400, { ok: false, error: fv.error });
           }
         }
       }
-      const calc = computeOrderRateWithCoupon(cardsNow[0], null, body.couponCode, items[0]?.mobile || "", baseTot);
       const rzp = getRzpCreds();
       const payCheck = await verifyIncomingOrderPayment(body, calc.finalRate, rzp);
       if (!payCheck.ok) {
-        return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error });
+        return sendCartErr(payCheck.status || 400, { ok: false, error: payCheck.error });
       }
       const agCode = String(body.agentCode || "").trim().toUpperCase();
       const agObj = agCode && Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCode) : null;
       const cartGroupId = "CART-" + Date.now();
+      const cartPayStatus = payCheck.paymentStatus || (payCheck.razorpayVerified ? "captured" : "pending_verification");
       const tokens = [];
       items.forEach((it, idx) => {
         const c = cardsNow.find((x) => x.id === it.cardType) || cardsNow[0];
@@ -3537,6 +4636,9 @@ const server = http.createServer(async (req, res) => {
         ORDERS.unshift({
           id: "web_" + Date.now() + "_" + idx,
           token,
+          clientOrderId: idem.key || "",
+          razorpayOrderId: String(body.razorpayOrderId || "").trim(),
+          paymentStatus: cartPayStatus,
           cartGroupId,
           requestMode: it.requestMode === "no_pdf" ? "no_pdf" : "pdf",
           cardType: c.id,
@@ -3580,31 +4682,81 @@ const server = http.createServer(async (req, res) => {
       if (calc.loyaltyUsed > 0 && firstMob.length === 10 && DB.loyaltyPoints) {
         DB.loyaltyPoints[firstMob] = Math.max(0, (Number(DB.loyaltyPoints[firstMob]) || 0) - calc.loyaltyUsed);
       }
+      finishIdempotencyKey(idem.key, true, tokens[0] || "", { bindingHash: idem.bindingHash, orderId: cartGroupId, paymentStatus: cartPayStatus });
+      if (idem.key && DB.rzpCheckouts?.[idem.key]) DB.rzpCheckouts[idem.key].submittedToken = tokens[0] || "";
       await saveDb();
-      finishIdempotencyKey(idem.key, true, tokens[0] || "");
       notifyOwnerText(`Cart Order ${tokens.join(", ")}`, `🛒 नवीन कार्ट ऑर्डर (${tokens.length} सेवा, ₹${calc.finalRate})!\nटोकन: ${tokens.join(", ")}\nग्राहक: ${items[0]?.customerName} (${items[0]?.mobile})`).catch(() => {});
-      return sendJson(res, 200, { ok: true, tokens, token: tokens[0], cartGroupId });
+      return sendJson(res, 200, { ok: true, tokens, token: tokens[0], cartGroupId, paymentStatus: cartPayStatus });
       } catch (innerErr) {
         finishIdempotencyKey(idem.key, false);
         throw innerErr;
       }
     }
 
-    if (req.method === "POST" && u.pathname === "/api/agent/login") {
+    if (req.method === "POST" && u.pathname === "/api/admin/session") {
       const body = await readJsonBody(req, 16 * 1024);
-      const code = String(body.code || "").trim().toUpperCase();
-      const pin = String(body.pin || "").trim();
-      const agRlKey = `ag:${getClientIp(req)}:${code}`;
-      const rl = checkAuthRateLimit(agRlKey, 6);
-      if (!rl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा एजंट PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
-      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code && safeEqualStr(String(a.pin || ""), pin));
-      if (!ag) {
-        recordAuthFail(agRlKey);
-        return sendJson(res, 401, { ok: false, error: "अवैध एजंट कोड किंवा PIN!" });
+      const pin = String(body.pin || req.headers["x-shop-pin"] || "").trim();
+      const rlKey = `pin:${getClientIp(req)}`;
+      const rl = checkAuthRateLimit(rlKey, 6);
+      if (!rl.ok) {
+        return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा PIN! कृपया ${rl.mins} मिनिटांनी पुन्हा प्रयत्न करा.` });
       }
-      clearAuthFail(agRlKey);
-      const mine = ORDERS.filter((o) => String(o.agentCode || "").toUpperCase() === code).slice(0, 60);
-      const payouts = (Array.isArray(DB.agentPayouts) ? DB.agentPayouts : []).filter((p) => p.code === code);
+      if (!pin || !safeEqualStr(pin, SHOP_PIN)) {
+        recordAuthFail(rlKey);
+        return sendJson(res, 401, { ok: false, code: "INVALID_PIN", error: "चुकीचा Shop PIN!" });
+      }
+      clearAuthFail(rlKey);
+      const pv = pinDigest(SHOP_PIN);
+      const acc = signAuthAccessToken("admin", "admin", pv);
+      const ref = createRefreshSession("admin", "admin", pv);
+      await saveDb();
+      return sendJson(res, 200, {
+        ok: true,
+        accessToken: acc.token,
+        expiresIn: acc.expiresIn,
+        exp: acc.exp,
+        role: "admin",
+        subject: "admin",
+        defaultPinWarning: SHOP_PIN === "4321"
+      }, { "Set-Cookie": buildRefreshCookie(req, "parth_admin_rt", ref.cookieVal, ref.maxAgeSec) });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/session/refresh") {
+      const cookies = parseCookies(req);
+      const rot = rotateRefreshSession(cookies.parth_admin_rt || "", "admin");
+      if (!rot.ok) {
+        await saveDb();
+        return sendJson(res, 401, {
+          ok: false,
+          code: rot.code || "UNAUTHENTICATED",
+          error: "Admin सत्र संपले किंवा अवैध आहे — कृपया पुन्हा लॉगिन करा."
+        }, { "Set-Cookie": buildRefreshCookie(req, "parth_admin_rt", "", 0) });
+      }
+      const acc = signAuthAccessToken("admin", "admin", rot.pinVer);
+      await saveDb();
+      return sendJson(res, 200, {
+        ok: true,
+        accessToken: acc.token,
+        expiresIn: acc.expiresIn,
+        exp: acc.exp,
+        role: "admin",
+        subject: "admin"
+      }, { "Set-Cookie": buildRefreshCookie(req, "parth_admin_rt", rot.cookieVal, rot.maxAgeSec) });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/logout") {
+      const cookies = parseCookies(req);
+      if (cookies.parth_admin_rt) {
+        revokeRefreshSession(cookies.parth_admin_rt);
+        await saveDb();
+      }
+      return sendJson(res, 200, { ok: true }, { "Set-Cookie": buildRefreshCookie(req, "parth_admin_rt", "", 0) });
+    }
+
+    const buildAgentPortalData = (ag) => {
+      const agCode = String(ag.code || "").toUpperCase();
+      const mine = ORDERS.filter((o) => String(o.agentCode || "").toUpperCase() === agCode).slice(0, 60);
+      const payouts = (Array.isArray(DB.agentPayouts) ? DB.agentPayouts : []).filter((p) => p.code === agCode);
       const paidOut = payouts.reduce((s, p) => s + (Number(p.amount) || 0), 0);
       const commEarned = mine.filter((o) => o.status !== "Rejected").reduce((s, o) => s + (Number(o.agentComm) || Math.round((Number(o.rate) || 0) * ((Number(ag.commissionPct) || 10) / 100))), 0);
       const stats = {
@@ -3615,8 +4767,7 @@ const server = http.createServer(async (req, res) => {
         paidOut: Math.round(paidOut),
         pendingPayout: Math.max(0, Math.round(commEarned - paidOut))
       };
-      return sendJson(res, 200, {
-        ok: true,
+      return {
         agent: { code: ag.code, name: ag.name, mobile: ag.mobile, commissionPct: ag.commissionPct || 10 },
         shop: DB.meta.shop || SHOP_NAME,
         stats,
@@ -3624,9 +4775,95 @@ const server = http.createServer(async (req, res) => {
         orders: mine.map((o) => ({
           id: o.id, token: o.token, cardLabel: o.cardLabel, rate: o.rate,
           customerName: o.customerName, mobile: o.mobile, status: o.status, statusNote: o.statusNote || "",
-          agentComm: o.agentComm || 0, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl), ts: o.ts
+          agentComm: o.agentComm || 0, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl),
+          mediaUrls: buildSignedOrderMediaUrls(o, "agent", agCode), ts: o.ts
         }))
-      });
+      };
+    };
+
+    if (req.method === "GET" && u.pathname === "/api/agent/orders") {
+      const bearer = extractBearerToken(req);
+      if (!bearer) return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "एजंट लॉगिन आवश्यक आहे." });
+      const av = verifyAuthAccessToken(bearer);
+      if (!av.ok) return sendJson(res, 401, { ok: false, code: av.code || "UNAUTHENTICATED", error: av.expired ? "एजंट सत्र संपले." : "अवैध टोकन." });
+      if (av.payload.role !== "agent") return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "फक्त एजंट खात्यासाठी (Forbidden)." });
+      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === String(av.payload.sub || "").toUpperCase());
+      if (!ag) return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "एजंट खाते सापडले नाही." });
+      return sendJson(res, 200, { ok: true, role: "agent", subject: ag.code, ...buildAgentPortalData(ag) });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/agent/session/refresh") {
+      const cookies = parseCookies(req);
+      const rot = rotateRefreshSession(cookies.parth_agent_rt || "", "agent");
+      if (!rot.ok) {
+        await saveDb();
+        return sendJson(res, 401, {
+          ok: false,
+          code: rot.code || "UNAUTHENTICATED",
+          error: "एजंट सत्र संपले — कृपया पुन्हा लॉगिन करा."
+        }, { "Set-Cookie": buildRefreshCookie(req, "parth_agent_rt", "", 0) });
+      }
+      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === String(rot.sub || "").toUpperCase());
+      if (!ag) {
+        return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "एजंट सापडला नाही." }, { "Set-Cookie": buildRefreshCookie(req, "parth_agent_rt", "", 0) });
+      }
+      const acc = signAuthAccessToken("agent", ag.code, rot.pinVer);
+      await saveDb();
+      return sendJson(res, 200, {
+        ok: true,
+        accessToken: acc.token,
+        expiresIn: acc.expiresIn,
+        exp: acc.exp,
+        role: "agent",
+        subject: ag.code,
+        ...buildAgentPortalData(ag)
+      }, { "Set-Cookie": buildRefreshCookie(req, "parth_agent_rt", rot.cookieVal, rot.maxAgeSec) });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/agent/logout") {
+      const cookies = parseCookies(req);
+      if (cookies.parth_agent_rt) {
+        revokeRefreshSession(cookies.parth_agent_rt);
+        await saveDb();
+      }
+      return sendJson(res, 200, { ok: true }, { "Set-Cookie": buildRefreshCookie(req, "parth_agent_rt", "", 0) });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/agent/login") {
+      const bearer = extractBearerToken(req);
+      if (bearer) {
+        const av = verifyAuthAccessToken(bearer);
+        if (!av.ok) return sendJson(res, 401, { ok: false, code: av.code || "UNAUTHENTICATED", error: av.expired ? "एजंट सत्र संपले." : "अवैध टोकन." });
+        if (av.payload.role !== "agent") return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "फक्त एजंट खात्यासाठी." });
+        const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === String(av.payload.sub || "").toUpperCase());
+        if (!ag) return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "एजंट खाते सापडले नाही." });
+        return sendJson(res, 200, { ok: true, role: "agent", subject: ag.code, ...buildAgentPortalData(ag) });
+      }
+      const body = await readJsonBody(req, 16 * 1024);
+      const code = String(body.code || "").trim().toUpperCase();
+      const pin = String(body.pin || "").trim();
+      const agRlKey = `ag:${getClientIp(req)}:${code}`;
+      const rl = checkAuthRateLimit(agRlKey, 6);
+      if (!rl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", error: `⏳ खूप वेळा चुकीचा एजंट PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code && safeEqualStr(String(a.pin || ""), pin));
+      if (!ag) {
+        recordAuthFail(agRlKey);
+        return sendJson(res, 401, { ok: false, code: "INVALID_CREDENTIALS", error: "अवैध एजंट कोड किंवा PIN!" });
+      }
+      clearAuthFail(agRlKey);
+      const pv = pinDigest(ag.pin || "");
+      const acc = signAuthAccessToken("agent", ag.code, pv);
+      const ref = createRefreshSession("agent", ag.code, pv);
+      await saveDb();
+      return sendJson(res, 200, {
+        ok: true,
+        accessToken: acc.token,
+        expiresIn: acc.expiresIn,
+        exp: acc.exp,
+        role: "agent",
+        subject: ag.code,
+        ...buildAgentPortalData(ag)
+      }, { "Set-Cookie": buildRefreshCookie(req, "parth_agent_rt", ref.cookieVal, ref.maxAgeSec) });
     }
 
     if (req.method === "GET" && u.pathname === "/api/admin/agents") {
@@ -3654,7 +4891,13 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/pending-orders") {
       if (!requireShopPin(req, res)) return;
-      return sendJson(res, 200, { ok: true, orders: ORDERS.filter((o) => o.status !== "Done").slice(0, 60) });
+      const since = Math.max(0, Number(u.searchParams.get("since") || 0) || 0);
+      const pendingAll = ORDERS.filter((o) => o.status !== "Done").slice(0, 60);
+      const cursor = pendingAll.reduce((m, o) => Math.max(m, Number(o.statusUpdatedAt || 0), Number(o.resubmittedAt || 0), Number(o.ts || 0)), since);
+      const filtered = since > 0
+        ? pendingAll.filter((o) => Math.max(Number(o.statusUpdatedAt || 0), Number(o.resubmittedAt || 0), Number(o.ts || 0)) > since)
+        : pendingAll;
+      return sendJson(res, 200, { ok: true, cursor, serverTs: Date.now(), incremental: since > 0, orders: filtered });
     }
 
     if (req.method === "GET" && u.pathname === "/api/admin/orders") {
@@ -3687,15 +4930,21 @@ const server = http.createServer(async (req, res) => {
         tgChatId: wa.tgChatId,
         tgBotToken: undefined,
         tgTokenSet: !!(wa.tgBotToken && wa.tgChatId),
-        cloudDb: getCloudDbKind()
+        cloudDb: getCloudDbKind(),
+        cloudDiag: lastCloudDiag
       };
       const capNum = Number(DB.meta.dailyOrderCap) || 0;
       const todayCnt = ORDERS.filter((o) => o.ts && new Date(Number(o.ts)).toDateString() === new Date().toDateString()).length;
+      const compact = u.searchParams.get("compact") === "1";
+      const offset = Math.max(0, Number(u.searchParams.get("offset") || 0) || 0);
+      const limit = Math.min(120, Math.max(1, Number(u.searchParams.get("limit") || 120) || 120));
       const pool = u.searchParams.get("includeArchived") === "1" ? [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])] : ORDERS;
-      const out = pool.slice(0, 120).map((o) => {
+      const totalCount = pool.length;
+      const pageSlice = pool.slice(offset, offset + limit);
+      const out = pageSlice.map((o) => {
         const m10 = String(o.mobile || "").replace(/\D/g, "").slice(-10);
         const linked = m10.length === 10 ? ORDERS.filter((x) => x.id !== o.id && String(x.mobile || "").endsWith(m10)).slice(0, 4).map((x) => ({ token: x.token, cardLabel: x.cardLabel, status: x.status })) : [];
-        return {
+        const base = {
           ...o,
           hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl),
           readyFileName: o.readyFile?.name || "",
@@ -3707,15 +4956,44 @@ const server = http.createServer(async (req, res) => {
           govtChallanName: o.govtChallan?.name || "",
           govtChallan: undefined,
           hasPickupSignature: !!o.pickupSignature,
+          hasPayProof: !!o.payProofUrl,
+          hasDataUrl: !!o.dataUrl,
           linkedOrders: linked
         };
+        if (compact) {
+          base.payProofUrl = undefined;
+          base.dataUrl = undefined;
+          base.attachments = Array.isArray(o.attachments)
+            ? o.attachments.map((a) => ({ name: a.name || "", mime: a.mime || "", kb: a.kb || 0, hasData: !!a.dataUrl }))
+            : [];
+        }
+        return base;
       });
       safeMeta.expressFee = Number(DB.meta.expressFee) || 20;
       safeMeta.dailyOrderCap = capNum;
       safeMeta.todayOrdersCount = todayCnt;
       safeMeta.archivedCount = Array.isArray(DB.archivedOrders) ? DB.archivedOrders.length : 0;
       safeMeta.defaultPinWarning = SHOP_PIN === "4321";
-      return sendJson(res, 200, { ok: true, meta: safeMeta, orders: out });
+      const cursor = out.reduce((m, o) => Math.max(m, Number(o.statusUpdatedAt || 0), Number(o.resubmittedAt || 0), Number(o.ts || 0)), 0);
+      const hasMore = offset + out.length < totalCount;
+      return sendJson(res, 200, { ok: true, cursor, serverTs: Date.now(), totalCount, offset, limit, hasMore, nextOffset: offset + out.length, compact, meta: safeMeta, orders: out });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/admin/order-media") {
+      if (!requireShopPin(req, res)) return;
+      const oid = String(u.searchParams.get("id") || "").trim();
+      const ord = ORDERS.find((x) => x.id === oid) || (Array.isArray(DB.archivedOrders) ? DB.archivedOrders.find((x) => x.id === oid) : null);
+      if (!ord) return sendJson(res, 404, { ok: false, error: "Order not found" });
+      return sendJson(res, 200, {
+        ok: true,
+        id: ord.id,
+        token: ord.token,
+        payProofUrl: ord.payProofUrl || "",
+        dataUrl: ord.dataUrl || "",
+        fileName: ord.fileName || "",
+        mime: ord.mime || "",
+        attachments: Array.isArray(ord.attachments) ? ord.attachments : []
+      });
     }
 
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
@@ -3769,6 +5047,12 @@ const server = http.createServer(async (req, res) => {
           }
         });
       }
+      const sanitizeDocSlots = (arr, maxLen = 10) => (Array.isArray(arr) ? arr : []).slice(0, maxLen).map((d) => ({
+        k: String(d?.k || "दस्तऐवज").slice(0, 40),
+        l: String(d?.l || "📄 कागदपत्र").slice(0, 100),
+        ...(Array.isArray(d?.proofOpts) ? { proofOpts: d.proofOpts.map(String).filter(Boolean).slice(0, 12) } : {}),
+        ...(typeof d?.accept === "string" && /^[a-z0-9/*.,_-]+$/i.test(d.accept.trim()) ? { accept: d.accept.trim().slice(0, 80) } : {})
+      }));
       if (Array.isArray(body.customCards)) {
         DB.customCards = body.customCards
           .filter((c) => c && typeof c.id === "string" && c.id.trim() && c.lbl)
@@ -3782,7 +5066,7 @@ const server = http.createServer(async (req, res) => {
             defMode: c.defMode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(c.feeNote || "").trim(),
             docs: Array.isArray(c.docs) ? c.docs.map(String) : [],
-            docSlots: Array.isArray(c.docSlots) ? c.docSlots.map((d) => ({ k: String(d?.k || "दस्तऐवज"), l: String(d?.l || "📄 कागदपत्र") })) : [],
+            docSlots: sanitizeDocSlots(c.docSlots, 8),
             ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String) } : {}),
             ...(typeof c.popular === "boolean" ? { popular: c.popular } : {})
           }));
@@ -3799,7 +5083,7 @@ const server = http.createServer(async (req, res) => {
             mode: s.mode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(s.feeNote || "").trim(),
             ...(Array.isArray(s.docs) ? { docs: s.docs.map(String) } : {}),
-            ...(Array.isArray(s.docSlots) ? { docSlots: s.docSlots.map((d) => ({ k: String(d?.k || "दस्तऐवज"), l: String(d?.l || "📄 कागदपत्र") })) } : {}),
+            ...(Array.isArray(s.docSlots) ? { docSlots: sanitizeDocSlots(s.docSlots, 8) } : {}),
             ...(Array.isArray(s.customFields) ? { customFields: s.customFields.map(String) } : {})
           }));
           if (valid.length) cleanSubs[cid] = valid;
@@ -3822,7 +5106,7 @@ const server = http.createServer(async (req, res) => {
           if (typeof v.feeNote === "string") row.feeNote = v.feeNote.trim().slice(0, 200);
           if (v.mode === "pdf" || v.mode === "no_pdf") row.mode = v.mode;
           if (Array.isArray(v.docs)) row.docs = v.docs.map(String).filter(Boolean).slice(0, 12);
-          if (Array.isArray(v.docSlots)) row.docSlots = v.docSlots.map((d) => ({ k: String(d?.k || "दस्तऐवज"), l: String(d?.l || "📄 कागदपत्र") })).slice(0, 8);
+          if (Array.isArray(v.docSlots)) row.docSlots = sanitizeDocSlots(v.docSlots, 8);
           if (Array.isArray(v.customFields)) row.customFields = v.customFields.map(String).filter(Boolean).slice(0, 16);
           if (typeof v.popular === "boolean") row.popular = v.popular;
           if (Object.keys(row).length) cleanOv[String(k)] = row;
@@ -3883,24 +5167,99 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/razorpay-webhook") {
       const rzp = getRzpCreds();
+      let tooLarge = false;
       const rawBuf = await new Promise((resolve) => {
-        const c = []; req.on("data", (x) => c.push(x)); req.on("end", () => resolve(Buffer.concat(c))); req.on("error", () => resolve(Buffer.alloc(0)));
+        const c = [];
+        let total = 0;
+        req.on("data", (x) => {
+          total += x.length;
+          if (total > 512 * 1024) { tooLarge = true; try { req.destroy(); } catch {} return; }
+          c.push(x);
+        });
+        req.on("end", () => resolve(Buffer.concat(c)));
+        req.on("error", () => resolve(Buffer.alloc(0)));
       });
+      if (tooLarge) return sendJson(res, 413, { ok: false, error: "Webhook payload too large" });
       const sig = String(req.headers["x-razorpay-signature"] || "");
       const sec = String(process.env.RAZORPAY_WEBHOOK_SECRET || rzp.secret || "");
       if (!sec) return sendJson(res, 503, { ok: false, error: "Webhook secret not configured" });
       if (!sig) return sendJson(res, 403, { ok: false, error: "Missing webhook signature" });
       const exp = crypto.createHmac("sha256", sec).update(rawBuf).digest("hex");
       if (!safeEqualStr(exp, sig)) return sendJson(res, 403, { ok: false, error: "Invalid webhook signature" });
+      let ev = null;
       try {
-        const ev = JSON.parse(rawBuf.toString("utf8") || "{}");
-        if (ev.event === "payment.captured") {
-          const p = ev.payload?.payment?.entity || {};
-          const rs = Math.round(Number(p.amount || 0) / 100);
-          notifyOwnerText(`Razorpay Rs.${rs}`, `💰 Razorpay पेमेंट जमा!\nरक्कम: ₹${rs}\nपद्धत: ${p.method || "UPI"}\nID: ${p.id || ""}\nमोबाईल: ${p.contact || ""}`).catch(() => {});
+        ev = JSON.parse(rawBuf.toString("utf8") || "{}");
+      } catch {
+        return sendJson(res, 400, { ok: false, error: "Malformed webhook JSON" });
+      }
+      if (!DB.webhookEvents || typeof DB.webhookEvents !== "object") DB.webhookEvents = {};
+      const evId = String(req.headers["x-razorpay-event-id"] || "").trim()
+        || ("sha256:" + crypto.createHash("sha256").update(rawBuf).digest("hex").slice(0, 32));
+      if (DB.webhookEvents[evId]) {
+        return sendJson(res, 200, { ok: true, duplicateEvent: true });
+      }
+      const evKeys = Object.keys(DB.webhookEvents);
+      if (evKeys.length > 500) {
+        const cut = Date.now() - 48 * 60 * 60 * 1000;
+        for (const k of evKeys) {
+          if (Number(DB.webhookEvents[k]?.ts || 0) < cut) delete DB.webhookEvents[k];
         }
-      } catch {}
-      return sendJson(res, 200, { ok: true });
+      }
+      const evName = String(ev?.event || "").toLowerCase();
+      const p = ev?.payload?.payment?.entity || {};
+      const payId = String(p.id || "").trim();
+      const rzpOrderId = String(p.order_id || "").trim();
+      let authStatus = "";
+      let authAmountPaise = Number(p.amount || 0);
+      let authCurrency = String(p.currency || "INR").toUpperCase();
+      if (payId && rzp.enabled) {
+        try {
+          const authPay = await rzpRequest("GET", `/v1/payments/${encodeURIComponent(payId)}`);
+          if (authPay && authPay.id) {
+            authStatus = String(authPay.status || "").toLowerCase();
+            if (authPay.amount != null) authAmountPaise = Number(authPay.amount);
+            if (authPay.currency) authCurrency = String(authPay.currency).toUpperCase();
+          }
+        } catch {}
+      }
+      if (!authStatus) {
+        if (evName === "payment.captured" || evName === "order.paid") authStatus = "captured";
+        else if (evName === "payment.authorized") authStatus = "authorized";
+        else if (evName === "payment.failed") authStatus = "failed";
+        else if (evName.startsWith("refund.")) authStatus = "refunded";
+        else authStatus = String(p.status || "").toLowerCase();
+      }
+      if (evName.startsWith("refund.")) authStatus = "refunded";
+      let reconciled = 0;
+      if (authStatus && authCurrency === "INR") {
+        for (const ord of ORDERS) {
+          if (!ord) continue;
+          const matched = (payId && ord.razorpayPaymentId === payId) || (rzpOrderId && ord.razorpayOrderId === rzpOrderId);
+          if (!matched) continue;
+          const expectedPaise = Math.round((Number(ord.rate) || 0) * 100);
+          if (authStatus === "captured" && authAmountPaise < expectedPaise) continue;
+          if (payId && !ord.razorpayPaymentId) ord.razorpayPaymentId = payId;
+          if (applyMonotonicPayState(ord, authStatus)) {
+            appendAudit(ord, "Webhook", `पेमेंट स्टेटस अपडेट: ${authStatus}${payId ? " (" + payId + ")" : ""}`);
+            reconciled++;
+          }
+        }
+        if (rzpOrderId && DB.rzpCheckouts && typeof DB.rzpCheckouts === "object") {
+          for (const rec of Object.values(DB.rzpCheckouts)) {
+            if (rec && rec.rzpOrderId === rzpOrderId) {
+              applyMonotonicPayState(rec, authStatus);
+              if (payId) rec.paymentId = payId;
+            }
+          }
+        }
+      }
+      DB.webhookEvents[evId] = { event: evName, ts: Date.now(), payId, rzpOrderId, authStatus };
+      await saveDb();
+      if (authStatus === "captured") {
+        const rs = Math.round(authAmountPaise / 100);
+        notifyOwnerText(`Razorpay Rs.${rs}`, `💰 Razorpay पेमेंट जमा!\nरक्कम: ₹${rs}\nपद्धत: ${p.method || "UPI"}\nID: ${payId}\nमोबाईल: ${p.contact || ""}`).catch(() => {});
+      }
+      return sendJson(res, 200, { ok: true, event: evName, paymentStatus: authStatus, reconciled });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/test-whatsapp") {
@@ -4145,17 +5504,30 @@ const server = http.createServer(async (req, res) => {
       const ord = ORDERS.find((o) => o.id === body.id);
       if (!ord || !(Number(ord.extraFeeReq) > 0)) return sendJson(res, 404, { ok: false, error: "अतिरिक्त फी रिक्वेस्ट उपलब्ध नाही" });
       const amt = Number(ord.extraFeeReq);
-      const payCheck = await verifyIncomingOrderPayment(body, amt, getRzpCreds());
-      if (!payCheck.ok) return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error });
-      if (payCheck.matchedRx) payCheck.matchedRx.usedByOrder = `${ord.token}_EXTRA`;
-      ord.extraFeePaid = (Number(ord.extraFeePaid) || 0) + amt;
-      ord.rate = (Number(ord.rate) || 0) + amt;
-      ord.extraFeeReq = 0;
-      if (payCheck.utrClean) ord.extraUtr = payCheck.utrClean;
-      ord.statusNote = `✅ अतिरिक्त शुल्क ₹${amt} जमा (${payCheck.payMethod})`;
-      await saveDb();
-      notifyOwnerText(`Extra Paid #${ord.token}`, `💰 अतिरिक्त फी जमा! #${ord.token}\nनाव: ${ord.customerName}\nरक्कम: +₹${amt}`).catch(() => {});
-      return sendJson(res, 200, { ok: true, paid: amt, totalRate: ord.rate });
+      const extraIdemKey = String(body.clientOrderId || req.headers["x-idempotency-key"] || "").trim();
+      const idem = claimIdempotencyKey(extraIdemKey, { kind: "extra", customer: ord.mobile || "", orderRef: ord.id, amount: amt, currency: "INR" });
+      if (!idem.ok) {
+        if (idem.conflict) return sendJson(res, 422, { ok: false, conflict: true, error: "अतिरिक्त फी तपशील जुळत नाही." });
+        return sendJson(res, 409, { ok: false, duplicate: true, idempotentReplay: idem.existing?.state === "done", token: ord.token, paid: amt, totalRate: ord.rate, error: "अतिरिक्त शुल्क आधीच जमा झाले आहे." });
+      }
+      try {
+        const payCheck = await verifyIncomingOrderPayment(body, amt, getRzpCreds());
+        if (!payCheck.ok) { finishIdempotencyKey(idem.key, false); return sendJson(res, payCheck.status || 400, { ok: false, error: payCheck.error }); }
+        if (payCheck.matchedRx) payCheck.matchedRx.usedByOrder = `${ord.token}_EXTRA`;
+        ord.extraFeePaid = (Number(ord.extraFeePaid) || 0) + amt;
+        ord.rate = (Number(ord.rate) || 0) + amt;
+        ord.extraFeeReq = 0;
+        if (payCheck.utrClean) ord.extraUtr = payCheck.utrClean;
+        applyMonotonicPayState(ord, payCheck.paymentStatus || (payCheck.razorpayVerified ? "captured" : "pending_verification"));
+        ord.statusNote = `✅ अतिरिक्त शुल्क ₹${amt} जमा (${payCheck.payMethod})`;
+        finishIdempotencyKey(idem.key, true, ord.token, { bindingHash: idem.bindingHash, orderId: ord.id, paymentStatus: ord.paymentStatus || "" });
+        await saveDb();
+        notifyOwnerText(`Extra Paid #${ord.token}`, `💰 अतिरिक्त फी जमा! #${ord.token}\nनाव: ${ord.customerName}\nरक्कम: +₹${amt}`).catch(() => {});
+        return sendJson(res, 200, { ok: true, paid: amt, totalRate: ord.rate, paymentStatus: ord.paymentStatus || "captured" });
+      } catch (e) {
+        finishIdempotencyKey(idem.key, false);
+        throw e;
+      }
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/create-order") {
@@ -4185,6 +5557,7 @@ const server = http.createServer(async (req, res) => {
         fileName: "Counter / WhatsApp Order",
         details: sanitizeOrderDetails(body.details),
         assignedStaff: String(body.assignedStaff || ""),
+        agentCode: String(body.agentCode || "").trim().toUpperCase(),
         internalNote: String(body.internalNote || ""),
         isUrgent: !!body.isUrgent,
         status: "Pending",
@@ -4421,24 +5794,54 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, leads: DB.leads || [] });
     }
 
+    if (req.method === "GET" && u.pathname === "/api/admin/jobs") {
+      if (!requireShopPin(req, res)) return;
+      return sendJson(res, 200, { ok: true, jobs: (DB.jobs || []).slice(0, 20).map(serializeJob) });
+    }
+
+    if (req.method === "GET" && u.pathname.startsWith("/api/admin/jobs/")) {
+      if (!requireShopPin(req, res)) return;
+      const jid = decodeURIComponent(u.pathname.slice("/api/admin/jobs/".length)).trim();
+      const job = (DB.jobs || []).find((x) => x.id === jid);
+      if (!job) return sendJson(res, 404, { ok: false, error: "Job not found" });
+      return sendJson(res, 200, { ok: true, job: serializeJob(job) });
+    }
+
+    if (req.method === "POST" && /^\/api\/admin\/jobs\/[^/]+\/cancel$/.test(u.pathname)) {
+      if (!requireShopPin(req, res)) return;
+      const jid = decodeURIComponent(u.pathname.split("/")[4] || "").trim();
+      const job = (DB.jobs || []).find((x) => x.id === jid);
+      if (!job) return sendJson(res, 404, { ok: false, error: "Job not found" });
+      const flags = JOB_RUNTIME_FLAGS.get(jid);
+      if (flags) flags.cancelled = true;
+      if (job.status === "running") {
+        job.status = "cancelled";
+        job.updatedAt = Date.now();
+        await saveDb();
+      }
+      return sendJson(res, 200, { ok: true, job: serializeJob(job) });
+    }
+
     if (req.method === "POST" && u.pathname === "/api/admin/bulk-orders") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 2 * 1024 * 1024);
       const rows = Array.isArray(body.rows) ? body.rows.slice(0, 100) : [];
       if (!rows.length) return sendJson(res, 400, { ok: false, error: "बल्क यादी रिकामी आहे." });
-      const created = [];
       const cardsNow = getEffectiveCards();
       for (const [idx, r] of rows.entries()) {
-        const name = String(r.customerName || r.name || "").trim();
-        if (!name) continue;
-        const card = cardsNow.find((c) => c.id === r.cardType || c.lbl === r.cardType) || cardsNow.find((c) => c.id === body.defaultCardType) || cardsNow[0];
-        const rawRate = r.rate != null && r.rate !== "" ? Number(r.rate) : Number(card?.rate ?? 50);
+        const rawRate = r.rate != null && r.rate !== "" ? Number(r.rate) : Number(cardsNow[0]?.rate ?? 50);
         if (!Number.isFinite(rawRate) || rawRate < 0) {
           return sendJson(res, 400, { ok: false, error: `ओळ ${idx + 1}: दर अवैध किंवा ऋण आहे.` });
         }
+      }
+      const makeOrderFromRow = (r, idx) => {
+        const name = String(r.customerName || r.name || "").trim();
+        if (!name) return null;
+        const card = cardsNow.find((c) => c.id === r.cardType || c.lbl === r.cardType) || cardsNow.find((c) => c.id === body.defaultCardType) || cardsNow[0];
+        const rawRate = r.rate != null && r.rate !== "" ? Number(r.rate) : Number(card?.rate ?? 50);
         const mob = String(r.mobile || "").replace(/\D/g, "").slice(-10);
         const token = genWebToken();
-        const ord = {
+        return {
           id: "web_" + Date.now() + "_b" + idx,
           token,
           requestMode: "no_pdf",
@@ -4465,8 +5868,51 @@ const server = http.createServer(async (req, res) => {
           statusNote: "कॅम्प / शाळा बल्क यादीतून नोंदवली आहे",
           ts: Date.now()
         };
-        ORDERS.unshift(ord);
-        created.push({ id: ord.id, token: ord.token, customerName: ord.customerName });
+      };
+
+      const wantAsync = u.searchParams.get("async") === "1" || body.async === true;
+      if (wantAsync) {
+        const job = createDurableJob("bulk_orders", rows.length);
+        await saveDb();
+        setImmediate(async () => {
+          const flags = JOB_RUNTIME_FLAGS.get(job.id);
+          const created = [];
+          try {
+            for (let i = 0; i < rows.length; i++) {
+              if (flags?.cancelled) break;
+              const ord = makeOrderFromRow(rows[i], i);
+              if (ord) {
+                ORDERS.unshift(ord);
+                created.push({ id: ord.id, token: ord.token, customerName: ord.customerName });
+              }
+              job.processed = i + 1;
+              job.count = created.length;
+              job.updatedAt = Date.now();
+              if (i % 10 === 9) await new Promise((r) => setTimeout(r, 15));
+            }
+            if (!flags?.cancelled) {
+              job.status = "done";
+              job.result = { count: created.length };
+            } else {
+              job.status = "cancelled";
+            }
+          } catch (e) {
+            job.status = "failed";
+            job.error = sanitizeDiagStr(e?.message || "Bulk import error");
+          }
+          job.updatedAt = Date.now();
+          await saveDb();
+        });
+        return sendJson(res, 202, { ok: true, async: true, jobId: job.id, job: serializeJob(job) });
+      }
+
+      const created = [];
+      for (const [idx, r] of rows.entries()) {
+        const ord = makeOrderFromRow(r, idx);
+        if (ord) {
+          ORDERS.unshift(ord);
+          created.push({ id: ord.id, token: ord.token, customerName: ord.customerName });
+        }
       }
       await saveDb();
       return sendJson(res, 200, { ok: true, count: created.length, created });
@@ -4485,13 +5931,47 @@ const server = http.createServer(async (req, res) => {
         recentOrders: ORDERS.slice(0, 40).map((o) => ({ token: o.token, name: o.customerName, mob: o.mobile, svc: o.cardLabel, rate: o.rate, st: o.status, ts: o.ts }))
       };
       if (!wa.tgBotToken || !wa.tgChatId) return sendJson(res, 400, { ok: false, error: "प्रथम सेटिंग्जमध्ये Telegram Bot Token व Chat ID सेव्ह करा.", summary });
-      await notifyOwnerText("Parth Cloud Backup", `💾 *Parth Online Seva — Cloud Backup Snapshot*\n🕒 ${summary.ts}\n📦 Orders: ${summary.ordersCount} | 👥 Agents: ${summary.agentsCount} | 🗄️ Vault Users: ${summary.vaultMobiles}\n\`\`\`json\n${JSON.stringify(summary.recentOrders.slice(0, 8), null, 2).slice(0, 2800)}\n\`\`\``);
+      const msgTxt = `💾 *Parth Online Seva — Cloud Backup Snapshot*\n🕒 ${summary.ts}\n📦 Orders: ${summary.ordersCount} | 👥 Agents: ${summary.agentsCount} | 🗄️ Vault Users: ${summary.vaultMobiles}\n\`\`\`json\n${JSON.stringify(summary.recentOrders.slice(0, 8), null, 2).slice(0, 2800)}\n\`\`\``;
+      const wantAsync = u.searchParams.get("async") === "1";
+      if (wantAsync) {
+        const job = createDurableJob("backup_telegram", 0);
+        await saveDb();
+        setImmediate(async () => {
+          const flags = JOB_RUNTIME_FLAGS.get(job.id);
+          try {
+            if (!flags?.cancelled) {
+              await notifyOwnerText("Parth Cloud Backup", msgTxt);
+              if (!flags?.cancelled) {
+                job.status = "done";
+                job.count = summary.ordersCount;
+                job.result = { count: summary.ordersCount };
+              }
+            }
+          } catch (e) {
+            job.status = "failed";
+            job.error = sanitizeDiagStr(e?.message || "Backup failed");
+          }
+          job.updatedAt = Date.now();
+          await saveDb();
+        });
+        return sendJson(res, 202, { ok: true, async: true, jobId: job.id, job: serializeJob(job) });
+      }
+      await notifyOwnerText("Parth Cloud Backup", msgTxt);
       return sendJson(res, 200, { ok: true, count: summary.ordersCount });
     }
 
-    sendJson(res, 404, { ok: false, error: "Not found" });
+    sendJson(res, 404, { ok: false, code: "NOT_FOUND", error: "ही विनंती किंवा पान उपलब्ध नाही." });
   } catch (err) {
-    sendJson(res, 500, { ok: false, error: err.message });
+    if (err && (err.statusCode === 413 || err.code === "PAYLOAD_TOO_LARGE")) {
+      return sendJson(res, 413, { ok: false, code: "PAYLOAD_TOO_LARGE", error: "पाठवलेली फाईल किंवा डेटा मर्यादेपेक्षा खूप मोठा आहे." });
+    }
+    if (err && (err.statusCode === 400 || err.code === "BAD_JSON" || err instanceof SyntaxError)) {
+      return sendJson(res, 400, { ok: false, code: "BAD_JSON", error: "अवैध JSON डेटा फॉरमॅट." });
+    }
+    const safePath = String(req.url || "/").split("?")[0].slice(0, 80);
+    const safeMsg = sanitizeDiagStr(err?.message || "Unhandled error");
+    console.error(`[${req._cid || "no-cid"}] ${req.method || "GET"} ${safePath} -> 500 ${safeMsg}`);
+    sendJson(res, 500, { ok: false, code: "INTERNAL_ERROR", correlationId: req._cid || "", error: "सर्व्हरमध्ये तात्पुरती त्रुटी आली आहे. कृपया पुन्हा प्रयत्न करा." });
   }
 });
 

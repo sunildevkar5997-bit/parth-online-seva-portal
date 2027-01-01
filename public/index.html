@@ -18,9 +18,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="/portal_motion.css" />
-  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="/portal_motion.js" defer></script>
   <style>
     :root {
@@ -39,7 +38,9 @@
       --accent-soft: #FFF7ED;
       --accent-soft-2: #FFEDD5;
       --focus: #1D4ED8;
+      --fill-focus: #1D4ED8;
       --success: #15803D;
+      --fill-success: #15803D;
       --success-soft: #DCFCE7;
       --success-surface: #ECFDF5;
       --warning: #92400E;
@@ -224,7 +225,7 @@
     .trk-step { text-align: center; padding: 4px 2px; border-radius: var(--r-sm); font-size: 10px; font-weight: 800; background: var(--surface); color: var(--text-muted); border: 1px solid var(--border); }
     .trk-step.done { background: var(--success-soft); color: var(--success); border-color: var(--success); }
     .trk-step.cur { background: var(--info-soft); color: var(--info); border-color: var(--info-border); }
-    .slot-thumb { width: 52px; height: 39px; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 20%; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface-alt); flex-shrink: 0; }
+    .slot-thumb { width: 60px; height: 45px; min-height: 44px; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 20%; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface-alt); flex-shrink: 0; }
     .rev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; margin-top: 6px; }
     .rev-kv { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 4px 7px; font-size: 11px; }
     .rev-kv span { display: block; color: var(--text-muted); font-size: 10px; font-weight: 700; }
@@ -249,6 +250,8 @@
     @media (max-width: 380px) {
       .step-item { white-space: normal; font-size: 10px; padding: 4px 2px; }
       .grid { grid-template-columns: repeat(2, 1fr); }
+      .wiz-nav { flex-wrap: wrap; }
+      .wiz-btn-next, .wiz-btn-prev { flex: 1 1 140px; }
     }
   </style>
 </head>
@@ -489,7 +492,7 @@
           <span>माझे पेमेंट यशस्वी झाले आहे. पेमेंट फेल झाल्यास ऑर्डर रद्द होईल हे मान्य आहे.</span>
         </label>
       </div>
-      <button id="paySubmitBtn" type="button" class="btn btn-pay">✅ ऑर्डर सबमिट करा (१ से. दाबून ठेवा)</button>
+      <button id="paySubmitBtn" type="button" class="btn btn-pay">ऑर्डर सबमिट करा</button>
     </div>
     <div class="wiz-nav" style="margin-top:8px;">
       <button type="button" class="wiz-btn-prev" style="width:100%;" onclick="setWizardStep(2)">← कागदपत्रे</button>
@@ -518,35 +521,35 @@
     <h3 style="margin:0 0 6px;color:#1D4ED8;">🔍 ऑर्डर ट्रॅक करा</h3>
     <p style="font-size:12px;color:#475569;margin:0 0 8px;">१० अंकी मोबाईल क्र. किंवा टोकन (उदा. <b>WEB-100</b>) टाका:</p>
     <div style="display:flex;gap:6px;">
-      <input id="trackQIn" placeholder="मोबाईल क्र. किंवा WEB-100" style="flex:1;" />
-      <button type="button" onclick="runTrackSearch()" style="flex:0 0 auto;padding:0 14px;border:none;border-radius:10px;background:#1D4ED8;color:#FFF;font-weight:900;cursor:pointer;">🔍 शोधा</button>
+      <input id="trackQIn" placeholder="मोबाईल क्र. किंवा WEB-100" style="flex:1;min-width:0;" />
+      <button type="button" class="pm-ico-inline" onclick="runTrackSearch()" style="flex:0 0 auto;min-height:44px;padding:0 14px;border:none;border-radius:10px;background:var(--fill-focus);color:#FFF;font-weight:900;cursor:pointer;"><span data-ico="search" data-ico-size="sm"></span><span>शोधा</span></button>
     </div>
     <div id="trackOut" style="margin-top:10px;"></div>
   </div>
 
   <div id="portalFaqCard"></div>
-  <div id="shopFooter" style="margin-top:14px;padding:12px;border-radius:14px;background:#FFF;border:1px solid #CBD5E1;font-size:12px;color:#334155;">
+  <div id="shopFooter" style="margin-top:14px;padding:12px;border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--border);font-size:12px;color:var(--text);">
     <div>
-      <span style="display:inline-block;margin-bottom:5px;padding:2px 8px;border-radius:999px;background:#DCFCE7;color:#166534;font-size:10.5px;font-weight:900;">✅ Verified महा-ई-सेवा व CSC केंद्र</span>
-      <div id="shopAddrTxt" style="font-weight:800;">🏪 PARTH ONLINE SEVA • महा-ई-सेवा केंद्र</div>
+      <span style="display:inline-block;margin-bottom:5px;padding:2px 8px;border-radius:var(--r-pill);background:var(--success-soft);color:var(--success);font-size:10.5px;font-weight:900;">Verified महा-ई-सेवा व CSC केंद्र</span>
+      <div id="shopAddrTxt" style="font-weight:800;color:var(--text);">PARTH ONLINE SEVA • महा-ई-सेवा केंद्र</div>
       <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
     </div>
-    <div id="shopReviewsStrip" style="margin-top:10px;padding-top:9px;border-top:1px dashed #CBD5E1;">
-      <div id="shopReviewsSummary" style="font-weight:900;color:#15803D;margin-bottom:6px;">ग्राहकांचे रिव्ह्यू व अभिप्राय</div>
+    <div id="shopReviewsStrip" style="margin-top:10px;padding-top:9px;border-top:1px dashed var(--border);">
+      <div id="shopReviewsSummary" style="font-weight:900;color:var(--success);margin-bottom:6px;">ग्राहकांचे रिव्ह्यू व अभिप्राय</div>
       <div id="shopReviewsList"></div>
-      <div style="margin-top:8px;padding:9px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;">
-        <div style="font-size:11.5px;font-weight:900;color:#0b2543;margin-bottom:5px;">⭐ तुमचा अनुभव / रिव्ह्यू द्या:</div>
-        <div id="pubFbStars" style="display:flex;gap:5px;margin-bottom:6px;">
-          <button type="button" class="cat" data-st="1" onclick="pickPubStar(1)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#F59E0B;">1★</button>
-          <button type="button" class="cat" data-st="2" onclick="pickPubStar(2)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#F59E0B;">2★</button>
-          <button type="button" class="cat" data-st="3" onclick="pickPubStar(3)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#F59E0B;">3★</button>
-          <button type="button" class="cat" data-st="4" onclick="pickPubStar(4)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#F59E0B;">4★</button>
-          <button type="button" class="cat" data-st="5" onclick="pickPubStar(5)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#F59E0B;">5★</button>
+      <div style="margin-top:8px;padding:9px;border-radius:var(--r-md);background:var(--surface-alt);border:1px solid var(--border);">
+        <div style="font-size:11.5px;font-weight:900;color:var(--brand);margin-bottom:5px;">तुमचा अनुभव / रिव्ह्यू द्या:</div>
+        <div id="pubFbStars" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+          <button type="button" class="cat" data-st="1" aria-pressed="true" onclick="pickPubStar(1)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#B45309;color:#0F172A;">1★</button>
+          <button type="button" class="cat" data-st="2" aria-pressed="true" onclick="pickPubStar(2)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#B45309;color:#0F172A;">2★</button>
+          <button type="button" class="cat" data-st="3" aria-pressed="true" onclick="pickPubStar(3)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#B45309;color:#0F172A;">3★</button>
+          <button type="button" class="cat" data-st="4" aria-pressed="true" onclick="pickPubStar(4)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#B45309;color:#0F172A;">4★</button>
+          <button type="button" class="cat" data-st="5" aria-pressed="true" onclick="pickPubStar(5)" style="padding:3px 9px;font-size:11.5px;background:#FEF08A;border-color:#B45309;color:#0F172A;">5★</button>
         </div>
         <input id="pubFbName" placeholder="तुमचे नाव *" style="padding:6px 8px;font-size:12px;margin-bottom:5px;" />
         <input id="pubFbNote" placeholder="तुमचा अनुभव लिहा (उदा. खूप छान व जलद सेवा)" style="padding:6px 8px;font-size:12px;margin-bottom:6px;" />
-        <button type="button" id="pubFbSubmitBtn" class="btn" style="margin:0;padding:8px;font-size:12px;background:#15803D;color:#FFF;" onclick="submitPublicFeedback()">⭐ रिव्ह्यू सबमिट करा</button>
-        <div id="pubFbOut" role="status" aria-live="polite" style="font-size:11.5px;font-weight:800;margin-top:5px;color:#15803D;"></div>
+        <button type="button" id="pubFbSubmitBtn" class="btn" style="margin:0;padding:8px;font-size:12px;background:var(--fill-success);color:#FFF;" onclick="submitPublicFeedback()">रिव्ह्यू सबमिट करा</button>
+        <div id="pubFbOut" role="status" aria-live="polite" style="font-size:11.5px;font-weight:800;margin-top:5px;color:var(--success);"></div>
       </div>
     </div>
   </div>
@@ -797,7 +800,11 @@ function checkCustomerLoyalty(mobRaw) {
   }
   if (m10 === _loyMobFetched) return;
   _loyMobFetched = m10;
-  fetch(`/api/loyalty?mobile=${encodeURIComponent(m10)}`).then((r) => r.json()).then((j) => {
+  const reqEpoch = typeof __portalViewEpoch !== "undefined" ? __portalViewEpoch : 0;
+  const netFn = window.PortalMotion?.network?.fetch || fetch;
+  netFn(`/api/loyalty?mobile=${encodeURIComponent(m10)}`, { deadlineKey: "lookup", cancelKey: "loyaltyLookup", retries: 1 }).then((r) => r.json()).then((j) => {
+    if (typeof __portalViewEpoch !== "undefined" && reqEpoch !== __portalViewEpoch) return;
+    if (_loyMobFetched !== m10) return;
     LOYALTY_AVAIL = Number(j?.points || 0);
     const wrap = document.getElementById("loyaltyUseWrap"), txt = document.getElementById("loyaltyUseTxt");
     if (wrap && txt && LOYALTY_AVAIL >= 5) {
@@ -814,8 +821,11 @@ async function applyCoupon() {
   const act = getActiveCard();
   const code = (cCouponIn?.value || "").trim().toUpperCase();
   if (!code) { COUPON = { code: "", discount: 0 }; couponMsgOut.textContent = ""; renderPaySection(); return; }
-  const r = await fetch("/api/validate-coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ couponCode: code, cardType: act?.id, subOptId: SUB ? SUB.sid : "" }) });
-  const j = await r.json();
+  const reqEpoch = typeof __portalViewEpoch !== "undefined" ? __portalViewEpoch : 0;
+  const netFn = window.PortalMotion?.network?.fetch || fetch;
+  const r = await netFn("/api/validate-coupon", { method: "POST", deadlineKey: "mutate", cancelKey: "couponValidate", retries: 0, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ couponCode: code, cardType: act?.id, subOptId: SUB ? SUB.sid : "" }) });
+  if (typeof __portalViewEpoch !== "undefined" && reqEpoch !== __portalViewEpoch) return;
+  const j = await r.json().catch(() => ({ ok: false }));
   if (j.ok) {
     COUPON = { code: j.couponCode, discount: j.discount };
     couponMsgOut.style.color = "#15803D";
@@ -1140,7 +1150,7 @@ const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "mahil
 const normSearchStr = (s) => String(s || "").replace(/[०-९]/g, (ch) => String("०१२३४५६७८९".indexOf(ch))).toLowerCase();
 function getServiceEta(id) {
   if (["satbara", "aath_a", "pan", "npci", "abha", "ayushman", "rcdl", "mahasarathi", "idautocut", "a4combo", "combo_family"].includes(id)) return "⚡ १५-३० मि.";
-  if (["newpan", "farmercard", "aadhaar", "voterpvc", "newvoter", "eshram", "passport"].includes(id)) return "⏱️ १-२ दिवस";
+  if (["newpan", "farmercard", "aadhaar", "voterpvc", "newvoter", "eshram", "passport", "gst_return"].includes(id)) return "⏱️ १-२ दिवस";
   return "⏱️ ३-७ दिवस";
 }
 function loadCustProfiles() {
@@ -1150,8 +1160,9 @@ function saveCustProfile(name, mob, aadhaar, lmob, addr, geo = {}) {
   try {
     if (!mob || mob.length !== 10) return;
     const all = loadCustProfiles();
+    // Never persist sensitive Aadhaar numbers in shared localStorage
     const prof = {
-      name: name || "", mob, aadhaar: aadhaar || "", lmob: lmob || mob, addr: addr || "",
+      name: name || "", mob, lmob: lmob || mob, addr: addr || "",
       district: geo.district || "", taluka: geo.taluka || "", village: geo.village || "", pincode: geo.pincode || "",
       ts: Date.now()
     };
@@ -1380,7 +1391,9 @@ function scrollToOrderForm() {
   }
 }
 let __lastListScrollY = 0;
+let __portalViewEpoch = 0;
 function openServicePage(pushHist = true) {
+  __portalViewEpoch++;
   __lastListScrollY = window.scrollY || 0;
   const srcTile = (typeof cardsGrid !== "undefined" && SEL?.id) ? cardsGrid.querySelector(".tile.sel .ic-wrap") : null;
   if (srcTile) srcTile.style.viewTransitionName = "pm-svc-hero";
@@ -1423,6 +1436,7 @@ function openServicePage(pushHist = true) {
   }
 }
 function showServiceListPage(clearHash = true) {
+  __portalViewEpoch++;
   const applyBack = () => {
     if (typeof selCardTitle !== "undefined") selCardTitle.style.viewTransitionName = "pm-svc-hero";
     ORDER_SUBPAGE = "list";
@@ -1511,6 +1525,7 @@ async function readB64(f) {
 }
 
 function setPortalPage(pg, preQ = "") {
+  __portalViewEpoch++;
   const isTrk = pg === "track";
   orderPageWrap.className = isTrk ? "hid" : "";
   trackPageWrap.className = isTrk ? "card" : "card hid";
@@ -1580,10 +1595,13 @@ function repeatOrderFromTrack(idx) {
 async function runTrackSearch() {
   const q = (trackQIn.value || "").trim();
   if (!q) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">कृपया मोबाईल क्र. किंवा टोकन टाका.</div>`; return; }
+  const reqEpoch = __portalViewEpoch;
   const trkGate = window.PortalMotion?.createSkeletonGate(trackOut, buildTrackSkeletonHtml, 200);
   if (!trkGate) trackOut.innerHTML = `<div style="font-size:12px;color:#475569;">तपासत आहे...</div>`;
   try {
-    const r = await fetch(`/api/track?q=${encodeURIComponent(q)}`);
+    const netFn = window.PortalMotion?.network?.fetch || fetch;
+    const r = await netFn(`/api/track?q=${encodeURIComponent(q)}`, { deadlineKey: "read", cancelKey: "trackSearch", retries: 1 });
+    if (reqEpoch !== __portalViewEpoch || ORDER_SUBPAGE === "form") return;
     const j = await r.json();
     if (!r.ok || !j.ok) {
       const html = `<div style="color:var(--error);font-weight:800;font-size:12px;">${escAttr(j.error || "अर्ज तपशील लोड करताना त्रुटी आली.")}</div>`;
@@ -1649,7 +1667,7 @@ async function runTrackSearch() {
         <button type="button" id="trkReBtn_${idx}" class="btn" style="margin:0;padding:8px;font-size:12.5px;background:#EA580C;color:#FFF;" onclick="resubmitTrackOrder(${idx})">📤 दुरुस्त माहिती व कागदपत्र पुन्हा पाठवा</button>
         <div id="trkReMsg_${idx}" style="font-size:11.5px;font-weight:800;margin-top:4px;color:#15803D;"></div>
       </div>` : ""}
-      ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(q)}">⬇️ तयार PDF डाउनलोड करा (${escAttr(o.readyFileName || "Card.pdf")})</a>` : ""}
+      ${o.hasReadyPdf ? `<a class="btn" style="background:#15803D;color:#FFF;padding:8px;font-size:13px;margin-top:8px;" href="${escAttr(o.mediaUrls?.ready || `/api/order-result?id=${encodeURIComponent(o.id)}&q=${encodeURIComponent(o.token || q)}`)}" data-media-id="${escAttr(o.id)}" data-media-kind="ready" data-media-q="${escAttr(o.token || q)}" onclick="return window.openSignedTrackMedia?.(event,this) ?? true">⬇️ तयार PDF डाउनलोड करा (${escAttr(o.readyFileName || "Card.pdf")})</a>` : ""}
       <div id="trkFbWrap_${idx}" style="margin-top:8px;padding:9px;border-radius:10px;background:#F0FDF4;border:1px solid #86EFAC;">
         <div style="font-size:11.5px;font-weight:900;color:#166534;margin-bottom:5px;">⭐ आमच्या सेवेला रेटिंग द्या (Feedback):</div>
         <div style="display:flex;gap:5px;margin-bottom:6px;" id="trkStars_${idx}">
@@ -1665,10 +1683,25 @@ async function runTrackSearch() {
     </div>`;
   }).join("");
   };
-  if (trkGate) trkGate.reveal(renderTrackResults); else renderTrackResults();
-  } catch {
-    const errHtml = `<div style="color:var(--error);font-weight:800;font-size:12px;padding:12px;border:1px solid var(--error);background:var(--error-soft);border-radius:10px;text-align:center;">इंटरनेट किंवा सर्व्हर संपर्क होऊ शकला नाही. <button type="button" class="cat" style="margin-inline-start:6px;" onclick="runTrackSearch()">पुन्हा प्रयत्न करा</button></div>`;
-    if (trkGate) trkGate.reveal(() => { trackOut.innerHTML = errHtml; }); else trackOut.innerHTML = errHtml;
+  if (trkGate) {
+    trkGate.reveal(() => {
+      if (window.PortalMotion?.errors?.withFeatureBoundary) {
+        window.PortalMotion.errors.withFeatureBoundary(trackOut, "trackResults", renderTrackResults, { onRetry: () => runTrackSearch(), onGoHome: () => setPortalPage("home") });
+      } else renderTrackResults();
+    });
+  } else renderTrackResults();
+  } catch (err) {
+    if (err && (err.name === "AbortError" || err.isCancel)) return;
+    if (reqEpoch !== __portalViewEpoch) return;
+    const errInfo = { error: err?.isTimeout ? "सर्व्हर प्रतिसादाची वेळ (Timeout) संपली — कृपया पुन्हा प्रयत्न करा." : "इंटरनेट किंवा सर्व्हर संपर्क होऊ शकला नाही.", correlationId: err?.correlationId || "" };
+    const showErr = () => {
+      if (window.PortalMotion?.errors?.renderBoundaryCard) {
+        window.PortalMotion.errors.renderBoundaryCard(trackOut, errInfo, { title: "अर्ज ट्रॅकिंग लोड होऊ शकले नाही", onRetry: () => runTrackSearch(), onGoHome: () => setPortalPage("home") });
+      } else {
+        trackOut.innerHTML = `<div role="alert" style="color:var(--error);font-weight:800;font-size:12px;padding:12px;border:1px solid var(--error);background:var(--error-soft);border-radius:10px;text-align:center;">${errInfo.error} <button type="button" class="cat" style="margin-inline-start:6px;" onclick="runTrackSearch()">पुन्हा प्रयत्न करा</button></div>`;
+      }
+    };
+    if (trkGate) trkGate.reveal(showErr); else showErr();
   }
 }
 
@@ -1749,7 +1782,7 @@ function renderTrackReuploadSlotsHtml(idx, o) {
     const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
     const isSigSlot = /सही|sign|स्वाक्षरी/i.test(String(s.l || s.k || ""));
     return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;background:#FFF;">
-      ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" width="52" height="39" loading="lazy" decoding="async" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="window.openPortalDocZoom?.(LAST_TRACK_ORDERS[${idx}]&&TRK_SLOT_FILES['${sk}']?.dataUrl,'${safeKey}')" />` : ""}
+      ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" width="60" height="45" loading="lazy" decoding="async" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="window.openPortalDocZoom?.(LAST_TRACK_ORDERS[${idx}]&&TRK_SLOT_FILES['${sk}']?.dataUrl,'${safeKey}')" />` : ""}
       <div class="slot-meta">
         <div class="slot-lbl" style="font-size:11.5px;">${String(s.l || "").replace(/\s*\*$/, "")}</div>
         ${selHtml}
@@ -1869,8 +1902,11 @@ async function resubmitTrackOrder(idx) {
   }
   if (msgEl) { msgEl.style.color = "#1E3A8A"; msgEl.textContent = "⏳ पाठवत आहे..."; }
   const sendResub = async () => {
-    const r = await fetch("/api/track/resubmit", {
+    const netFn = window.PortalMotion?.network?.fetch || fetch;
+    const r = await netFn("/api/track/resubmit", {
       method: "POST",
+      deadlineKey: "upload",
+      retries: 0,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id: o.id,
@@ -2167,30 +2203,34 @@ async function onPickPayProof(inp) {
   PAY_PROOF = { name: f.name, kb: Math.max(1, Math.round(f.size / 1024)), dataUrl };
   renderPayProof();
   try {
-    if (String(f.type || "").startsWith("image/") && typeof jsQR === "function") {
-      const im = new Image();
-      im.onload = () => {
-        try {
-          const cw = Math.min(900, im.width || 600), ch = Math.round((im.height || 600) * (cw / (im.width || 600)));
-          const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
-          const ctx = cv.getContext("2d"); ctx.drawImage(im, 0, 0, cw, ch);
-          const imgD = ctx.getImageData(0, 0, cw, ch);
-          const code = jsQR(imgD.data, cw, ch);
-          const rawQr = String(code?.data || "");
-          if (rawQr) {
-            const mTr = rawQr.match(/[?&](?:tr|tid|tn)=([A-Za-z0-9]{10,25})/i) || rawQr.match(/\b(\d{12})\b/) || rawQr.match(/\b(T\d{18,24})\b/);
-            if (mTr && mTr[1] && typeof cUtr !== "undefined" && !cUtr.value.trim()) {
-              cUtr.value = mTr[1].toUpperCase();
-              const um = document.getElementById("utrSmartMsg");
-              if (um) um.textContent = `✅ स्क्रीनशॉट QR मधून UTR (${mTr[1]}) ऑटो-भरला!`;
+    if (String(f.type || "").startsWith("image/")) {
+      const okQr = await (window.ensureJsQrLoaded ? window.ensureJsQrLoaded() : Promise.resolve(typeof jsQR === "function"));
+      if (okQr && typeof jsQR === "function") {
+        const im = new Image();
+        im.onload = () => {
+          try {
+            const cw = Math.min(900, im.width || 600), ch = Math.round((im.height || 600) * (cw / (im.width || 600)));
+            const cv = document.createElement("canvas"); cv.width = dwOr(cw); cv.height = ch;
+            const ctx = cv.getContext("2d"); ctx.drawImage(im, 0, 0, cw, ch);
+            const imgD = ctx.getImageData(0, 0, cw, ch);
+            const code = jsQR(imgD.data, cw, ch);
+            const rawQr = String(code?.data || "");
+            if (rawQr) {
+              const mTr = rawQr.match(/[?&](?:tr|tid|tn)=([A-Za-z0-9]{10,25})/i) || rawQr.match(/\b(\d{12})\b/) || rawQr.match(/\b(T\d{18,24})\b/);
+              if (mTr && mTr[1] && typeof cUtr !== "undefined" && !cUtr.value.trim()) {
+                cUtr.value = mTr[1].toUpperCase();
+                const um = document.getElementById("utrSmartMsg");
+                if (um) um.textContent = `✅ स्क्रीनशॉट QR मधून UTR (${mTr[1]}) ऑटो-भरला!`;
+              }
             }
-          }
-        } catch {}
-      };
-      im.src = dataUrl;
+          } catch {}
+        };
+        im.src = dataUrl;
+      }
     }
   } catch {}
 }
+function dwOr(n) { return n; }
 function extractUtrFromSmsText() {
   const raw = String(document.getElementById("utrSmsIn")?.value || "");
   const out = document.getElementById("utrSmartMsg");
@@ -2253,7 +2293,7 @@ function renderSlots() {
       const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
       const isSigSlot = /सही|sign|स्वाक्षरी/i.test(String(s.l || s.k || ""));
       return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;">
-        ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" width="52" height="39" loading="lazy" decoding="async" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="previewSlotDoc('${safeKey}',${idx})" />` : ""}
+        ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" width="60" height="45" loading="lazy" decoding="async" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="previewSlotDoc('${safeKey}',${idx})" />` : ""}
         <div class="slot-meta">
           <div class="slot-lbl">${escAttr(s.l)}</div>
           ${selHtml}
@@ -2268,7 +2308,7 @@ function renderSlots() {
           ${isSigSlot ? `<button type="button" class="slot-btn" style="padding:5px 8px;font-size:11px;background:#FDF4FF;color:#7E22CE;border-color:#D8B4FE;" onclick="openSignPadForSlot('${safeKey}',${idx})">✍️ सही काढा</button>` : ""}
           ${f ? `<button type="button" class="slot-rm" onclick="rmSlotFile(${idx})">✕</button>` : ""}
           <label class="slot-btn" style="margin:0;padding:6px 8px;background:#1D4ED8;color:#FFF;border-color:#1D4ED8;">📷 स्कॅन<input type="file" accept="image/*" capture="environment" class="hid" onchange="onCamScanSlotFile('${safeKey}',${idx},this)" /></label>
-          <label class="slot-btn" style="margin:0;padding:6px 8px;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="application/pdf,image/*" class="hid" onchange="onPickSlotFile('${safeKey}',${idx},this)" /></label>
+          <label class="slot-btn" style="margin:0;padding:6px 8px;">📁 ${f ? "बदला" : "जोडा"}<input type="file" accept="${escAttr(s.accept || "application/pdf,image/*")}" class="hid" onchange="onPickSlotFile('${safeKey}',${idx},this)" /></label>
         </div>
       </div>`;
     }).join("") + `
@@ -2943,6 +2983,145 @@ const FORM_SCHEMAS = {
         ...fGeoCols({ gat: true, gatLbl: "जमीन ७/१२ गट क्र. / खाते क्र. *", pin: true, pinReq: false, addrReq: true })
       ]
     }]
+  },
+  "gst": {
+    customForm: true,
+    sections: [
+      {
+        title: "GST REGISTRATION BUSINESS DETAILS (व्यवसाय तपशील)",
+        fields: [
+          fSel("designation", "पद / हुद्दा (Designation) *", ["Proprietor (एकल मालक)", "Partner (भागीदार)", "Director (संचालक)", "Authorized Signatory / Other"], true),
+          fSel("bizConstitution", "व्यवसायाचा कायदेशीर प्रकार *", ["Proprietorship (एकल मालकी)", "Partnership Firm (भागीदारी)", "Limited Liability Partnership (LLP)", "Private Limited Company", "Society / Trust / Club / AOP", "Government Department"], true),
+          fTxt("tradeName", "व्यवसायाचे नाव (Trade Name) *", "उदा. Parth Enterprises", true),
+          fDate("commenceDate", "व्यवसाय सुरू केल्याची तारीख *", true),
+          fTxt("bizActivity", "मुख्य व्यवसाय / उत्पादने / सेवा *", "उदा. Kirana / Electronics / Online Services", true, true)
+        ]
+      },
+      {
+        title: "APPLICANT / OWNER DETAILS (अर्जदाराची माहिती)",
+        fields: [
+          fTxt("fullNameEng", "अर्जदाराचे पूर्ण नाव (PAN प्रमाणे English) *", "First Middle Last Name", true),
+          fTxt("fatherName", "वडिलांचे / पतीचे नाव *", "Father First Middle Last Name", true),
+          fTxt("panNo", "PAN कार्ड नंबर *", "ABCDE1234F", true),
+          fTel("aadhaarNo", "आधार नंबर (१२ अंकी) *", "1234 5678 9012", 14, true),
+          fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+          fEmail("email", "ई-मेल आयडी (Email ID) *", true),
+          fDate("dob", "जन्मतारीख (DOB) *", true),
+          fSel("gender", "लिंग (Gender) *", ["Male (पुरुष)", "Female (महिला)", "Other"], true)
+        ]
+      },
+      {
+        title: "PRINCIPAL PLACE OF BUSINESS ADDRESS (व्यवसायाचा पत्ता)",
+        fields: [
+          fSel("premisesNature", "जागेचा मालकी प्रकार *", ["Owned (स्वतःची जागा)", "Rented (भाड्याची जागा)", "Leased (करारावर)", "Consent (सहमती पत्र)", "Shared / Other"], true),
+          fTxt("buildingNo", "दुकान / इमारत क्र. व मजला *", "उदा. Shop No. 4, Ground Floor", true),
+          ...fGeoCols({ pin: true, addrReq: true, addrLbl: "रस्ता / परिसर / संपूर्ण व्यावसायिक पत्ता *" })
+        ]
+      }
+    ]
+  },
+  "gazette": {
+    customForm: true,
+    sections: [
+      {
+        title: "GAZETTED CERTIFICATE APPLICATION (राजपत्र अर्ज तपशील)",
+        fields: [
+          fSel("reasonType", "राजपत्र प्रकार (Type) *", ["Name Change (नाव बदल)", "Religion Change (धर्म बदल)", "Name Correction (नावात दुरुस्ती)", "After Marriage Name Change (लग्नानंतर नाव बदल)"], true),
+          fSel("salutation", "संबोधन (Salutation) *", ["श्री (Shri)", "सौ (Smt)", "कुमारी (Kumari)", "इतर (Other)"], true),
+          fSel("gender", "लिंग (Gender) *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
+          fTxt("fullNameEng", "संपूर्ण नाव (English) *", "Applicant Full Name", true),
+          fTxt("fullNameMr", "संपूर्ण नाव (मराठी भाषेत) *", "उदा. रमेश तुकाराम शिंदे", true),
+          fTel("ageYears", "वय (Age in Years) *", "उदा. 24", 3, true),
+          fSel("isMinor", "अर्जदार १८ वर्षांखालील (Minor) आहे का? *", ["No (नाही - १८+)", "Yes (होय - १८ खालील)"], true),
+          fTel("aadhaarNo", "आधार नंबर (१२ अंकी) *", "1234 5678 9012", 14, true),
+          fEmail("email", "ई-मेल आयडी (Email ID) *", true)
+        ]
+      },
+      {
+        title: "OLD NAME & NEW NAME DETAILS (जुने व नवीन नाव)",
+        fields: [
+          fTxt("oldFirstName", "जुने पहिले नाव (Old First Name) *", "Old First Name", true),
+          fTxt("oldMiddleName", "जुने मधले नाव (Old Middle Name)", "Old Middle Name", false),
+          fTxt("oldLastName", "जुने आडनाव (Old Last Name) *", "Old Last Name", true),
+          fTxt("newFirstName", "नवीन पहिले नाव (New First Name) *", "New First Name", true),
+          fTxt("newMiddleName", "नवीन मधले नाव (New Middle Name)", "New Middle Name", false),
+          fTxt("newLastName", "नवीन आडनाव (New Last Name) *", "New Last Name", true),
+          fArea("changeReason", "नाव / धर्म बदलाचे कारण (सविस्तर) *", "उदा. कागदपत्रांतील नाव तफावत दुरुस्त करणे / लग्नानंतर नाव बदल", true)
+        ]
+      },
+      {
+        title: "RESIDENTIAL ADDRESS DETAILS (राहता पत्ता)",
+        fields: [
+          ...fGeoCols({ pin: true, addrReq: true, addrLbl: "घर क्र. / गल्ली / संपूर्ण पत्रव्यवहाराचा पत्ता *" })
+        ]
+      }
+    ]
+  },
+  "gst_return": {
+    customForm: true,
+    sections: [
+      {
+        title: "GST RETURN FILING DETAILS (GST रिटर्न तपशील)",
+        fields: [
+          fTxt("gstinNo", "१५ अंकी GSTIN नंबर *", "27ABCDE1234F1Z5", true),
+          fTxt("tradeName", "व्यवसायाचे नाव (Trade Name) *", "उदा. Parth Enterprises", true),
+          fSel("state", "नोंदणी राज्य (State) *", INDIA_STATES, true),
+          fSel("taxpayerType", "करदाता प्रकार (Taxpayer Type) *", ["Regular (नियमित)", "Composite (कंपोझिशन)"], true),
+          fSel("returnType", "रिटर्न प्रकार (GSTR Form) *", ["GSTR-1 + GSTR-3B", "GSTR-1 (Sales)", "GSTR-3B (Purchase & Tax)", "CMP-08 (Composite)", "NIL Return (शून्य रिटर्न)"], true),
+          fSel("filingPeriod", "फायलिंग कालावधी (Filing Period) *", ["Monthly (मासिक)", "Quarterly (त्रैमासिक)", "Annual (वार्षिक)"], true),
+          fTxt("taxPeriod", "कर महिना / तिमाही (Tax Period) *", "उदा. Dec 2026 किंवा Q3 (Oct-Dec)", true),
+          fSel("turnoverSlab", "वार्षिक उलाढाल (Annual Turnover) *", ["1.5 कोटीपर्यंत (Up to 1.5 Cr)", "1.5 कोटीपेक्षा जास्त (Above 1.5 Cr)"], true)
+        ]
+      },
+      {
+        title: "PORTAL & RETURN SUMMARY NOTES (संपर्क व तपशील)",
+        fields: [
+          fEmail("email", "ई-मेल आयडी (Email ID) *", true),
+          fTxt("gstUserId", "GST पोर्टल युझर आयडी (असल्यास)", "GST Portal Username", false),
+          fArea("gstNotes", "विक्री / खरेदी रक्कम किंवा विशेष टीप", "उदा. या महिन्यात एकूण विक्री / काहीही व्यवहार नाही (NIL)", false)
+        ]
+      }
+    ]
+  },
+  "itr": {
+    customForm: true,
+    sections: [
+      {
+        title: "ITR APPLICANT PERSONAL DETAILS (करदात्याची माहिती)",
+        fields: [
+          fTxt("firstName", "पहिले नाव (First Name) *", "First Name", true),
+          fTxt("middleName", "वडिलांचे/मधले नाव (Middle Name)", "Middle Name", false),
+          fTxt("lastName", "आडनाव (Last Name) *", "Last Name", true),
+          fTxt("fatherName", "वडिलांचे पूर्ण नाव (Father Name) *", "Father Full Name", true),
+          fTxt("panNo", "PAN कार्ड नंबर *", "ABCDE1234F", true),
+          fTel("aadhaarNo", "आधार नंबर (१२ अंकी) *", "1234 5678 9012", 14, true),
+          fDate("dob", "जन्मतारीख (DOB) *", true),
+          fSel("gender", "लिंग (Gender) *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
+          fEmail("email", "ई-मेल आयडी (Email ID) *", true)
+        ]
+      },
+      {
+        title: "INCOME, BUSINESS & REFUND BANK DETAILS (उत्पन्न व बँक तपशील)",
+        fields: [
+          fSel("assessmentYear", "कर वर्ष (Assessment Year) *", ["AY 2026-27 (FY 2025-26)", "AY 2025-26 (FY 2024-25)", "AY 2024-25 (FY 2023-24)"], true),
+          fSel("hasSalary", "पगारातून उत्पन्न (Salary Income)? *", ["No (नाही)", "Yes (होय - Form 16 आहे)"], true),
+          fSel("hasOtherIncome", "इतर उत्पन्न (बँक व्याज / शेअर्स / भाडे)? *", ["No (नाही)", "Yes (होय)"], true),
+          fSel("bizTurnover", "व्यवसाय उत्पन्न (Business Turnover)? *", ["No Business Income (नाही)", "Yes - 20 लाखापेक्षा कमी उलाढाल", "Yes - 20 लाखापेक्षा जास्त उलाढाल"], true),
+          fTxt("tradeName", "व्यवसायाचे नाव (व्यवसाय असल्यास)", "असल्यास लिहा", false),
+          fTxt("annualIncome", "अंदाजे वार्षिक एकूण उत्पन्न (₹) *", "उदा. 4,80,000", true),
+          fSel("needBalanceSheet", "बॅलन्स शीट / CA सही हवी आहे का? *", ["No (फक्त साधा ITR)", "Yes (बॅलन्स शीटसह)"], true),
+          fTxt("bankAccNo", "रिफंडसाठी मुख्य बँक खाते क्र. *", "Bank Account Number", true),
+          fTxt("bankIfsc", "बँक IFSC कोड *", "SBIN0001234", true),
+          fTxt("bankName", "मुख्य बँकेचे नाव *", "उदा. State Bank of India", true)
+        ]
+      },
+      {
+        title: "ADDRESS DETAILS (संपूर्ण पत्ता)",
+        fields: [
+          ...fGeoCols({ pin: true, addrReq: true, addrLbl: "घर क्र. / गल्ली / संपूर्ण पत्ता *" })
+        ]
+      }
+    ]
   }
 };
 
@@ -3097,8 +3276,8 @@ function syncSameGeoPairs(type, checked) {
 }
 function isUpperDynKey(k) {
   const act = getActiveCard();
-  if (/^(panNo|bankIfsc)$/i.test(k)) return true;
-  if (k === "docNo" && act && /^(gst|rcdl|pan|newpan)/.test(act.id)) return true;
+  if (/^(panNo|bankIfsc|gstin|gstinNo)$/i.test(k)) return true;
+  if (k === "docNo" && act && /^(gst|gst_return|rcdl|pan|newpan)/.test(act.id)) return true;
   return false;
 }
 function onDynFieldInput(k, val) {
@@ -3293,6 +3472,9 @@ function validateDynSchema(sch) {
       if (f.k === "panNo" && !/पावती/i.test(f.l) && !/^[A-Z]{5}\d{4}[A-Z]$/i.test(v)) {
         focusFld(); return "⚠️ कृपया अचूक १० अंकी PAN नंबर भरा (उदा. ABCDE1234F)!";
       }
+      if ((f.k === "gstin" || f.k === "gstinNo") && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(v)) {
+        focusFld(); return "⚠️ कृपया अचूक १५ अंकी GSTIN नंबर भरा (उदा. 27ABCDE1234F1Z5)!";
+      }
       if (f.k === "bankIfsc" && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(v)) {
         focusFld(); return "⚠️ कृपया अचूक ११ अक्षरी IFSC कोड भरा (उदा. SBIN0001234)!";
       }
@@ -3392,10 +3574,13 @@ function render() {
     const hay = normSearchStr(`${c.id || ""} ${c.lbl || ""} ${_cardLbl(c)} ${c.feeNote || ""} ${subTxt}`);
     return hay.includes(sq);
   });
-  cardsGrid.innerHTML = vis.length ? vis.map((c) => {
+  let portalSvcLimit = window.__PORTAL_SVC_LIMIT || 36;
+  const sliceVis = (!sq && CAT === "all" && vis.length > portalSvcLimit) ? vis.slice(0, portalSvcLimit) : vis;
+  const hasMoreSvcs = sliceVis.length < vis.length;
+  cardsGrid.innerHTML = sliceVis.length ? (sliceVis.map((c) => {
     const isPop = typeof c.popular === "boolean" ? c.popular : POPULAR_IDS.has(c.id);
     return `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${escAttr(c.id)}', true)">${isPop ? `<span class="pop-tag">${escAttr(_popTxt)}</span>` : ""}<div class="ic-wrap"><span class="ic">${escAttr(c.ic)}</span></div><div class="tile-lbl">${escAttr(_cardLbl(c))}</div><div class="tile-meta"><span class="pr">₹${Number(c.rate) || 0}</span><span class="eta-tag">${escAttr(_etaLbl(c.id))}</span></div></div>`;
-  }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${escAttr(SVC_Q)}" साठी कोणतीही सेवा आढळली नाही.</div>`;
+  }).join("") + (hasMoreSvcs ? `<button type="button" class="pm-loadmore-btn" onclick="window.__expandAllPortalServices()">⬇️ सर्व ${vis.length} सेवा पहा (+${vis.length - sliceVis.length} अधिक)</button>` : "")) : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${escAttr(SVC_Q)}" साठी कोणतीही सेवा आढळली नाही.</div>`;
   const act = getActiveCard();
   if (act) {
     if (typeof btnWizStep1Next !== "undefined") {
@@ -3461,8 +3646,58 @@ function pickSub(sid) {
   setMode(SUB?.mode || SEL?.defMode || "no_pdf");
 }
 
-fetch("/mh-geo.json").then((r) => r.json()).then((g) => { if (g && g["पुणे विभाग"]) MH_GEO = g; initLandGeo(); }).catch(initLandGeo);
-fetch("/mh-villages.json").then((r) => r.json()).then((v) => { if (v && v["सांगली"]) MH_VILS = v; populateLandVillages(); updateGeoVilDatalist("", ""); }).catch(() => {});
+window.__expandAllPortalServices = () => {
+  window.__PORTAL_SVC_LIMIT = 9999;
+  render();
+};
+
+// On-demand lazy loaders (eliminates eager 256KB jsQR & 192KB mh-villages downloads on initial paint)
+window.ensureJsQrLoaded = async () => {
+  if (typeof window.jsQR === "function") return true;
+  if (window.PortalMotion?.perf?.loadScriptOnce) {
+    try {
+      await window.PortalMotion.perf.loadScriptOnce("/jsQR.min.js", "pmLazyJsQr");
+      return typeof window.jsQR === "function";
+    } catch { return false; }
+  }
+  return false;
+};
+window.ensureRazorpayLoaded = async () => {
+  if (typeof window.Razorpay === "function") return true;
+  if (window.PortalMotion?.perf?.loadScriptOnce) {
+    try {
+      await window.PortalMotion.perf.loadScriptOnce("https://checkout.razorpay.com/v1/checkout.js", "pmLazyRzp");
+      return typeof window.Razorpay === "function";
+    } catch { return false; }
+  }
+  return false;
+};
+let __geoPromise = null, __vilsPromise = null;
+window.ensureGeoLoaded = (needVillages = false) => {
+  const fetcher = window.PortalMotion?.network?.fetch || fetch;
+  if (!__geoPromise) {
+    __geoPromise = fetcher("/mh-geo.json", { dedupeKey: "mhGeo", retries: 1 })
+      .then((r) => r.json())
+      .then((g) => { if (g && g["पुणे विभाग"]) MH_GEO = g; initLandGeo(); return true; })
+      .catch(() => { initLandGeo(); return false; });
+  }
+  if (!needVillages) return __geoPromise;
+  if (!__vilsPromise) {
+    __vilsPromise = fetcher("/mh-villages.json", { dedupeKey: "mhVils", retries: 1 })
+      .then((r) => r.json())
+      .then((v) => { if (v && v["सांगली"]) MH_VILS = v; populateLandVillages(); updateGeoVilDatalist("", ""); return true; })
+      .catch(() => false);
+  }
+  return Promise.all([__geoPromise, __vilsPromise]);
+};
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    const id = String(e.target?.id || "");
+    if (/^(?:lState|lDiv|lDist|lTal|lVil|cAddrDist|cAddrTal|cAddrVil|cGatDist|cGatTal|cGatVil|df_village|df_taluka|df_district)/.test(id)) {
+      window.ensureGeoLoaded(true);
+    }
+  }, true);
+}
 function buildGridSkeletonHtml(n = 6) {
   return Array.from({ length: n }).map(() => `<div class="pm-skel-card" aria-hidden="true"><div class="pm-skel-bar" style="width:42px;height:42px;border-radius:13px;"></div><div class="pm-skel-bar" style="width:74%;height:12px;"></div><div class="pm-skel-bar" style="width:48%;height:16px;border-radius:999px;"></div></div>`).join("");
 }
@@ -3472,7 +3707,44 @@ function buildTrackSkeletonHtml() {
 const __cfgSkelGate = (typeof window.PortalMotion !== "undefined" && typeof cardsGrid !== "undefined")
   ? window.PortalMotion.createSkeletonGate(cardsGrid, () => buildGridSkeletonHtml(6), 200)
   : null;
-fetch("/api/config").then((r) => r.json()).then((d) => {
+const __portalCacheScope = (() => {
+  try {
+    const ag = new URLSearchParams(location.search || "").get("agent") || "";
+    return ag ? ("agent_" + ag.toUpperCase()) : "public";
+  } catch { return "public"; }
+})();
+try { localStorage.removeItem("parth_portal_cfg_cache_v1"); } catch {}
+function setStaleCacheBanner(show, cachedTs = 0) {
+  if (typeof document === "undefined" || typeof cardsGrid === "undefined") return;
+  let el = document.getElementById("cfgStaleBanner");
+  if (!show) {
+    if (el) el.classList.add("hid");
+    return;
+  }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "cfgStaleBanner";
+    el.className = "pm-stale-bar";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    cardsGrid.parentElement?.insertBefore(el, cardsGrid);
+  }
+  const ageMin = cachedTs ? Math.max(1, Math.round((Date.now() - cachedTs) / 60000)) : 0;
+  const dsOn = !!window.PortalMotion?.network?.isConstrained?.();
+  el.classList.remove("hid");
+  el.innerHTML = `<span>⏱️ कॅश्ड सेवा यादी दाखवत आहे (${ageMin ? ageMin + " मि. पूर्वीची" : "जुन्या प्रतिसादावरून"})${dsOn ? " • Data Saver सक्रिय" : ""}</span><button type="button" class="cat act" style="min-height:36px;padding:4px 10px;font-size:11px;" onclick="loadPortalConfig(true)">ताजी करा ↻</button>`;
+}
+let __portalDeepApplied = false;
+function applyConfigPayload(d, opts = {}) {
+  if (!d || !Array.isArray(d.cards)) return;
+  if (!opts.fromCache) {
+    if (window.PortalMotion?.cache) {
+      window.PortalMotion.cache.set(__portalCacheScope, "config", d, { freshMs: 600000, maxStaleMs: 86400000 });
+    }
+    setStaleCacheBanner(false);
+  } else {
+    setStaleCacheBanner(true, opts.cachedTs || 0);
+  }
   CFG = d;
   if (typeof renderShopLiveStatus === "function") renderShopLiveStatus(d);
   if (Array.isArray(LAST_TRACK_ORDERS) && LAST_TRACK_ORDERS.length) {
@@ -3513,37 +3785,108 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
     links.push(`<button type="button" onclick="sharePortalReferral()" class="pm-ico-inline" style="padding:7px 11px;min-height:36px;border-radius:8px;background:var(--brand-soft);color:var(--brand);border:1px solid var(--border);font-weight:800;cursor:pointer;">${ico("share-2")}<span>मित्राला शेअर करा</span></button>`);
     shopLinksRow.innerHTML = links.join("");
   }
-  const deepId = (window.__PORTAL_INIT_SVC)
-    || ((typeof location !== "undefined" && String(location.hash || "").startsWith("#apply-"))
-      ? String(location.hash).slice(7).trim()
-      : "");
-  SEL = (deepId && CFG.cards.find((c) => c.id === deepId)) || CFG.cards.find((c) => c.id === "newpan") || CFG.cards[0];
-  const initSub = window.__PORTAL_INIT_SUB || "";
-  SUB = (initSub && Array.isArray(SEL?.subOpts) && SEL.subOpts.find((s) => s.sid === initSub))
-    || ((Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null);
-  initLandGeo();
-  if (__cfgSkelGate) __cfgSkelGate.reveal(() => setMode(SUB?.mode || SEL?.defMode || "no_pdf"));
-  else setMode(SUB?.mode || SEL?.defMode || "no_pdf");
-  if (typeof location !== "undefined" && location.pathname === "/track") {
-    const qParam = new URLSearchParams(location.search || "").get("q") || "";
-    setPortalPage("track", qParam);
-  } else if (deepId) {
-    openServicePage(false);
-  } else {
-    showServiceListPage(false);
+  if (!__portalDeepApplied) {
+    __portalDeepApplied = true;
+    const rt = window.PortalMotion?.routing;
+    const parsedLink = rt ? rt.parseUntrustedDeepLink(location.href) : null;
+    const deepId = (window.__PORTAL_INIT_SVC)
+      || (parsedLink?.ok && parsedLink.serviceId ? parsedLink.serviceId : "")
+      || ((typeof location !== "undefined" && String(location.hash || "").startsWith("#apply-"))
+        ? String(location.hash).slice(7).trim()
+        : "");
+    const matchedDeepCard = deepId ? CFG.cards.find((c) => c.id === deepId) : null;
+    const missingServiceDeepLink = !!(parsedLink && parsedLink.invalidServiceRequested) || (!!deepId && !matchedDeepCard);
+    SEL = matchedDeepCard || CFG.cards.find((c) => c.id === "newpan") || CFG.cards[0];
+    const initSub = window.__PORTAL_INIT_SUB || (parsedLink?.subId || "");
+    SUB = (initSub && Array.isArray(SEL?.subOpts) && SEL.subOpts.find((s) => s.sid === initSub))
+      || ((Array.isArray(SEL?.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null);
+    initLandGeo();
+    if (__cfgSkelGate) __cfgSkelGate.reveal(() => setMode(SUB?.mode || SEL?.defMode || "no_pdf"));
+    else setMode(SUB?.mode || SEL?.defMode || "no_pdf");
+    if (missingServiceDeepLink && typeof cardsGrid !== "undefined") {
+      showServiceListPage(true);
+      if (rt?.renderUnavailableContent) {
+        rt.renderUnavailableContent(cardsGrid, {
+          title: "निवडलेली सेवा सध्या उपलब्ध नाही",
+          message: "ही सेवा कदाचित बंद झाली आहे, काढली गेली आहे किंवा लिंक अवैध आहे.",
+          actionLabel: "सर्व सेवा यादी पहा",
+          onReturn: () => { try { history.replaceState({ page: "list" }, "", "/"); } catch {} render(); }
+        });
+      }
+    } else if (parsedLink?.ok && (parsedLink.kind === "track" || location.pathname === "/track")) {
+      if (rt && !rt.dedupeNotificationOpen(parsedLink.dedupeKey)) return;
+      if (parsedLink.invalidOrderRequested) {
+        setPortalPage("track", "");
+        if (rt?.renderUnavailableContent && typeof trackOut !== "undefined") {
+          rt.renderUnavailableContent(trackOut, {
+            title: "अवैध ट्रॅकिंग लिंक",
+            message: "ही ट्रॅक किंवा नोटिफिकेशन लिंक अवैध / कालबाह्य आहे.",
+            actionLabel: "मुख्य यादीकडे परत जा",
+            onReturn: () => setPortalPage("home")
+          });
+        }
+      } else {
+        setPortalPage("track", parsedLink.orderRef || new URLSearchParams(location.search || "").get("q") || "");
+      }
+    } else if (matchedDeepCard) {
+      if (!rt || rt.guardRedirectHop(`svc:${matchedDeepCard.id}`)) openServicePage(false);
+    } else {
+      showServiceListPage(false);
+    }
+  } else if (typeof render === "function") {
+    render();
   }
-}).catch(() => {
-  const errCard = `<div style="grid-column:1/-1;text-align:center;padding:18px;background:var(--surface);border-radius:14px;border:1.5px solid var(--error);color:var(--error);font-size:13px;font-weight:800;">केंद्राच्या सेवा लोड होऊ शकल्या नाहीत. कृपया इंटरनेट तपासा.<div style="margin-top:8px;"><button type="button" class="cat act" onclick="location.reload()">पुन्हा प्रयत्न करा</button></div></div>`;
-  if (__cfgSkelGate && typeof cardsGrid !== "undefined") __cfgSkelGate.reveal(() => { cardsGrid.innerHTML = errCard; });
-  else if (typeof cardsGrid !== "undefined") cardsGrid.innerHTML = errCard;
-});
+}
+function loadPortalConfig(forceFresh = false) {
+  const cached = window.PortalMotion?.cache ? window.PortalMotion.cache.get(__portalCacheScope, "config") : null;
+  if (!forceFresh && cached && cached.data && Array.isArray(cached.data.cards) && !__portalDeepApplied) {
+    applyConfigPayload(cached.data, { fromCache: cached.stale, cachedTs: cached.ts });
+  }
+  const reqCfg = window.PortalMotion?.http?.requestJson
+    ? window.PortalMotion.http.requestJson("/api/config", { dedupeKey: "portalConfig", retries: forceFresh ? 2 : 1, validate: (x) => Array.isArray(x?.cards) })
+    : fetch("/api/config").then(async (r) => { const j = await r.json().catch(() => null); if (!r.ok || !j || !Array.isArray(j.cards)) throw new Error("Config schema invalid"); return j; });
+  return reqCfg.then((d) => {
+    if (!d || d.ok === false || !Array.isArray(d.cards)) throw Object.assign(new Error(d?.error || "Config load failed"), { correlationId: d?.correlationId || "" });
+    applyConfigPayload(d, { fromCache: false });
+    if (!window.PortalMotion?.network?.isConstrained?.()) {
+      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 900));
+      idle(() => window.ensureGeoLoaded(false));
+    }
+  }).catch((err) => {
+    if (cached && cached.data && Array.isArray(cached.data.cards)) {
+      applyConfigPayload(cached.data, { fromCache: true, cachedTs: cached.ts });
+      return;
+    }
+    const errInfo = { error: err?.message || "केंद्राच्या सेवा लोड होऊ शकल्या नाहीत. कृपया इंटरनेट तपासा.", correlationId: err?.correlationId || "" };
+    const showErr = () => {
+      if (typeof cardsGrid === "undefined") return;
+      if (window.PortalMotion?.errors?.renderBoundaryCard) {
+        window.PortalMotion.errors.renderBoundaryCard(cardsGrid, errInfo, { title: "सेवा यादी लोड झाली नाही", onRetry: () => loadPortalConfig(true) });
+      } else {
+        cardsGrid.innerHTML = `<div role="alert" style="grid-column:1/-1;text-align:center;padding:18px;background:var(--surface);border-radius:14px;border:1.5px solid var(--error);color:var(--error);font-size:13px;font-weight:800;">केंद्राच्या सेवा लोड होऊ शकल्या नाहीत. कृपया इंटरनेट तपासा.<div style="margin-top:8px;"><button type="button" class="cat act" onclick="loadPortalConfig(true)">पुन्हा प्रयत्न करा</button></div></div>`;
+      }
+    };
+    if (__cfgSkelGate) __cfgSkelGate.reveal(showErr); else showErr();
+  });
+}
+loadPortalConfig();
+if (window.PortalMotion?.network?.onReconnect) window.PortalMotion.network.onReconnect(() => loadPortalConfig());
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
+    const rt = window.PortalMotion?.routing;
     const h = String(location.hash || "");
     if (h.startsWith("#apply-")) {
       const id = h.slice(7).trim();
-      const found = CFG.cards.find((c) => c.id === id);
-      if (found) { SEL = found; SUB = (Array.isArray(SEL.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null; setMode(SUB?.mode || SEL.defMode || "no_pdf"); openServicePage(false); return; }
+      const found = /^[a-z0-9_]{2,32}$/i.test(id) ? CFG.cards.find((c) => c.id === id) : null;
+      if (found) {
+        if (rt && !rt.guardRedirectHop(`pop:${found.id}`)) return;
+        SEL = found; SUB = (Array.isArray(SEL.subOpts) && SEL.subOpts.length) ? SEL.subOpts[0] : null; setMode(SUB?.mode || SEL.defMode || "no_pdf"); openServicePage(false); return;
+      }
+      if (rt?.renderUnavailableContent && typeof cardsGrid !== "undefined") {
+        showServiceListPage(true);
+        rt.renderUnavailableContent(cardsGrid, { title: "सेवा उपलब्ध नाही", actionLabel: "सर्व सेवा पहा", onReturn: () => render() });
+        return;
+      }
     }
     if (location.pathname !== "/track") showServiceListPage(false);
   });
@@ -3563,8 +3906,36 @@ function getCurrentAttachments() {
 }
 
 let __activeClientOrderId = "";
+let __activeClientOrderSig = "";
+let __singlePayBusy = false;
+let __activeUploadCtrl = null;
+function ensureSingleClientOrderId(act, mob) {
+  const sig = `${act?.id || ""}:${SUB?.sid || ""}:${mob || ""}:${COUPON?.code || ""}:${!!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked)}`;
+  if (!__activeClientOrderId || (__activeClientOrderSig && __activeClientOrderSig !== sig)) {
+    __activeClientOrderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    __activeClientOrderSig = sig;
+  }
+  return __activeClientOrderId;
+}
+function renderPortalUploadProgress(pct, phaseLabel) {
+  let box = document.getElementById("portalUploadProgBox");
+  if (!box && typeof errBox !== "undefined" && errBox.parentElement) {
+    box = document.createElement("div");
+    box.id = "portalUploadProgBox";
+    box.className = "pm-prog-wrap";
+    errBox.parentElement.insertBefore(box, errBox);
+  }
+  if (!box) return;
+  if (pct == null && !phaseLabel) { box.remove(); return; }
+  const showPct = typeof pct === "number" && pct >= 0 && pct <= 100;
+  box.innerHTML = `<div class="pm-prog-row"><span>${escAttr(phaseLabel || "अर्ज अपलोड होत आहे...")}${showPct ? ` <b>${pct}%</b>` : ""}</span>${__activeUploadCtrl && (!showPct || pct < 100) ? `<button type="button" class="pm-cancel-btn" onclick="window.__cancelPortalUpload?.()">रद्द करा</button>` : ""}</div>${showPct ? `<div class="pm-prog-track"><div class="pm-prog-fill" style="width:${pct}%"></div></div>` : ""}`;
+}
+window.__cancelPortalUpload = () => {
+  try { __activeUploadCtrl?.abort(); } catch {}
+};
 async function sendFinalOrder(extra = {}) {
   const act = getActiveCard();
+  const reqEpoch = __portalViewEpoch;
   const name = cName.value.trim(), mob = cMob.value.replace(/\D/g, "").slice(-10);
   const atts = getCurrentAttachments();
   const first = atts[0] || {};
@@ -3579,26 +3950,42 @@ async function sendFinalOrder(extra = {}) {
     gatNo: `${lf.village}, ता. ${lf.taluka}, जि. ${lf.district}`
   } : (sch && sch.customForm ? collectDynServiceFields(act, allProofs) : collectStaticFallbackDetails(act, mob, allProofs));
   details.partialDocs = !!PORTAL_PARTIAL_DOCS;
-  if (!__activeClientOrderId) {
-    __activeClientOrderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-  }
+  const clientOrderId = ensureSingleClientOrderId(act, mob);
+  const payload = {
+    clientOrderId,
+    requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: getPayableRate(act), couponCode: COUPON.code || "",
+    useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked),
+    customerName: name, mobile: mob,
+    password: cPass.value.trim(), utr: cUtr.value.trim(),
+    fileName: atts.map((a) => a.name).join(", "),
+    mime: first.mime || "", dataUrl: first.dataUrl || "",
+    payProofUrl: PAY_PROOF ? PAY_PROOF.dataUrl : "",
+    attachments: atts, details, ...extra
+  };
+  __activeUploadCtrl = typeof AbortController === "function" ? new AbortController() : null;
   const doSubmit = async () => {
+    const net = window.PortalMotion?.network;
+    if (net?.uploadJson) {
+      return net.uploadJson("/api/submit-order", payload, {
+        idempotencyKey: clientOrderId,
+        deadlineKey: "upload",
+        signal: __activeUploadCtrl?.signal,
+        onProgress: ({ pct }) => {
+          renderPortalUploadProgress(pct < 100 ? pct : null, pct < 100 ? "📤 कागदपत्रे अपलोड होत आहेत..." : "⏳ सर्व्हर पडताळणी सुरू...");
+        }
+      });
+    }
+    const cid = window.PortalMotion?.errors?.genCorrelationId?.() || "";
     const res = await fetch("/api/submit-order", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        clientOrderId: __activeClientOrderId,
-        requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: getPayableRate(act), couponCode: COUPON.code || "",
-        useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked),
-        customerName: name, mobile: mob,
-        password: cPass.value.trim(), utr: cUtr.value.trim(),
-        fileName: atts.map((a) => a.name).join(", "),
-        mime: first.mime || "", dataUrl: first.dataUrl || "",
-        payProofUrl: PAY_PROOF ? PAY_PROOF.dataUrl : "",
-        attachments: atts, details, ...extra
-      })
+      headers: { "Content-Type": "application/json", "X-Idempotency-Key": clientOrderId, ...(cid ? { "X-Correlation-Id": cid } : {}) },
+      body: JSON.stringify(payload)
     });
-    return res.json();
+    const parsed = await res.json().catch(() => null);
+    if (!parsed || typeof parsed !== "object") {
+      return { ok: false, status: res.status || 502, correlationId: res.headers?.get?.("x-correlation-id") || cid, error: window.PortalMotion?.http?.mapHttpStatusMsg?.(res.status || 502) || "सर्व्हरकडून अवैध प्रतिसाद आला." };
+    }
+    return { ...parsed, status: res.status, correlationId: parsed.correlationId || res.headers?.get?.("x-correlation-id") || cid };
   };
   let j;
   try {
@@ -3606,14 +3993,30 @@ async function sendFinalOrder(extra = {}) {
       ? await window.PortalMotion.runButtonProgress(paySubmitBtn, doSubmit)
       : await doSubmit();
   } catch (err) {
-    errBox.textContent = err?.message || "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा.";
+    renderPortalUploadProgress(null, "");
+    __activeUploadCtrl = null;
+    __singlePayBusy = false;
+    if (err && (err.isCancel || err.name === "AbortError")) {
+      errBox.innerHTML = `अपलोड रद्द केला (तुमची भरलेली माहिती व पेमेंट संदर्भ सुरक्षित आहे). <button type="button" class="cat" style="margin-inline-start:6px;" onclick="sendFinalOrder()">पुन्हा पाठवा</button>`;
+      paySubmitBtn.disabled = false;
+      return;
+    }
+    const msg = err?.isTimeout
+      ? "अपलोड वेळ (Timeout) संपली — कृपया 'पुन्हा प्रयत्न करा' दाबा (दुबार पेमेंट होणार नाही)."
+      : (err?.message || "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा.");
+    errBox.innerHTML = `${escAttr(msg)} <button type="button" class="cat" style="margin-inline-start:6px;" onclick="sendFinalOrder()">पुन्हा प्रयत्न करा</button>`;
     paySubmitBtn.disabled = false;
     return;
   }
-  if (!j || j.skipped) return;
-  if (j.ok) {
+  renderPortalUploadProgress(null, "");
+  __activeUploadCtrl = null;
+  __singlePayBusy = false;
+  if (!j || j.skipped) { paySubmitBtn.disabled = false; return; }
+  if (reqEpoch !== __portalViewEpoch && !j.ok && !(j.idempotentReplay && j.token)) return;
+  if (j.ok || (j.idempotentReplay && j.token)) {
     __activeClientOrderId = "";
-    try { localStorage.removeItem("parth_form_draft_v1"); } catch {}
+    __activeClientOrderSig = "";
+    try { localStorage.removeItem("parth_form_draft_v1"); window.PortalMotion?.drafts?.clearScope(`customer:${mob}`); } catch {}
     saveCustProfile(name, mob, details.aadhaarNo || cAadhaar.value.replace(/\D/g, ""), details.linkedMobile || cLinkedMob.value.replace(/\D/g, "").slice(-10), details.address || cAddr.value.trim(), { district: details.district || "", taluka: details.taluka || "", village: details.village || "", pincode: details.pincode || "" });
     try {
       const prev = JSON.parse(localStorage.getItem("parth_recent_tokens_v1") || "[]");
@@ -3632,13 +4035,14 @@ async function sendFinalOrder(extra = {}) {
       updateStickyBar();
     }, window.PortalMotion?.reduced?.() ? 100 : 420);
   } else {
-    if (!j.duplicate) __activeClientOrderId = "";
-    errBox.textContent = j.error || "सबमिट करताना त्रुटी";
+    if (j.conflict || !j.duplicate) { __activeClientOrderId = ""; __activeClientOrderSig = ""; }
+    errBox.textContent = `${j.error || "सबमिट करताना त्रुटी"}${j.correlationId ? ` (Ref: ${j.correlationId})` : ""}`;
     paySubmitBtn.disabled = false;
   }
 }
 
 async function payAndSubmit() {
+  if (__singlePayBusy || paySubmitBtn.disabled) return;
   errBox.textContent = "";
   const act = getActiveCard();
   const name = cName.value.trim(), mob = cMob.value.replace(/\D/g, "").slice(-10);
@@ -3713,34 +4117,74 @@ async function payAndSubmit() {
       return;
     }
   }
+  __singlePayBusy = true;
   paySubmitBtn.disabled = true;
-  if (PAY_MODE === "razorpay" && CFG.razorpayEnabled && typeof Razorpay === "function") {
+  const clientOrderId = ensureSingleClientOrderId(act, mob);
+  if (PAY_MODE === "razorpay" && CFG.razorpayEnabled) {
     let ord = null;
     try {
-      const r = await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardType: act.id, subOptId: SUB ? SUB.sid : "", couponCode: COUPON.code || "", buyerMobile: mob, useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked) }) });
+      const r = await fetch("/api/create-razorpay-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Idempotency-Key": clientOrderId },
+        body: JSON.stringify({ clientOrderId, cardType: act.id, subOptId: SUB ? SUB.sid : "", couponCode: COUPON.code || "", buyerMobile: mob, useLoyalty: !!(typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked) })
+      });
       ord = await r.json().catch(() => ({ ok: false }));
     } catch {
-      errBox.textContent = "नेटवर्क त्रुटी — पेमेंट गेटवे जोडला गेला नाही. कृपया पुन्हा प्रयत्न करा.";
-      paySubmitBtn.disabled = false;
+      ord = { ok: false, ambiguousTimeout: true };
+    }
+    if ((!ord || !ord.ok) && ord?.ambiguousTimeout) {
+      try {
+        const recR = await fetch(`/api/checkout/reconcile?clientOrderId=${encodeURIComponent(clientOrderId)}`);
+        const rec = await recR.json().catch(() => null);
+        if (rec?.orderSubmitted && rec?.token) {
+          __activeClientOrderId = "";
+          __activeClientOrderSig = "";
+          __singlePayBusy = false;
+          formCard.style.display = "none";
+          doneBox.style.display = "block";
+          tkOut.textContent = "#" + rec.token;
+          updateStickyBar();
+          return;
+        }
+        if (rec?.rzpOrderId && !rec?.alreadyPaid) {
+          ord = { ok: true, orderId: rec.rzpOrderId, amount: Math.round((getPayableRate(act) || 0) * 100), keyId: CFG.razorpayKeyId || "" };
+        } else if (rec?.alreadyPaid && rec?.paymentId) {
+          ord = { ok: true, recovered: true, alreadyPaid: true, orderId: rec.rzpOrderId, paymentId: rec.paymentId };
+        }
+      } catch {}
+    }
+    if (ord?.ok && ord?.recovered && ord?.alreadyPaid) {
+      errBox.textContent = "⏳ तुमचे पेमेंट आधीच पूर्ण झाले आहे — अर्ज नोंदवत आहोत...";
+      await sendFinalOrder({ razorpayOrderId: ord.orderId, razorpayPaymentId: ord.paymentId || "", alreadyPaidRecovered: true });
       return;
     }
-    if (ord.ok && ord.orderId) {
+    if (ord?.ok && ord.orderId) {
+      await (window.ensureRazorpayLoaded ? window.ensureRazorpayLoaded() : Promise.resolve());
+      if (typeof Razorpay !== "function") {
+        errBox.textContent = "⚠️ पेमेंट गेटवे लोड होऊ शकला नाही. कृपया UPI QR पर्याय वापरा.";
+        paySubmitBtn.disabled = false;
+        __singlePayBusy = false;
+        return;
+      }
       const rzp = new Razorpay({
-        key: ord.keyId, amount: ord.amount, currency: "INR",
+        key: ord.keyId || CFG.razorpayKeyId || "", amount: ord.amount, currency: "INR",
         name: CFG.shop, description: act.lbl, order_id: ord.orderId,
         prefill: { name, contact: mob },
-        modal: { ondismiss: () => { errBox.textContent = "⚠️ पेमेंट रद्द केले — पेमेंट केल्याशिवाय ऑर्डर होणार नाही."; paySubmitBtn.disabled = false; } },
+        modal: { ondismiss: () => { errBox.textContent = "⚠️ पेमेंट रद्द केले — पेमेंट केल्याशिवाय ऑर्डर होणार नाही."; paySubmitBtn.disabled = false; __singlePayBusy = false; } },
         handler: (resp) => sendFinalOrder({ razorpayOrderId: resp.razorpay_order_id, razorpayPaymentId: resp.razorpay_payment_id, razorpaySignature: resp.razorpay_signature })
       });
       rzp.on("payment.failed", (r) => {
         errBox.textContent = `❌ पेमेंट अयशस्वी (Payment Failed): ${r?.error?.description || "Insufficient funds / Declined"}. पेमेंटशिवाय ऑर्डर होणार नाही.`;
         paySubmitBtn.disabled = false;
+        __singlePayBusy = false;
       });
       rzp.open();
       return;
     }
-    errBox.textContent = `⚠️ पेमेंट गेटवे सुरू होऊ शकला नाही${ord.error ? ": " + ord.error : ". कृपया UPI QR पर्याय वापरा."}`;
+    if (ord?.conflict) { __activeClientOrderId = ""; __activeClientOrderSig = ""; }
+    errBox.textContent = `⚠️ पेमेंट गेटवे सुरू होऊ शकला नाही${ord?.error ? ": " + ord.error : ". कृपया 'पुन्हा प्रयत्न करा' किंवा UPI QR पर्याय वापरा."}`;
     paySubmitBtn.disabled = false;
+    __singlePayBusy = false;
     return;
   }
   await sendFinalOrder();
@@ -3767,8 +4211,8 @@ function renderPublicReviews(d) {
   if (lst) {
     const arr = Array.isArray(d?.recentReviews) ? d.recentReviews : [];
     lst.innerHTML = arr.length
-      ? arr.slice(0, 5).map((rv) => `<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:6px 8px;margin-bottom:4px;font-size:11px;"><b>${"★".repeat(Math.min(5, Math.max(1, Number(rv.stars) || 5)))}</b> ${escAttr(rv.customerName || "ग्राहक")}${rv.cardLabel ? ` (${escAttr(rv.cardLabel)})` : ""}: “${escAttr(rv.comment)}”</div>`).join("")
-      : `<div style="font-size:11px;color:#64748B;">अद्याप कोणताही लेखी रिव्ह्यू नाही — पहिला रिव्ह्यू तुम्ही द्या!</div>`;
+      ? arr.slice(0, 5).map((rv) => `<div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 8px;margin-bottom:4px;font-size:11px;color:var(--text);"><b>${"★".repeat(Math.min(5, Math.max(1, Number(rv.stars) || 5)))}</b> ${escAttr(rv.customerName || "ग्राहक")}${rv.cardLabel ? ` (${escAttr(rv.cardLabel)})` : ""}: “${escAttr(rv.comment)}”</div>`).join("")
+      : `<div style="font-size:11px;color:var(--text-muted);">अद्याप कोणताही लेखी रिव्ह्यू नाही — पहिला रिव्ह्यू तुम्ही द्या!</div>`;
   }
 }
 async function submitPublicFeedback() {
@@ -3892,7 +4336,10 @@ function buildCustomerPortalDecl(action) {
 }
 if (typeof cMob !== "undefined") {
   cMob.addEventListener("input", () => checkCustomerLoyalty(cMob.value));
-  setTimeout(() => checkCustomerLoyalty(cMob.value), 500);
+  const mInit = String(cMob.value || "").replace(/\D/g, "");
+  if (mInit.length === 10 && !window.PortalMotion?.network?.isConstrained?.()) {
+    setTimeout(() => checkCustomerLoyalty(mInit), 900);
+  }
 }
 window.speakPortalMarathiGuide = () => {
   if (!("speechSynthesis" in window)) return;
@@ -3909,14 +4356,22 @@ document.addEventListener("input", (e) => {
   if (!t || !t.tagName) return;
   if ((t.id === "cName" || t.id === "cMob") && typeof cName !== "undefined" && typeof cMob !== "undefined") {
     const nm = cName.value.trim(), mb = cMob.value.replace(/\D/g, "").slice(-10);
-    if (nm || mb.length >= 4) try { localStorage.setItem("parth_form_draft_v1", JSON.stringify({ name: nm, mob: mb, cardId: SEL?.id || "", ts: Date.now() })); } catch {}
+    try { localStorage.removeItem("parth_form_draft_v1"); } catch {}
+    if (nm || mb.length >= 4) {
+      const scope = `customer:${mb || "guest"}`;
+      window.PortalMotion?.drafts?.save(scope, { name: nm, mob: mb, cardId: SEL?.id || "" });
+    }
   }
   const val = String(t.value || "").trim();
   const isPinFld = /pin|पिन/i.test((t.id || "") + " " + (t.placeholder || "")) || (t.id === "cAddr" && /\b\d{6}\b/.test(val));
   const m = val.match(/\b([1-9]\d{5})\b/);
   if (isPinFld && m && m[1] !== _pinLooked) {
     _pinLooked = m[1];
-    fetch(`/api/pincode?pin=${m[1]}`).then((r) => r.json()).then((p) => {
+    const reqPin = m[1];
+    const reqEpoch = __portalViewEpoch;
+    const netFn = window.PortalMotion?.network?.fetch || fetch;
+    netFn(`/api/pincode?pin=${reqPin}`, { deadlineKey: "lookup", cancelKey: "pincodeLookup", retries: 1 }).then((r) => r.json()).then((p) => {
+      if (reqEpoch !== __portalViewEpoch || _pinLooked !== reqPin) return;
       if (!p.ok) return;
       const pinMrDist = matchMhDistrict(p.district) || p.district || "";
       const pinMrTal = matchMhTaluka(pinMrDist, p.taluka) || p.taluka || "";
@@ -3948,11 +4403,10 @@ document.addEventListener("input", (e) => {
   }
 });
 </script>
-<script src="/jsQR.min.js"></script>
-<script src="/portal_addons.js"></script>
-<script src="/portal_scanner.js"></script>
-<script src="/portal_scanseprint.js"></script>
-<script src="/portal_v61_suite.js"></script>
-<script src="/portal_v63_orders.js"></script>
+<script src="/portal_addons.js" defer></script>
+<script src="/portal_scanner.js" defer></script>
+<script src="/portal_scanseprint.js" defer></script>
+<script src="/portal_v61_suite.js" defer></script>
+<script src="/portal_v63_orders.js" defer></script>
 </body>
 </html>

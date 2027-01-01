@@ -51,29 +51,37 @@
     </section>
     <section class="col" style="border-color:#2563EB;background:linear-gradient(180deg,#172554 0%,#0F172A 45%);align-items:center;justify-content:center;text-align:center;">
       <h2 style="justify-content:center;"><span>🖨️ झटपट प्रिंट QR</span></h2>
-      <canvas id="dispPrintQr" width="220" height="220" style="background:#FFF;border-radius:14px;padding:6px;border:3px solid #60A5FA;"></canvas>
+      <canvas id="dispPrintQr" role="img" aria-label="झटपट प्रिंट पोर्टल QR कोड" width="220" height="220" style="width:220px;height:220px;aspect-ratio:1/1;background:#FFF;border-radius:14px;padding:6px;border:3px solid #60A5FA;"></canvas>
       <div style="font-size:14px;font-weight:900;color:#FDE68A;margin-top:10px;">मोबाईलने QR स्कॅन करा → PDF / फोटो पाठवा</div>
       <div id="dispPrintUrl" style="font-size:12px;color:#93C5FD;margin-top:4px;word-break:break-all;"></div>
     </section>
   </main>
   <footer id="dFooter">🌐 ऑनलाईन अर्ज व ट्रॅकिंगसाठी पोर्टल वापरा</footer>
   <script>
-    function drawDisplayPrintQr() {
+    function drawDisplayPrintQr(attempt = 0) {
       const cv = document.getElementById("dispPrintQr");
       const urlEl = document.getElementById("dispPrintUrl");
       const target = location.origin + "/?mode=print";
       if (urlEl) urlEl.textContent = target;
       if (!cv) return;
       const ctx = cv.getContext("2d");
-      const im = new Image();
-      im.onload = () => { ctx.fillStyle = "#FFF"; ctx.fillRect(0, 0, 220, 220); ctx.drawImage(im, 8, 8, 204, 204); };
-      im.onerror = () => {
+      const drawFallback = () => {
         ctx.fillStyle = "#FFF"; ctx.fillRect(0, 0, 220, 220);
         ctx.fillStyle = "#0B2543"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
         ctx.fillText("SCAN & PRINT", 110, 100);
         ctx.font = "11px sans-serif"; ctx.fillText("/?mode=print", 110, 126);
       };
-      im.src = "https://api.qrserver.com/v1/create-qr-code/?size=204x204&data=" + encodeURIComponent(target);
+      const im = new Image();
+      im.onload = () => { im.onerror = null; ctx.fillStyle = "#FFF"; ctx.fillRect(0, 0, 220, 220); ctx.drawImage(im, 8, 8, 204, 204); };
+      im.onerror = () => {
+        im.onerror = null;
+        if (attempt < 1) {
+          setTimeout(() => drawDisplayPrintQr(attempt + 1), 1200);
+        } else {
+          drawFallback();
+        }
+      };
+      im.src = "https://api.qrserver.com/v1/create-qr-code/?size=204x204&data=" + encodeURIComponent(target) + (attempt ? `&_r=${attempt}` : "");
     }
     drawDisplayPrintQr();
     let TV_VOICE = true, ANNOUNCED = new Set(), PROMO_RATES = [], PROMO_IDX = 0;
@@ -95,18 +103,26 @@
       document.getElementById("dClock").textContent = d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
     tickClock();
-    setInterval(tickClock, 1000);
-    setInterval(() => {
+    const clockIv = setInterval(tickClock, 1000);
+    const tickerIv = setInterval(() => {
       if (!PROMO_RATES.length) return;
       const it = PROMO_RATES[PROMO_IDX % PROMO_RATES.length];
       PROMO_IDX++;
       document.getElementById("dRatesTicker").textContent = `✨ सेवा व दर: ${it.ic || "📄"} ${it.lbl} — फक्त ₹${it.rate}  |  📲 घरबसल्या अर्जासाठी /card पहा`;
     }, 3500);
     const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+    let dispCtrl = null, dispTid = 0, dispStreak = 0, dispDestroyed = false;
     async function pullDisplay() {
+      if (dispDestroyed || document.hidden || navigator.onLine === false) return true;
+      if (dispCtrl) { try { dispCtrl.abort(); } catch {} }
+      dispCtrl = typeof AbortController === "function" ? new AbortController() : null;
+      const tid = dispCtrl ? setTimeout(() => { try { dispCtrl.abort(); } catch {} }, 8000) : 0;
       try {
-        const j = await fetch("/api/display").then((r) => r.json());
-        if (!j || !j.ok) return;
+        const res = await fetch("/api/display", { signal: dispCtrl ? dispCtrl.signal : undefined, cache: "no-store" });
+        if (tid) clearTimeout(tid);
+        const j = await res.json();
+        if (!j || !j.ok) return false;
+        dispStreak = 0;
         document.getElementById("dShop").textContent = "🪪 " + (j.shop || "PARTH ONLINE SEVA");
         if (j.banner) document.getElementById("dBanner").textContent = j.banner;
         if (Array.isArray(j.promoRates)) PROMO_RATES = j.promoRates;
@@ -128,10 +144,34 @@
         document.getElementById("procGrid").innerHTML = proc.length
           ? proc.map((x) => `<div class="tok-card tok-proc"><div class="tok-num">#${esc(x.token)}</div><div class="tok-name">${esc(x.name)}</div><div class="tok-svc">${esc(x.service)}</div></div>`).join("")
           : `<div class="empty">रांगेत कोणताही अर्ज नाही</div>`;
-      } catch {}
+        return true;
+      } catch {
+        if (tid) clearTimeout(tid);
+        dispStreak++;
+        return false;
+      }
     }
-    pullDisplay();
-    setInterval(pullDisplay, 6000);
+    function scheduleDisplayPoll(immediate) {
+      clearTimeout(dispTid);
+      if (dispDestroyed || document.hidden || navigator.onLine === false) return;
+      const wait = immediate ? 150 : Math.min(60000, 6000 * Math.pow(2, Math.min(4, dispStreak))) + Math.round(Math.random() * 1200);
+      dispTid = setTimeout(async () => { await pullDisplay(); scheduleDisplayPoll(false); }, wait);
+    }
+    const onDispVis = () => { if (!document.hidden && navigator.onLine !== false) scheduleDisplayPoll(true); else clearTimeout(dispTid); };
+    const onDispOnline = () => { dispStreak = 0; scheduleDisplayPoll(true); };
+    const onDispOffline = () => clearTimeout(dispTid);
+    document.addEventListener("visibilitychange", onDispVis);
+    window.addEventListener("online", onDispOnline);
+    window.addEventListener("offline", onDispOffline);
+    window.addEventListener("pagehide", () => {
+      dispDestroyed = true;
+      clearInterval(clockIv); clearInterval(tickerIv); clearTimeout(dispTid);
+      if (dispCtrl) { try { dispCtrl.abort(); } catch {} }
+      document.removeEventListener("visibilitychange", onDispVis);
+      window.removeEventListener("online", onDispOnline);
+      window.removeEventListener("offline", onDispOffline);
+    }, { once: true });
+    pullDisplay().then(() => scheduleDisplayPoll(false));
   </script>
 </body>
 </html>

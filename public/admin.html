@@ -93,10 +93,10 @@
 
     <div id="dashBox" class="hid">
       <div class="kpis">
-        <div class="kpi"><small class="pm-ico-inline" style="justify-content:center;"><span data-ico="clock" data-ico-size="sm"></span><span>Pending</span></small><strong id="kPend" style="color:#D97706;">0</strong></div>
-        <div class="kpi"><small class="pm-ico-inline" style="justify-content:center;"><span data-ico="zap" data-ico-size="sm"></span><span>Accepted/प्रक्रिया</span></small><strong id="kProc" style="color:#0284C7;">0</strong></div>
-        <div class="kpi"><small class="pm-ico-inline" style="justify-content:center;"><span data-ico="refresh" data-ico-size="sm"></span><span>Reverted/दुरुस्ती</span></small><strong id="kRevCnt" style="color:#EA580C;">0</strong></div>
-        <div class="kpi"><small class="pm-ico-inline" style="justify-content:center;"><span data-ico="check-circle" data-ico-size="sm"></span><span>Approved/तयार</span></small><strong id="kDone" style="color:#15803D;">0</strong></div>
+        <div class="kpi"><small class="pm-ico-inline" style="justify-content:center;"><span data-ico="clock" data-ico-size="sm"></span><span>Pending</span></small><strong id="kPend" style="color:var(--warning);">0</strong></div>
+        <div class="kpi"><small class="pm-ico-inline" style="justify-content:center;"><span data-ico="zap" data-ico-size="sm"></span><span>Accepted/प्रक्रिया</span></small><strong id="kProc" style="color:var(--focus);">0</strong></div>
+        <div class="kpi"><small class="pm-ico-inline" style="justify-content:center;"><span data-ico="refresh" data-ico-size="sm"></span><span>Reverted/दुरुस्ती</span></small><strong id="kRevCnt" style="color:var(--brand-accent);">0</strong></div>
+        <div class="kpi"><small class="pm-ico-inline" style="justify-content:center;"><span data-ico="check-circle" data-ico-size="sm"></span><span>Approved/तयार</span></small><strong id="kDone" style="color:var(--success);">0</strong></div>
       </div>
 
       <div class="tabs">
@@ -110,6 +110,7 @@
         <a class="btn pm-ico-inline" href="/?mode=print" target="_blank" style="background:#EFF6FF;color:#1D4ED8;font-size:11.5px;"><span data-ico="printer" data-ico-size="sm"></span><span>ग्राहक Scan &amp; Print लिंक</span></a>
       </div>
       <div id="admNewOrdAlert" class="hid" style="background:#ECFDF5;border:2px solid #16A34A;border-radius:12px;padding:10px 12px;margin-bottom:10px;display:none;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"></div>
+      <div id="admJobStatusBar" class="pm-prog-wrap hid" role="status" aria-live="polite" style="margin-bottom:10px;"></div>
 
       <div id="paneOrd">
         <div style="padding-bottom:var(--sp-3);margin-bottom:var(--sp-3);border-bottom:1px solid var(--border);">
@@ -236,7 +237,45 @@
   <input id="proofInp" type="file" accept="application/pdf,image/*" class="hid" onchange="onProofFile(this)" />
 
 <script>
-let PIN = sessionStorage.getItem("parth_admin_pin") || "";
+// Never persist raw Admin PIN in sessionStorage/localStorage; scrub legacy plaintext key
+try { sessionStorage.removeItem("parth_admin_pin"); localStorage.removeItem("parth_admin_pin"); } catch {}
+let __admAuthClient = null;
+function getAdminAuth() {
+  if (!__admAuthClient && window.PortalMotion?.auth?.createAuthClient) {
+    __admAuthClient = window.PortalMotion.auth.createAuthClient({
+      role: "admin",
+      refreshUrl: "/api/admin/session/refresh",
+      logoutUrl: "/api/admin/logout",
+      onSessionLost: () => handleAdminSessionLost()
+    });
+  }
+  return __admAuthClient;
+}
+function isAdminAuthed() {
+  return !!getAdminAuth()?.hasSession();
+}
+async function saveAdminDraftSafely() {
+  const pm = window.PortalMotion;
+  if (!pm?.drafts) return;
+  const holidayEl = typeof mHoliday !== "undefined" ? mHoliday : null;
+  await pm.drafts.save("admin:admin", {
+    activeTab: __admActiveTab,
+    filter: FILTER,
+    holidayNotice: holidayEl ? holidayEl.value : "",
+    banner: typeof mBanner !== "undefined" ? mBanner.value : ""
+  });
+}
+function handleAdminSessionLost() {
+  saveAdminDraftSafely();
+  __admTabEpoch++;
+  clearTimeout(__admJobTimer);
+  ADM_MEDIA_CACHE.clear();
+  ORDERS = [];
+  dashBox.classList.add("hid");
+  btnLogout.classList.add("hid");
+  loginBox.classList.remove("hid");
+  loginErr.textContent = "सत्र संपले — कृपया पुन्हा लॉगिन करा (तुमचे न भरलेले मसुदे सुरक्षित आहेत).";
+}
 let ORDERS = [], FILTER = "all", PEND_ID = "", PROOF_ID = "";
 const SEQ_COPY_IDX = {};
 const GOVT_PORTAL_URLS = {
@@ -247,44 +286,165 @@ const GOVT_PORTAL_URLS = {
   caste: "https://aaplesarkar.mahaonline.gov.in/", ncl: "https://aaplesarkar.mahaonline.gov.in/",
   shopact: "https://lms.mahaonline.gov.in/", voterpvc: "https://voters.eci.gov.in/", newvoter: "https://voters.eci.gov.in/",
   rationcard: "https://rcms.mahafood.gov.in/", rcdl: "https://parivahan.gov.in/", abha: "https://abha.abdm.gov.in/abha/v3/",
-  ayushman: "https://beneficiary.nha.gov.in/", mahasarathi: "https://mahasarathi.maharashtra.gov.in/"
+  ayushman: "https://beneficiary.nha.gov.in/", mahasarathi: "https://mahasarathi.maharashtra.gov.in/",
+  udyam: "https://udyamregistration.gov.in/", fssai: "https://foscos.fssai.gov.in/",
+  gst: "https://www.gst.gov.in/", gst_return: "https://www.gst.gov.in/",
+  itr: "https://eportal.incometax.gov.in/", gazette: "https://dgps.maharashtra.gov.in/"
 };
 const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
-async function api(method, path, body) {
+async function api(method, path, body, netOpts = {}) {
   try {
-    const r = await fetch(path, {
+    const auth = getAdminAuth();
+    const reqInit = {
       method,
-      headers: { "X-Shop-Pin": PIN, ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined
-    });
-    const j = await r.json().catch(() => ({ ok: false }));
-    if (!r.ok && !j.error) j.error = `सर्व्हर त्रुटी (${r.status})`;
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      ...netOpts
+    };
+    const r = auth
+      ? await auth.fetchAuthed(path, reqInit)
+      : await fetch(path, reqInit).then(async (rawR) => ({ ok: rawR.ok, status: rawR.status, authExpired: rawR.status === 401, forbidden: rawR.status === 403, data: await rawR.json().catch(() => ({ ok: false })) }));
+    const j = (r && r.data && typeof r.data === "object") ? { ...r.data } : { ok: false };
+    if (r.authExpired) {
+      j.authError = true;
+      if (!j.error) j.error = "सत्र संपले — कृपया पुन्हा लॉगिन करा.";
+    } else if (r.forbidden) {
+      j.forbidden = true;
+      if (!j.error) j.error = "ही कृती करण्याची परवानगी नाही (Forbidden).";
+    } else if (r.reauthMutationBlocked) {
+      j.reauthMutationBlocked = true;
+    } else if (!r.ok && !j.error) {
+      j.error = `सर्व्हर त्रुटी (${r.status || 500})`;
+    }
     return j;
-  } catch {
+  } catch (e) {
+    if (e && e.name === "AbortError") return { ok: false, aborted: true };
     return { ok: false, error: "इंटरनेट किंवा सर्व्हर संपर्क होऊ शकला नाही." };
   }
 }
 
-async function login() {
-  PIN = pinIn.value.trim();
-  const btn = document.querySelector("#loginBox button.btn-p");
-  const j = (btn && window.PortalMotion?.runButtonProgress)
-    ? await window.PortalMotion.runButtonProgress(btn, () => api("GET", "/api/admin/orders"), { pendingText: "तपासत आहे..." })
-    : await api("GET", "/api/admin/orders");
-  if (!j || j.skipped) return;
-  if (!j.ok) { loginErr.textContent = j.error || "चुकीचा पिन"; return; }
+let ADM_PAGE_SIZE = 25, ADM_HAS_MORE = false, ADM_TOTAL = 0;
+const ADM_MEDIA_CACHE = new Map();
+function showOrdSkeletons() {
+  if (typeof ordList === "undefined") return;
+  ordList.innerHTML = Array.from({ length: 3 }).map(() => `<div class="card"><div class="pm-skel-bar" style="width:45%;height:14px;margin-bottom:8px;"></div><div class="pm-skel-bar" style="width:76%;height:12px;margin-bottom:6px;"></div><div class="pm-skel-bar" style="width:62%;height:12px;"></div></div>`).join("");
+}
+async function ensureOrderMedia(id) {
+  if (ADM_MEDIA_CACHE.has(id)) return ADM_MEDIA_CACHE.get(id);
+  const j = await api("GET", `/api/admin/order-media?id=${encodeURIComponent(id)}`);
+  if (j && j.ok) {
+    ADM_MEDIA_CACHE.set(id, j);
+    return j;
+  }
+  return null;
+}
+async function dlOrderMedia(id, kind, attIdx, filename) {
+  const m = await ensureOrderMedia(id);
+  if (!m) return alert("मीडिया लोड होऊ शकले नाही.");
+  const url = kind === "pay" ? m.payProofUrl : (kind === "att" ? m.attachments?.[attIdx]?.dataUrl : m.dataUrl);
+  if (!url) return alert("फाईल उपलब्ध नाही.");
+  dlUrl(url, filename || "Document");
+}
+async function unlockAdminDashboard() {
+  const j = await api("GET", `/api/admin/orders?compact=1&limit=${ADM_PAGE_SIZE}&offset=0`, undefined, { deadlineKey: "read" });
+  if (!j || j.skipped) return { ok: false };
+  if (!j.ok) return j;
   loginErr.textContent = "";
-  sessionStorage.setItem("parth_admin_pin", PIN);
   loginBox.classList.add("hid"); dashBox.classList.remove("hid"); btnLogout.classList.remove("hid");
   applyMeta(j.meta || {});
   ORDERS = j.orders || [];
+  ADM_HAS_MORE = !!j.hasMore;
+  ADM_TOTAL = Number(j.totalCount || ORDERS.length) || ORDERS.length;
   renderOrders();
+  resumePendingAdminJobs();
+  // Restore non-sensitive encrypted draft only after verifying active admin session
+  const auth = getAdminAuth();
+  if (auth?.getSubject() === "admin" && window.PortalMotion?.drafts) {
+    const dr = await window.PortalMotion.drafts.load("admin:admin");
+    if (dr) {
+      if (dr.banner && typeof mBanner !== "undefined") mBanner.value = dr.banner;
+      if (dr.holidayNotice && typeof mHoliday !== "undefined") mHoliday.value = dr.holidayNotice;
+      if (dr.activeTab && dr.activeTab !== __admActiveTab) showTab(dr.activeTab);
+    }
+  }
+  await applyVerifiedAdminDeepLink();
+  return { ok: true };
+}
+async function applyVerifiedAdminDeepLink() {
+  const rt = window.PortalMotion?.routing;
+  if (!rt || !isAdminAuthed()) return;
+  const auth = getAdminAuth();
+  const pending = rt.consumePendingNav("admin");
+  const parsed = rt.parseUntrustedDeepLink(location.href);
+  const tab = pending?.tab || (parsed?.ok && parsed.tab ? parsed.tab : "");
+  const orderRef = pending?.orderRef || (parsed?.ok && parsed.orderRef ? parsed.orderRef : "");
+  const invalidOrder = !pending && parsed?.invalidOrderRequested;
+  if (tab && tab !== __admActiveTab) showTab(tab);
+  if (invalidOrder) {
+    rt.renderUnavailableContent(ordList, { title: "अवैध ऑर्डर लिंक", actionLabel: "सर्व ऑर्डर्स पहा", onReturn: () => { try { history.replaceState(null, "", "/admin"); } catch {} renderOrders(); } });
+    return;
+  }
+  if (orderRef) {
+    if (!rt.dedupeNotificationOpen(`adm:${orderRef}`)) return;
+    const res = await rt.resolveDeepLinkTarget({ kind: "admin_order", target: orderRef, authClient: auth });
+    const al = document.getElementById("admNewOrdAlert");
+    if (al) al.style.display = "none";
+    if (!res.ok || res.unavailable || !res.data?.id) {
+      rt.renderUnavailableContent(ordList, {
+        title: "ही ऑर्डर सध्या उपलब्ध नाही",
+        message: "ही ऑर्डर कदाचित हटवली आहे, आर्काइव्ह केली आहे किंवा लिंक अवैध आहे.",
+        actionLabel: "सर्व ऑर्डर्स पहा",
+        onReturn: () => { try { history.replaceState(null, "", "/admin"); } catch {} qSearch.value = ""; loadOrders(); }
+      });
+      return;
+    }
+    if (typeof qSearch !== "undefined") {
+      qSearch.value = res.data.token || res.data.id;
+      renderOrders();
+    }
+  }
+}
+async function login() {
+  const enteredPin = pinIn.value.trim();
+  const btn = document.querySelector("#loginBox button.btn-p");
+  if (!enteredPin) { loginErr.textContent = "कृपया Shop PIN टाका"; return; }
+  const doSess = async () => {
+    const r = await fetch("/api/admin/session", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin: enteredPin })
+    });
+    const data = await r.json().catch(() => ({ ok: false }));
+    if (!r.ok && !data.error) data.error = "चुकीचा पिन";
+    return data;
+  };
+  const s = (btn && window.PortalMotion?.runButtonProgress)
+    ? await window.PortalMotion.runButtonProgress(btn, doSess, { pendingText: "तपासत आहे..." })
+    : await doSess();
+  if (!s || s.skipped) return;
+  if (!s.ok || !s.accessToken) { loginErr.textContent = s.error || "चुकीचा पिन"; return; }
+  pinIn.value = "";
+  const auth = getAdminAuth();
+  if (auth) auth.setSession(s);
+  const j = await unlockAdminDashboard();
+  if (!j.ok) { loginErr.textContent = j.error || "डॅशबोर्ड लोड होऊ शकला नाही"; return; }
+  return true;
 }
 
-function logout() {
-  sessionStorage.removeItem("parth_admin_pin"); PIN = "";
+async function logout() {
+  __admTabEpoch++;
+  clearTimeout(__admJobTimer);
+  ADM_MEDIA_CACHE.clear();
+  ORDERS = [];
+  if (window.PortalMotion?.drafts) {
+    window.PortalMotion.drafts.clearScope("admin:admin");
+  }
+  try { sessionStorage.removeItem(K_ADM_JOBS); sessionStorage.removeItem("parth_admin_pin"); } catch {}
+  await getAdminAuth()?.logout();
   dashBox.classList.add("hid"); btnLogout.classList.add("hid"); loginBox.classList.remove("hid");
+  loginErr.textContent = "";
 }
 
 function applyMeta(m) {
@@ -334,11 +494,44 @@ function applyMeta(m) {
   tgTokHint.textContent = m.tgTokenSet ? "(✅ सेव्ह आहे)" : "";
 }
 
-async function loadOrders() {
-  const inc = document.getElementById("chkIncArchived")?.checked ? "?includeArchived=1" : "";
-  const j = await api("GET", "/api/admin/orders" + inc);
-  if (!j.ok) return alert(j.error);
-  ORDERS = j.orders || [];
+let __admOrderCursor = 0;
+let __admTabEpoch = 0;
+let __admActiveTab = "orders";
+async function loadOrders(opts = {}) {
+  if (!isAdminAuthed()) return "stop";
+  const epoch = __admTabEpoch;
+  const inc = document.getElementById("chkIncArchived")?.checked ? "&includeArchived=1" : "";
+  const curLim = Math.max(ADM_PAGE_SIZE, opts.append ? (ORDERS.length + ADM_PAGE_SIZE) : ORDERS.length || ADM_PAGE_SIZE);
+  const offset = opts.append ? ORDERS.length : 0;
+  if (!opts.silent && !opts.append && !ORDERS.length) showOrdSkeletons();
+  const qs = `?compact=1&limit=${opts.append ? ADM_PAGE_SIZE : curLim}&offset=${offset}${inc}`;
+  const j = await api("GET", "/api/admin/orders" + qs, undefined, {
+    deadlineKey: "read",
+    cancelKey: opts.append ? "" : "adminOrders",
+    dedupeKey: opts.append ? "" : ("adminOrders" + (inc ? "_arch" : "_live") + "_" + curLim),
+    retries: opts.silent ? 0 : 1
+  });
+  if (!isAdminAuthed()) return "stop";
+  if (!opts.append && epoch !== __admTabEpoch && __admActiveTab !== "orders") return true;
+  if (j?.aborted) return true;
+  if (j?.authError || j?.forbidden) {
+    if (!opts.silent) alert(j.error);
+    return j.authError ? "stop" : false;
+  }
+  if (!j.ok) {
+    if (!opts.silent) alert(j.error);
+    return false;
+  }
+  if (j.cursor) __admOrderCursor = Math.max(__admOrderCursor, Number(j.cursor) || 0);
+  const rows = j.orders || [];
+  if (opts.append) {
+    const seen = new Set(ORDERS.map(x => x.id));
+    rows.forEach(x => { if (!seen.has(x.id)) ORDERS.push(x); });
+  } else {
+    ORDERS = rows;
+  }
+  ADM_HAS_MORE = !!j.hasMore;
+  ADM_TOTAL = Number(j.totalCount || ORDERS.length) || ORDERS.length;
   const prevTopId = window.__lastKnownTopOrdId || "";
   if (ORDERS.length && ORDERS[0]?.id && ORDERS[0].id !== prevTopId) {
     if (prevTopId && ORDERS[0].status === "Pending") {
@@ -369,9 +562,12 @@ async function loadOrders() {
     if (vils.includes(prev)) vilSel.value = prev;
   }
   renderOrders();
+  return true;
 }
 
 function showTab(t) {
+  __admActiveTab = t;
+  __admTabEpoch++;
   paneOrd.classList.toggle("hid", t !== "orders");
   if (typeof paneRep !== "undefined") paneRep.classList.toggle("hid", t !== "rep");
   paneCfg.classList.toggle("hid", t !== "cfg");
@@ -382,8 +578,9 @@ function showTab(t) {
 }
 
 async function loadReportsSummary() {
-  const j = await api("GET", "/api/admin/reports-summary");
-  if (!j.ok) return;
+  const epoch = __admTabEpoch;
+  const j = await api("GET", "/api/admin/reports-summary", undefined, { deadlineKey: "read", cancelKey: "admReports" });
+  if (!j.ok || !isAdminAuthed() || epoch !== __admTabEpoch || __admActiveTab !== "rep") return;
   const t = j.today || {}, al = j.overall || {};
   repSummaryCard.innerHTML = `<h3 style="margin:0 0 8px;color:#1D4ED8;">💰 दैनंदिन व एकूण नफा-खर्च हिशोब</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:13px;">
@@ -403,13 +600,81 @@ async function loadReportsSummary() {
   repVilCard.innerHTML = `<h3 style="margin:0 0 8px;color:#0F766E;">🏘️ गाव-निहाय कॅम्प यादी (क्लिक करून फिल्टर करा)</h3><div class="chips">` +
     (vils.length ? vils.map(v => `<button type="button" class="btn" onclick="filterByVillage('${esc(v.village)}')">🏘️ ${esc(v.village)}${v.taluka ? " (" + esc(v.taluka) + ")" : ""}: <b>${v.done}/${v.total}</b></button>`).join("") : `<span style="font-size:12px;color:#64748B;">गाव तपशील उपलब्ध नाही.</span>`) +
     `</div>`;
-  const lj = await api("GET", "/api/admin/leads").catch(() => ({}));
+  const lj = await api("GET", "/api/admin/leads", undefined, { deadlineKey: "read", cancelKey: "admLeads" }).catch(() => ({}));
+  if (!isAdminAuthed() || epoch !== __admTabEpoch || __admActiveTab !== "rep") return;
   const leads = Array.isArray(lj.leads) ? lj.leads : [];
   repLeadsCard.innerHTML = `<h3 style="margin:0 0 8px;color:#9A3412;">📞 मोफत कॉल-बॅक व कागदपत्र तपासणी लीड्स (${leads.length})</h3>` +
     (leads.length ? leads.slice(0, 20).map(l => `<div style="border-bottom:1px dashed #E2E8F0;padding:6px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;">
       <span>👤 <b>${esc(l.name)}</b> (📞 ${esc(l.mobile)}) • ${esc(l.service)}${l.note ? ` — "${esc(l.note)}"` : ""}</span>
       <span style="display:flex;gap:4px;"><a class="btn btn-g" href="tel:${esc(l.mobile)}" style="padding:4px 8px;">📞 कॉल</a><a class="btn" target="_blank" href="https://wa.me/91${esc(l.mobile)}?text=${encodeURIComponent(`नमस्कार ${l.name}, तुम्ही ${l.service} बद्दल विचारलेल्या माहितीसाठी आम्ही संपर्क करत आहोत. — ${mShop.value || 'PARTH ONLINE SEVA'}`)}" style="background:#DCFCE7;color:#15803D;padding:4px 8px;">💬 WA</a></span>
     </div>`).join("") : `<div style="font-size:12px;color:#64748B;">सध्या कोणतीही कॉल-बॅक विनंती नाही.</div>`);
+}
+const K_ADM_JOBS = "parth_adm_active_jobs_v1";
+let __admJobTimer = 0;
+function saveActiveJobId(id) {
+  try {
+    const arr = JSON.parse(sessionStorage.getItem(K_ADM_JOBS) || "[]").filter(x => x !== id);
+    if (id) arr.unshift(id);
+    sessionStorage.setItem(K_ADM_JOBS, JSON.stringify(arr.slice(0, 5)));
+  } catch {}
+}
+function removeActiveJobId(id) {
+  try {
+    const arr = JSON.parse(sessionStorage.getItem(K_ADM_JOBS) || "[]").filter(x => x !== id);
+    sessionStorage.setItem(K_ADM_JOBS, JSON.stringify(arr));
+  } catch {}
+}
+function renderJobBar(job) {
+  const bar = document.getElementById("admJobStatusBar");
+  if (!bar) return;
+  if (!job) { bar.classList.add("hid"); return; }
+  bar.classList.remove("hid");
+  const isRun = job.status === "running";
+  const lbl = job.type === "bulk_orders" ? "बल्क CSV इम्पोर्ट" : "Telegram बॅकअप";
+  const hasPct = typeof job.progressPct === "number" && job.total > 0;
+  const txt = isRun
+    ? `⏳ ${lbl} सुरू (${hasPct ? `${job.processed}/${job.total} • ${job.progressPct}%` : "प्रक्रिया सुरू..."}) — तुम्ही इतर टॅब वापरू शकता`
+    : (job.status === "done"
+      ? `✅ ${lbl} पूर्ण (${job.count || job.result?.count || 0} नोंदी)`
+      : (job.status === "cancelled"
+        ? `🛑 ${lbl} रद्द केले`
+        : `⚠️ ${lbl}: ${esc(job.error || job.status)}`));
+  bar.innerHTML = `<div class="pm-prog-row"><span>${txt}</span>${isRun ? `<button type="button" class="pm-cancel-btn" onclick="cancelAdminJob('${esc(job.id)}')">रद्द करा</button>` : `<button type="button" class="cat" style="padding:3px 9px;font-size:11px;" onclick="document.getElementById('admJobStatusBar').classList.add('hid')">बंद करा</button>`}</div>${isRun && hasPct ? `<div class="pm-prog-track"><div class="pm-prog-fill" style="width:${job.progressPct}%"></div></div>` : ""}`;
+}
+async function cancelAdminJob(jobId) {
+  const j = await api("POST", `/api/admin/jobs/${encodeURIComponent(jobId)}/cancel`, {}, { deadlineKey: "job", retries: 0 });
+  if (j?.job) {
+    renderJobBar(j.job);
+    removeActiveJobId(jobId);
+  }
+}
+function pollAdminJob(jobId, streak = 0) {
+  clearTimeout(__admJobTimer);
+  if (!isAdminAuthed() || !jobId) return;
+  __admJobTimer = setTimeout(async () => {
+    const j = await api("GET", `/api/admin/jobs/${encodeURIComponent(jobId)}`, undefined, { deadlineKey: "job", retries: 1 });
+    if (!j?.ok || !j.job) {
+      if (streak < 5) pollAdminJob(jobId, streak + 1);
+      return;
+    }
+    renderJobBar(j.job);
+    if (j.job.status === "running") {
+      pollAdminJob(jobId, 0);
+    } else {
+      removeActiveJobId(jobId);
+      const out = document.getElementById("bulkActionOut");
+      if (j.job.status === "done") {
+        if (out) { out.style.color = "#15803D"; out.textContent = `✅ काम पूर्ण (${j.job.count || 0} नोंदी)!`; }
+        if (j.job.type === "bulk_orders") loadOrders({ silent: true });
+      }
+    }
+  }, Math.min(8000, 900 * Math.pow(1.4, streak)) + Math.floor(Math.random() * 250));
+}
+function resumePendingAdminJobs() {
+  try {
+    const ids = JSON.parse(sessionStorage.getItem(K_ADM_JOBS) || "[]");
+    if (ids.length && isAdminAuthed()) pollAdminJob(ids[0], 0);
+  } catch {}
 }
 async function submitBulkCsvOrders() {
   const lines = (document.getElementById("bulkCsvIn")?.value || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
@@ -419,13 +684,27 @@ async function submitBulkCsvOrders() {
   }).filter(r => r.customerName);
   const out = document.getElementById("bulkActionOut");
   if (!rows.length) { if (out) { out.style.color = "#DC2626"; out.textContent = "कृपया वैध CSV ओळी टाका."; } return; }
-  const j = await api("POST", "/api/admin/bulk-orders", { rows });
+  const j = await api("POST", "/api/admin/bulk-orders?async=1", { rows }, { deadlineKey: "job", retries: 0 });
+  if (j?.async && j.jobId) {
+    saveActiveJobId(j.jobId);
+    renderJobBar(j.job);
+    pollAdminJob(j.jobId, 0);
+    if (out) { out.style.color = "#1E3A8A"; out.textContent = `⏳ बल्क जॉब सुरू (#${j.jobId.slice(-6)}) — तुम्ही इतर टॅब उघडू शकता.`; }
+    return;
+  }
   if (out) { out.style.color = j.ok ? "#15803D" : "#DC2626"; out.textContent = j.ok ? `✅ ${j.count} बल्क ऑर्डर्स यशस्वीरीत्या जोडल्या!` : (j.error || "त्रुटी"); }
   if (j.ok) loadOrders();
 }
 async function triggerTgBackup() {
   const out = document.getElementById("bulkActionOut");
-  const j = await api("POST", "/api/admin/backup-telegram", {});
+  const j = await api("POST", "/api/admin/backup-telegram?async=1", {}, { deadlineKey: "job", retries: 0 });
+  if (j?.async && j.jobId) {
+    saveActiveJobId(j.jobId);
+    renderJobBar(j.job);
+    pollAdminJob(j.jobId, 0);
+    if (out) { out.style.color = "#1E3A8A"; out.textContent = `⏳ Telegram बॅकअप जॉब सुरू (#${j.jobId.slice(-6)})...`; }
+    return;
+  }
   if (out) { out.style.color = j.ok ? "#15803D" : "#DC2626"; out.textContent = j.ok ? `✈️ ${j.count} ऑर्डर्सचा Telegram बॅकअप पाठवला!` : (j.error || "त्रुटी"); }
 }
 function filterByVillage(v) {
@@ -433,6 +712,7 @@ function filterByVillage(v) {
   const sel = document.getElementById("vilFilterSel");
   if (sel) sel.value = v;
   renderOrders();
+  return true;
 }
 async function payAgentComm(code, defAmt) {
   const amt = Math.max(0, Math.round(Number(prompt(`${code} ला किती ₹ कमिशन दिले?`, String(defAmt || 100))) || 0));
@@ -541,10 +821,15 @@ function printEnvLabel(id) {
   w.document.close();
 }
 
-function oneClickPrintOrder(id) {
+async function oneClickPrintOrder(id) {
   const o = ORDERS.find(x => x.id === id);
   if (!o) return;
-  const files = (Array.isArray(o.attachments) && o.attachments.length ? o.attachments : (o.dataUrl ? [{ name: o.fileName || "Document", mime: o.mime, dataUrl: o.dataUrl }] : [])).filter(f => f && f.dataUrl);
+  const media = (Array.isArray(o.attachments) && o.attachments.some(a => a && a.dataUrl)) || o.dataUrl
+    ? o
+    : await ensureOrderMedia(id);
+  const files = media
+    ? (Array.isArray(media.attachments) && media.attachments.length ? media.attachments : (media.dataUrl ? [{ name: media.fileName || "Document", mime: media.mime, dataUrl: media.dataUrl }] : [])).filter(f => f && f.dataUrl)
+    : [];
   if (!files.length) return alert("या ऑर्डरमध्ये प्रिंटसाठी फाईल नाही.");
   const ps = o.details?.printSpec || null;
   const w = window.open("", "_blank", "width=820,height=900");
@@ -552,7 +837,7 @@ function oneClickPrintOrder(id) {
   const bodyHtml = files.map((f, idx) => {
     const u = String(f.dataUrl || "");
     if (u.startsWith("data:image/")) {
-      return `<div class="pg"><img src="${u}" style="max-width:100%;max-height:94vh;display:block;margin:0 auto;${ps?.mode === "bw" ? "filter:grayscale(100%) contrast(1.15);" : ""}"/></div>`;
+      return `<div class="pg"><img src="${u}" alt="प्रिंट कागदपत्र पान" decoding="async" onerror="this.onerror=null;this.alt='प्रिंट इमेज लोड होऊ शकली नाही'" style="max-width:100%;max-height:94vh;display:block;margin:0 auto;${ps?.mode === "bw" ? "filter:grayscale(100%) contrast(1.15);" : ""}"/></div>`;
     }
     return `<div class="pg"><iframe src="${u}" style="width:100%;height:92vh;border:0;"></iframe><div style="text-align:center;margin-top:4px;"><a href="${u}" download="${esc(f.name || `Print_${idx+1}.pdf`)}">⬇️ PDF डाउनलोड करा</a></div></div>`;
   }).join("");
@@ -568,6 +853,7 @@ function setF(f, b) {
   FILTER = f;
   document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("btn-p", x === b));
   renderOrders();
+  return true;
 }
 
 function cp(t) { navigator.clipboard?.writeText(t); }
@@ -666,9 +952,9 @@ function renderOrders() {
     const xfTxt = Array.isArray(d.extraFields) ? d.extraFields.map(x => x?.v || "").join(" ") : "";
     return `${o.token} ${o.customerName} ${o.mobile} ${o.cardLabel} ${o.utr} ${d.village || ""} ${d.taluka || ""} ${d.district || ""} ${d.gatNo || ""} ${d.aadhaarNo || ""} ${d.docNo || ""} ${xfTxt}`.toLowerCase().includes(q);
   });
-  if (!vis.length) { ordList.innerHTML = `<div class="card" style="text-align:center;color:#64748B;">कोणतीही ऑर्डर नाही.</div>`; return; }
+  if (!vis.length) { ordList.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">कोणतीही ऑर्डर नाही.</div>`; return; }
 
-  ordList.innerHTML = vis.map(o => {
+  const draw = () => { ordList.innerHTML = vis.map(o => {
     const d = o.details || {};
     const fullCopyAddr = [d.address, d.village, d.taluka ? ("ता. " + d.taluka) : "", d.district ? ("जि. " + d.district) : "", d.pincode].filter(Boolean).join(", ");
     const baseFields = [["आधार", d.aadhaarNo], ["OTP मो.", d.linkedMobile], ["क्र./ID", d.docNo], ["सर्व्हे/गट क्र.", d.gatNo], ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district], ["Pin Code", d.pincode], ["DOB", d.dob], ["पुरावा", d.dobProof], ["वडील/पती", d.fatherName], ["पत्ता", d.address], (fullCopyAddr ? ["संपूर्ण पत्ता", fullCopyAddr] : null)].filter(Boolean).filter(x => x[1]);
@@ -690,16 +976,16 @@ function renderOrders() {
           ${o.statusNote ? `<div style="font-size:12px;color:#1D4ED8;font-weight:700;">💬 ${esc(o.statusNote)}</div>` : ""}
           ${o.internalNote ? `<div style="font-size:11.5px;color:#92400E;font-weight:800;">🔒 स्टाफ टीप: ${esc(o.internalNote)}</div>` : ""}
         </div>
-        ${o.payProofUrl ? `<button class="btn" onclick='dlUrl(${JSON.stringify(o.payProofUrl)},"Pay_${esc(o.token)}.png")'>💳 Pay Proof ⬇</button>` : ""}
+        ${(o.hasPayProof || o.payProofUrl) ? `<button class="btn" onclick='dlOrderMedia(${JSON.stringify(o.id)},"pay",0,"Pay_${esc(o.token)}.png")'>💳 Pay Proof ⬇</button>` : ""}
       </div>
       ${fields.length ? `<div class="chips">${fields.map(([k, v]) => `<span class="chip" onclick='cp(${JSON.stringify(v)})'>📋 ${esc(k)}: ${esc(v)}</span>`).join("")}</div>` : ""}
       ${atts.length ? `<div class="chips">${atts.map((a, i) => {
         const dnm = a.name || ("Doc_" + (i + 1));
         const st = o.docStatus?.[dnm] || "ok";
-        return `${a.dataUrl ? `<button class="btn" onclick='dlUrl(${JSON.stringify(a.dataUrl)},${JSON.stringify(dnm)})'>📎 ${esc(dnm)} ⬇</button>` : `<span class="chip">📎 ${esc(dnm)}</span>`}<button class="btn" style="padding:3px 6px;font-size:10.5px;background:${st === "bad" ? "#FEE2E2;color:#DC2626" : "#DCFCE7;color:#15803D"};" onclick='toggleDocRev(${JSON.stringify(o.id)},${JSON.stringify(dnm)},${JSON.stringify(st)})'>${st === "bad" ? "❌ अस्पष्ट" : "✓ स्पष्ट"}</button>`;
+        return `${(a.hasData || a.dataUrl) ? `<button class="btn" onclick='dlOrderMedia(${JSON.stringify(o.id)},"att",${i},${JSON.stringify(dnm)})'>📎 ${esc(dnm)} ⬇</button>` : `<span class="chip">📎 ${esc(dnm)}</span>`}<button class="btn" style="padding:3px 6px;font-size:10.5px;background:${st === "bad" ? "#FEE2E2;color:#DC2626" : "#DCFCE7;color:#15803D"};" onclick='toggleDocRev(${JSON.stringify(o.id)},${JSON.stringify(dnm)},${JSON.stringify(st)})'>${st === "bad" ? "❌ अस्पष्ट" : "✓ स्पष्ट"}</button>`;
       }).join("")}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
-        ${(atts.length || o.dataUrl) ? `<button class="btn" onclick="oneClickPrintOrder('${esc(o.id)}')" style="background:#0B2543;color:#FFF;">🖨️ 1-Click Print</button>` : ""}
+        ${(atts.length || o.hasDataUrl || o.dataUrl) ? `<button class="btn" onclick="oneClickPrintOrder('${esc(o.id)}')" style="background:#0B2543;color:#FFF;">🖨️ 1-Click Print</button>` : ""}
         <button class="btn btn-p" onclick="setStatus('${esc(o.id)}','Accepted')">⚙️ Accept</button>
         <button class="btn" onclick="claimOrderToggle('${esc(o.id)}',${!!o.claimedBy})" style="background:#EFF6FF;color:#1D4ED8;">${o.claimedBy ? "🔓 सोडा" : "🙋 काम घ्या"}</button>
         <button class="btn btn-w" onclick="setStatus('${esc(o.id)}','Reverted')">🔁 Revert</button>
@@ -720,10 +1006,57 @@ function renderOrders() {
         <a class="btn" target="_blank" href="https://wa.me/91${esc(o.mobile)}?text=${encodeURIComponent(`नमस्कार ${o.customerName}, तुमचे ${o.cardLabel} (#${o.token}) चे स्टेटस: ${o.status}. वेबसाइटवरून तपासा/डाउनलोड करा.`)}" style="background:#DCFCE7;color:#15803D;">📲 WA संदेश</a>
       </div>
     </div>`;
-  }).join("");
+  }).join("") + (ADM_HAS_MORE ? `<button type="button" class="pm-loadmore-btn" onclick="loadOrders({ append: true })">⬇️ पुढील ऑर्डर्स लोड करा (दाखवले: ${ORDERS.length} / ${ADM_TOTAL})</button>` : "");
+  };
+  if (window.PortalMotion?.errors?.withFeatureBoundary) {
+    window.PortalMotion.errors.withFeatureBoundary(ordList, "adminOrdersRender", draw, { onRetry: () => loadOrders(), onGoHome: () => { location.href = "/"; } });
+  } else draw();
 }
 
-if (PIN) { pinIn.value = PIN; login(); }
+window.addEventListener("DOMContentLoaded", async () => {
+  window.PortalMotion?.drafts?.purgeExpired?.();
+  const rt = window.PortalMotion?.routing;
+  const initParsed = rt ? rt.parseUntrustedDeepLink(location.href) : null;
+  if (initParsed?.ok && (initParsed.orderRef || initParsed.tab)) {
+    rt.savePendingNav("admin", initParsed);
+  }
+  const auth = getAdminAuth();
+  if (auth) {
+    const ref = await auth.refresh();
+    if (ref?.ok) await unlockAdminDashboard();
+  }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (ev) => {
+      if (ev?.data?.type === "PARTH_NOTIF_OPEN" && isAdminAuthed() && ev.data.targetUrl) {
+        const p = rt?.parseUntrustedDeepLink(ev.data.targetUrl);
+        if (p?.ok && (p.orderRef || p.tab) && rt.dedupeNotificationOpen(p.dedupeKey)) {
+          rt.savePendingNav("admin", p);
+          applyVerifiedAdminDeepLink();
+        }
+      }
+    });
+  }
+  const poller = window.PortalMotion?.network?.createPoller
+    ? window.PortalMotion.network.createPoller(async () => {
+        if (!isAdminAuthed() || !document.getElementById("chkAdminAutoPoll")?.checked) return true;
+        return loadOrders({ silent: true });
+      }, { baseMs: 10000, maxMs: 60000, jitterMs: 1500, name: "adminOrders" })
+    : null;
+  if (poller) {
+    window.PortalMotion.network.setRetryHandler(() => {
+      window.PortalMotion.network.probeHealth().then(ok => {
+        if (ok && isAdminAuthed()) loadOrders({ silent: true });
+      });
+    });
+    window.PortalMotion.network.onReconnect(() => {
+      if (isAdminAuthed()) loadOrders({ silent: true });
+    });
+    document.getElementById("chkAdminAutoPoll")?.addEventListener("change", (e) => {
+      if (e.target.checked) poller.triggerSoon(250);
+    });
+    poller.start();
+  }
+});
 function copyPcAutofillJson(id, btn) {
   const o = ORDERS.find(x => x.id === id); if (!o) return;
   const d = o.details || {};
@@ -760,10 +1093,9 @@ async function broadcastQueueEta() {
   alert(j.ok ? (msg.trim() ? `✅ पोर्टलवर सूचना लाइव्ह झाली:\n${msg.trim()}` : "✅ सूचना काढली गेली.") : (j.error || "त्रुटी"));
   if (j.ok) loadOrders();
 }
-setInterval(() => {
-  if (!PIN || !document.getElementById("chkAdminAutoPoll")?.checked) return;
-  loadOrders().catch(() => {});
-}, 10000);
+if (!window.PortalMotion?.network?.createPoller) {
+  // Deferred poller setup runs inside DOMContentLoaded above when PortalMotion loads
+}
 </script>
 </body>
 </html>

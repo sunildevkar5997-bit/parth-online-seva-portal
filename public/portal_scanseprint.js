@@ -274,7 +274,7 @@
     } else {
       list.innerHTML = sp.files.map((f, i) => `
         <div class="slot-box done" style="margin-top:0;padding:7px 9px;flex-wrap:wrap;">
-          ${f.previewUrl ? `<img class="slot-thumb" src="${f.previewUrl}" width="52" height="39" loading="lazy" decoding="async" alt="${esc(f.name || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="window.__spZoomFile(${i})" />` : ""}
+          ${f.previewUrl ? `<img class="slot-thumb" src="${f.previewUrl}" width="60" height="45" loading="lazy" decoding="async" alt="${esc(f.name || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="window.__spZoomFile(${i})" />` : ""}
           <div class="slot-meta">
             <div class="slot-lbl" style="font-size:11.5px;">${esc(f.name)}</div>
             <div class="slot-st" style="font-size:10.5px;">📄 <b>${f.pages} पान(े)</b> • ${f.sizeKb} KB ${f.locked ? " • 🔒 Password Protected" : ""}</div>

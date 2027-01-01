@@ -88,13 +88,13 @@
       <div style="width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;color:#FFF;margin-bottom:8px;">
         <b id="pzTitle" style="font-size:13px;">👁️ डॉक्युमेंट प्रीव्ह्यू</b>
         <div style="display:flex;gap:6px;">
-          <button type="button" id="pzZoomOut" style="border:none;background:#334155;color:#FFF;border-radius:8px;padding:5px 10px;font-weight:900;cursor:pointer;">➖</button>
-          <button type="button" id="pzZoomIn" style="border:none;background:#334155;color:#FFF;border-radius:8px;padding:5px 10px;font-weight:900;cursor:pointer;">➕</button>
-          <button type="button" id="pzClose" style="border:none;background:#DC2626;color:#FFF;border-radius:8px;padding:5px 12px;font-weight:900;cursor:pointer;">✕</button>
+          <button type="button" id="pzZoomOut" aria-label="लहान करा (Zoom out)" style="border:none;background:#334155;color:#FFF;border-radius:8px;min-width:44px;min-height:44px;padding:6px 12px;font-weight:900;cursor:pointer;">➖</button>
+          <button type="button" id="pzZoomIn" aria-label="मोठे करा (Zoom in)" style="border:none;background:#334155;color:#FFF;border-radius:8px;min-width:44px;min-height:44px;padding:6px 12px;font-weight:900;cursor:pointer;">➕</button>
+          <button type="button" id="pzClose" aria-label="प्रीव्ह्यू बंद करा" style="border:none;background:#DC2626;color:#FFF;border-radius:8px;min-width:44px;min-height:44px;padding:6px 14px;font-weight:900;cursor:pointer;">✕</button>
         </div>
       </div>
-      <div style="overflow:auto;max-width:100%;max-height:82vh;background:#0F172A;border-radius:12px;padding:8px;text-align:center;">
-        <img id="pzImg" alt="डॉक्युमेंट प्रीव्ह्यू" onerror="window.PortalMotion?.handleImgError?.(this,'डॉक्युमेंट प्रीव्ह्यू लोड झाला नाही')" style="max-width:100%;transform-origin:center center;transition:transform .15s;" />
+      <div style="overflow:auto;width:min(100%,520px);min-height:240px;max-height:82vh;background:#0F172A;border-radius:12px;padding:8px;display:flex;align-items:center;justify-content:center;">
+        <img id="pzImg" alt="डॉक्युमेंट प्रीव्ह्यू" decoding="async" onerror="window.PortalMotion?.handleImgError?.(this,'डॉक्युमेंट प्रीव्ह्यू लोड झाला नाही')" style="max-width:100%;max-height:78vh;object-fit:contain;transform-origin:center center;transition:transform .15s;" />
       </div>`;
     document.body.appendChild(zoomModal);
 

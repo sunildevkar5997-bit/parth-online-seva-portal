@@ -32,19 +32,27 @@
     return prevFetch.call(this, input, init);
   };
 
+  const reqJson = (u, o) => window.PortalMotion?.http?.requestJson
+    ? window.PortalMotion.http.requestJson(u, o)
+    : fetch(u, o).then(async (r) => {
+        const d = await r.json().catch(() => ({ ok: false }));
+        return r.ok && d?.ok !== false ? { ...d, ok: true, status: r.status } : { ...d, ok: false, status: r.status, error: d?.error || `HTTP ${r.status}` };
+      }).catch(() => ({ ok: false, status: 0, error: "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा." }));
+
   window.submitTrackLiveOtp = async (id, token, idx, mobile) => {
     const inp = document.getElementById("trkOtpIn_" + idx);
     const out = document.getElementById("trkOtpMsg_" + idx);
     const otp = (inp?.value || "").replace(/\D/g, "");
     const qRaw = String(document.getElementById("trackQIn")?.value || "").trim().toUpperCase().replace(/^#/, "");
     const pin = (typeof LAST_TRACK_PIN_MAP !== "undefined" ? (LAST_TRACK_PIN_MAP[qRaw] || LAST_TRACK_PIN_MAP[String(mobile || "")] || "") : "");
-    const j = await fetch("/api/track/submit-otp", {
+    const j = await reqJson("/api/track/submit-otp", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, token, mobile: mobile || "", pin, otp })
-    }).then((r) => r.json());
+    });
     if (out) {
+      out.setAttribute("role", "status");
       out.style.color = j.ok ? "#15803D" : "#DC2626";
-      out.textContent = j.ok ? "✅ OTP ऑपरेटरकडे पोहोचला आहे!" : (j.error || "OTP त्रुटी");
+      out.textContent = j.ok ? "✅ OTP ऑपरेटरकडे पोहोचला आहे!" : `${j.error || "OTP त्रुटी"}${j.correlationId ? ` (Ref: ${j.correlationId})` : ""}`;
     }
     if (j.ok && typeof runTrackSearch === "function") setTimeout(runTrackSearch, 900);
   };
@@ -54,11 +62,15 @@
     if (!note || !note.trim()) return;
     const qRaw = String(document.getElementById("trackQIn")?.value || "").trim().toUpperCase().replace(/^#/, "");
     const pin = (typeof LAST_TRACK_PIN_MAP !== "undefined" ? (LAST_TRACK_PIN_MAP[qRaw] || LAST_TRACK_PIN_MAP[String(mobile || "")] || "") : "");
-    const j = await fetch("/api/track/request-edit", {
+    const j = await reqJson("/api/track/request-edit", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, token, mobile: mobile || "", pin, note: note.trim() })
-    }).then((r) => r.json());
-    if (j.ok && typeof runTrackSearch === "function") runTrackSearch();
+    });
+    if (!j.ok) {
+      window.alert?.(`${j.error || "दुरुस्ती विनंती पाठवताना त्रुटी."}${j.correlationId ? ` (Ref: ${j.correlationId})` : ""}`);
+      return;
+    }
+    if (typeof runTrackSearch === "function") runTrackSearch();
   };
 
   window.payTrackDueBalance = async (idx) => {
@@ -66,15 +78,16 @@
     if (!o) return;
     const msgEl = document.getElementById("dueMsg_" + idx);
     const sendPay = async (extra = {}) => {
-      const r = await fetch("/api/pay-due", {
+      const r = await reqJson("/api/pay-due", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: o.id, ...extra })
-      }).then((x) => x.json());
+      });
       if (r.ok) {
         if (msgEl) { msgEl.style.color = "#15803D"; msgEl.textContent = "✅ बाकी रक्कम जमा! PDF अनलॉक होत आहे..."; }
         setTimeout(() => typeof runTrackSearch === "function" && runTrackSearch(), 700);
       } else if (msgEl) {
-        msgEl.style.color = "#DC2626"; msgEl.textContent = r.error || "पेमेंट त्रुटी";
+        msgEl.style.color = "#DC2626";
+        msgEl.textContent = `${r.error || "पेमेंट त्रुटी"}${r.correlationId ? ` (Ref: ${r.correlationId})` : ""}`;
       }
     };
     const utr = (document.getElementById("dueUtr_" + idx)?.value || "").trim();
@@ -85,13 +98,17 @@
       return sendPay({ utr, payProofUrl: b64 });
     }
     if (typeof CFG !== "undefined" && CFG.razorpayEnabled && typeof Razorpay === "function") {
-      const r = await fetch("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dueOrderId: o.id }) }).then((x) => x.json());
+      const r = await reqJson("/api/create-razorpay-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dueOrderId: o.id }) });
       if (r.ok && r.orderId) {
         new Razorpay({
           key: r.keyId, amount: Number(o.dueAmt) * 100, currency: "INR", name: CFG.shop,
           description: `Balance Unlock #${o.token}`, order_id: r.orderId,
           handler: (resp) => sendPay({ razorpayOrderId: resp.razorpay_order_id, razorpayPaymentId: resp.razorpay_payment_id, razorpaySignature: resp.razorpay_signature })
         }).open();
+        return;
+      } else if (!r.ok && msgEl) {
+        msgEl.style.color = "#DC2626";
+        msgEl.textContent = r.error || "पेमेंट गेटवे सुरू होऊ शकला नाही.";
         return;
       }
     }
