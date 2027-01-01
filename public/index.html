@@ -3625,6 +3625,21 @@ function render() {
   const modeTabsEl = document.getElementById("tabNoPdf")?.parentElement;
   if (modeTabsEl && window.PortalMotion) requestAnimationFrame(() => window.PortalMotion.syncTabGlide(modeTabsEl, ".tab", "act", "pm-glide-navy"));
   const sq = normSearchStr(SVC_Q.trim());
+  const activeCardIds = new Set((CFG.cards || []).map((c) => c.id));
+  const hasSvcSub = (cid, sid) => {
+    const c = (CFG.cards || []).find((x) => x.id === cid);
+    if (!c) return false;
+    if (!sid) return true;
+    return !Array.isArray(c.subOpts) || c.subOpts.some((s) => s.sid === sid);
+  };
+  document.querySelectorAll(".trend-strip .trend-card[onclick]").forEach((btn) => {
+    const m = String(btn.getAttribute("onclick") || "").match(/pick\(['"]([a-z0-9_]+)['"]/i);
+    if (m) btn.style.display = activeCardIds.has(m[1]) ? "" : "none";
+  });
+  document.querySelectorAll("#qtoolsBar .qtool[onclick]").forEach((btn) => {
+    const m = String(btn.getAttribute("onclick") || "").match(/jumpService\(['"]([a-z0-9_]+)['"],\s*['"]([a-z0-9_]*)['"]\)/i);
+    if (m) btn.style.display = hasSvcSub(m[1], m[2]) ? "" : "none";
+  });
   const vis = CFG.cards.filter((c) => {
     if (!sq && CAT !== "all" && c.cat !== CAT) return false;
     if (!sq) return true;
