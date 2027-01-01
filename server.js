@@ -5365,10 +5365,10 @@ const server = http.createServer(async (req, res) => {
           }
         });
       }
-      const sanitizeDocSlots = (arr, maxLen = 10) => (Array.isArray(arr) ? arr : []).slice(0, maxLen).map((d) => ({
+      const sanitizeDocSlots = (arr, maxLen = 12) => (Array.isArray(arr) ? arr : []).slice(0, maxLen).map((d) => ({
         k: String(d?.k || "दस्तऐवज").slice(0, 40),
-        l: String(d?.l || "📄 कागदपत्र").slice(0, 100),
-        ...(Array.isArray(d?.proofOpts) ? { proofOpts: d.proofOpts.map(String).filter(Boolean).slice(0, 12) } : {}),
+        l: String(d?.l || "📄 कागदपत्र").slice(0, 120),
+        ...(Array.isArray(d?.proofOpts) ? { proofOpts: d.proofOpts.map(String).filter(Boolean).slice(0, 16) } : {}),
         ...(typeof d?.accept === "string" && /^[a-z0-9/*.,_-]+$/i.test(d.accept.trim()) ? { accept: d.accept.trim().slice(0, 80) } : {})
       }));
       if (Array.isArray(body.customCards)) {
@@ -5383,8 +5383,8 @@ const server = http.createServer(async (req, res) => {
             rate: Math.max(0, Number(c.rate) || 50),
             defMode: c.defMode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(c.feeNote || "").trim(),
-            docs: Array.isArray(c.docs) ? c.docs.map(String) : [],
-            docSlots: sanitizeDocSlots(c.docSlots, 8),
+            docs: Array.isArray(c.docs) ? c.docs.map(String).slice(0, 20) : [],
+            docSlots: sanitizeDocSlots(c.docSlots, 12),
             ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String) } : {}),
             ...(typeof c.popular === "boolean" ? { popular: c.popular } : {})
           }));
@@ -5406,8 +5406,8 @@ const server = http.createServer(async (req, res) => {
             rate: Math.max(0, Number(c.rate) || 50),
             defMode: c.defMode === "pdf" ? "pdf" : "no_pdf",
             feeNote: String(c.feeNote || "").trim(),
-            docs: Array.isArray(c.docs) ? c.docs.map(String) : [],
-            docSlots: sanitizeDocSlots(c.docSlots, 8),
+            docs: Array.isArray(c.docs) ? c.docs.map(String).slice(0, 20) : [],
+            docSlots: sanitizeDocSlots(c.docSlots, 12),
             ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String) } : {}),
             ...(typeof c.popular === "boolean" ? { popular: c.popular } : {})
           });
@@ -5448,8 +5448,8 @@ const server = http.createServer(async (req, res) => {
           if (typeof v.cat === "string" && v.cat.trim()) row.cat = v.cat.trim().slice(0, 20);
           if (typeof v.feeNote === "string") row.feeNote = v.feeNote.trim().slice(0, 200);
           if (v.mode === "pdf" || v.mode === "no_pdf") row.mode = v.mode;
-          if (Array.isArray(v.docs)) row.docs = v.docs.map(String).filter(Boolean).slice(0, 12);
-          if (Array.isArray(v.docSlots)) row.docSlots = sanitizeDocSlots(v.docSlots, 8);
+          if (Array.isArray(v.docs)) row.docs = v.docs.map(String).filter(Boolean).slice(0, 20);
+          if (Array.isArray(v.docSlots)) row.docSlots = sanitizeDocSlots(v.docSlots, 12);
           if (Array.isArray(v.customFields)) row.customFields = v.customFields.map(String).filter(Boolean).slice(0, 16);
           if (typeof v.popular === "boolean") row.popular = v.popular;
           if (Object.keys(row).length) cleanOv[String(k)] = row;

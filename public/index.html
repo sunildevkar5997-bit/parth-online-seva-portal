@@ -3960,8 +3960,18 @@ function applyConfigPayload(d, opts = {}) {
     } else {
       showServiceListPage(false);
     }
-  } else if (typeof render === "function") {
-    render();
+  } else {
+    if (SEL?.id) {
+      const freshSel = CFG.cards.find((c) => c.id === SEL.id);
+      SEL = freshSel || CFG.cards[0];
+      if (Array.isArray(SEL?.subOpts) && SEL.subOpts.length) {
+        SUB = (SUB?.sid && SEL.subOpts.find((s) => s.sid === SUB.sid)) || SEL.subOpts[0];
+      } else {
+        SUB = null;
+      }
+      if (typeof MODE !== "undefined" && SUB?.mode) MODE = SUB.mode;
+    }
+    if (typeof render === "function") render();
   }
 }
 function loadPortalConfig(forceFresh = false) {
@@ -3997,7 +4007,16 @@ function loadPortalConfig(forceFresh = false) {
   });
 }
 loadPortalConfig();
-if (window.PortalMotion?.network?.onReconnect) window.PortalMotion.network.onReconnect(() => loadPortalConfig());
+if (window.PortalMotion?.network?.onReconnect) window.PortalMotion.network.onReconnect(() => loadPortalConfig(true));
+if (typeof document !== "undefined") {
+  let _lastVisCfgAt = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && (Date.now() - _lastVisCfgAt) > 15000) {
+      _lastVisCfgAt = Date.now();
+      loadPortalConfig(true);
+    }
+  });
+}
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
     const rt = window.PortalMotion?.routing;
