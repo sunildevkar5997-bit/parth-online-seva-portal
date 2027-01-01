@@ -677,6 +677,15 @@
     }
   }
 
+  function handleImgError(img, fallbackText = "फोटो लोड झाला नाही") {
+    if (!img || img.dataset.pmErrHandled === "1") return;
+    img.dataset.pmErrHandled = "1";
+    const box = document.createElement("span");
+    box.className = "pm-img-err";
+    box.textContent = fallbackText;
+    img.replaceWith(box);
+  }
+
   // 4. Shared element / View Transitions wrapper with safe fallback
   function withViewTransition(fn) {
     if (typeof document.startViewTransition === "function" && !reduced()) {
@@ -705,6 +714,7 @@
     PORTAL_ICONS,
     icon,
     setBtnIcon,
-    hydrateIcons
+    hydrateIcons,
+    handleImgError
   };
 })();

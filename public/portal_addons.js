@@ -66,25 +66,32 @@
     if (el && d) {
       const open = d.shopOpen !== false;
       const q = Number(d.pendingQueue) || 0;
-      const mins = Number(d.estWaitMins) || 10;
+      const mins = Number(d.estWaitMins) || 0;
       el.style.display = "flex";
       el.style.background = open ? "#ECFDF5" : "#FEF3C7";
       el.style.borderColor = open ? "#86EFAC" : "#F59E0B";
       el.style.color = open ? "#166534" : "#92400E";
       el.innerHTML = open
-        ? `<span>🟢 <b>केंद्र चालू आहे</b> • सध्या <b>${q}</b> अर्ज रांगेत (अंदाजे ${mins} मि.)</span><span>⚡ झटपट सेवा</span>`
-        : `<span>🌙 <b>केंद्र सध्या बंद आहे</b> — आत्ताच अर्ज पाठवा, सकाळी ९ वा. प्राधान्याने काम पूर्ण होईल!</span>`;
+        ? (q > 0
+          ? `<span><b>केंद्र चालू आहे</b> • सध्या <b>${q}</b> अर्ज रांगेत (अंदाजे ${mins} मि.)</span><span>झटपट सेवा</span>`
+          : `<span><b>केंद्र चालू आहे</b> • रांग रिकामी आहे — तात्काळ सेवा उपलब्ध</span>`)
+        : `<span><b>केंद्र सध्या बंद आहे</b> — आत्ताच अर्ज पाठवा, सकाळी कामकाजाच्या वेळेत प्राधान्याने पूर्ण होईल.</span>`;
     }
     const hol = document.getElementById("holidayAlertBox");
     if (hol) {
       const hn = String(d?.holidayNotice || "").trim();
-      hol.textContent = hn ? `📢 महत्त्वाची सूचना: ${hn}` : "";
+      hol.textContent = hn ? `महत्त्वाची सूचना: ${hn}` : "";
       hol.className = hn ? "" : "hid";
     }
     const dl = document.getElementById("deadlinesBar");
     if (dl) {
-      dl.innerHTML = `🗓️ <b>ताज्या मुदती:</b> लाडकी बहीण NPCI लिंक • Farmer ID (AgriStack) नोंदणी • ITR / GST व उत्पन्न दाखले सुरू!`;
-      dl.className = "";
+      const dlText = String(d?.deadlinesText || "").trim();
+      if (dlText) {
+        dl.textContent = dlText;
+        dl.className = "";
+      } else {
+        dl.className = "hid";
+      }
     }
   };
 

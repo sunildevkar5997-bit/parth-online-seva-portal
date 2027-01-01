@@ -333,3 +333,19 @@ button, .tile, .cat, .tab, .qtool, .pbnav-btn, .trend-card, .back-btn, .wiz-btn-
 #btnVoiceSearch .pm-ico.is-recording {
   color: #DC2626;
 }
+img:not([src]), img[src=""] {
+  display: none !important;
+}
+.pm-img-err {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong, #94A3B8);
+  background: var(--surface-alt, #F8FAFC);
+  color: var(--text-muted, #64748B);
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+}

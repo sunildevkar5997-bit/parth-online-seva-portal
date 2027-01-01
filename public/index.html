@@ -256,7 +256,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
       <div style="min-width:0;flex:1 1 200px;">
         <h2 id="shopTitle" class="pm-ico-inline" style="justify-content:flex-start;font-size:17px;line-height:1.25;"><span data-ico="landmark" data-ico-size="md"></span><span>PARTH ONLINE SEVA</span></h2>
-        <div style="font-size:11px;opacity:0.92;margin-top:2px;line-height:1.35;">महाऑनलाइन सेतू • डिजिटल सेवा पोर्टल <span id="heroRatingPill" onclick="document.getElementById('shopReviewsStrip')?.scrollIntoView({behavior:'smooth'})" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px;margin-inline-start:3px;background:rgba(255,255,255,0.18);padding:2px 8px;border-radius:999px;font-weight:900;color:#FDE68A;"><span data-ico="star" data-ico-size="sm" data-ico-active="1"></span><span>5.0</span></span></div>
+        <div style="font-size:11px;opacity:0.92;margin-top:2px;line-height:1.35;">महाऑनलाइन सेतू • डिजिटल सेवा पोर्टल <span id="heroRatingPill" onclick="document.getElementById('shopReviewsStrip')?.scrollIntoView({behavior:'smooth'})" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px;margin-inline-start:3px;background:rgba(255,255,255,0.18);padding:2px 8px;border-radius:999px;font-weight:900;color:#FDE68A;"><span data-ico="star" data-ico-size="sm"></span><span>रिव्ह्यू</span></span></div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;align-items:center;">
         <button type="button" id="navOrderBtn" class="pm-ico-inline" onclick="setPortalPage('order')" style="min-height:38px;padding:6px 11px;border-radius:999px;border:1.5px solid #C2410C;background:#C2410C;color:#FFF;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap;"><span data-ico="file-plus" data-ico-size="sm"></span><span>नवीन अर्ज</span></button>
@@ -531,7 +531,7 @@
       <div id="shopLinksRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
     </div>
     <div id="shopReviewsStrip" style="margin-top:10px;padding-top:9px;border-top:1px dashed #CBD5E1;">
-      <div id="shopReviewsSummary" style="font-weight:900;color:#15803D;margin-bottom:6px;">⭐ ग्राहकांचे रिव्ह्यू व अभिप्राय (5.0 / 5)</div>
+      <div id="shopReviewsSummary" style="font-weight:900;color:#15803D;margin-bottom:6px;">ग्राहकांचे रिव्ह्यू व अभिप्राय</div>
       <div id="shopReviewsList"></div>
       <div style="margin-top:8px;padding:9px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;">
         <div style="font-size:11.5px;font-weight:900;color:#0b2543;margin-bottom:5px;">⭐ तुमचा अनुभव / रिव्ह्यू द्या:</div>
@@ -1581,20 +1581,21 @@ async function runTrackSearch() {
   if (!q) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">कृपया मोबाईल क्र. किंवा टोकन टाका.</div>`; return; }
   const trkGate = window.PortalMotion?.createSkeletonGate(trackOut, buildTrackSkeletonHtml, 200);
   if (!trkGate) trackOut.innerHTML = `<div style="font-size:12px;color:#475569;">तपासत आहे...</div>`;
-  const r = await fetch(`/api/track?q=${encodeURIComponent(q)}`);
-  const j = await r.json();
-  if (!j.ok) {
-    const html = `<div style="color:var(--error);font-weight:800;font-size:12px;">${escAttr(j.error)}</div>`;
-    if (trkGate) trkGate.reveal(() => { trackOut.innerHTML = html; }); else trackOut.innerHTML = html;
-    return;
-  }
-  if (!j.orders.length) {
-    const html = `<div style="color:var(--text-muted);font-size:12px;padding:10px;text-align:center;">कोणतीही ऑर्डर सापडली नाही.</div>`;
-    if (trkGate) trkGate.reveal(() => { trackOut.innerHTML = html; }); else trackOut.innerHTML = html;
-    return;
-  }
-  window.LAST_TRACK_LOYALTY = Number(j.loyaltyBonus || 0);
-  LAST_TRACK_ORDERS = j.orders;
+  try {
+    const r = await fetch(`/api/track?q=${encodeURIComponent(q)}`);
+    const j = await r.json();
+    if (!r.ok || !j.ok) {
+      const html = `<div style="color:var(--error);font-weight:800;font-size:12px;">${escAttr(j.error || "अर्ज तपशील लोड करताना त्रुटी आली.")}</div>`;
+      if (trkGate) trkGate.reveal(() => { trackOut.innerHTML = html; }); else trackOut.innerHTML = html;
+      return;
+    }
+    if (!Array.isArray(j.orders) || !j.orders.length) {
+      const html = `<div style="color:var(--text-muted);font-size:12px;padding:12px;text-align:center;border:1px dashed var(--border);border-radius:10px;">या नंबर किंवा टोकनसाठी कोणतीही ऑर्डर सापडली नाही.</div>`;
+      if (trkGate) trkGate.reveal(() => { trackOut.innerHTML = html; }); else trackOut.innerHTML = html;
+      return;
+    }
+    window.LAST_TRACK_LOYALTY = Number(j.loyaltyBonus || 0);
+    LAST_TRACK_ORDERS = j.orders;
   const renderTrackResults = () => {
     trackOut.innerHTML = j.orders.map((o, idx) => {
     const mapCol = { Done: "#15803D", Accepted: "#0284C7", Processing: "#0284C7", Reverted: "#EA580C", Rejected: "#DC2626" };
@@ -1664,6 +1665,10 @@ async function runTrackSearch() {
   }).join("");
   };
   if (trkGate) trkGate.reveal(renderTrackResults); else renderTrackResults();
+  } catch {
+    const errHtml = `<div style="color:var(--error);font-weight:800;font-size:12px;padding:12px;border:1px solid var(--error);background:var(--error-soft);border-radius:10px;text-align:center;">इंटरनेट किंवा सर्व्हर संपर्क होऊ शकला नाही. <button type="button" class="cat" style="margin-inline-start:6px;" onclick="runTrackSearch()">पुन्हा प्रयत्न करा</button></div>`;
+    if (trkGate) trkGate.reveal(() => { trackOut.innerHTML = errHtml; }); else trackOut.innerHTML = errHtml;
+  }
 }
 
 const TRK_STARS = {};
@@ -1728,7 +1733,7 @@ function renderTrackReuploadSlotsHtml(idx, o) {
     const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
     const isSigSlot = /सही|sign|स्वाक्षरी/i.test(String(s.l || s.k || ""));
     return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;background:#FFF;">
-      ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="" style="cursor:zoom-in;" onclick="window.openPortalDocZoom?.(LAST_TRACK_ORDERS[${idx}]&&TRK_SLOT_FILES['${sk}']?.dataUrl,'${safeKey}')" />` : ""}
+      ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="window.openPortalDocZoom?.(LAST_TRACK_ORDERS[${idx}]&&TRK_SLOT_FILES['${sk}']?.dataUrl,'${safeKey}')" />` : ""}
       <div class="slot-meta">
         <div class="slot-lbl" style="font-size:11.5px;">${String(s.l || "").replace(/\s*\*$/, "")}</div>
         ${selHtml}
@@ -2221,7 +2226,7 @@ function renderSlots() {
       const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
       const isSigSlot = /सही|sign|स्वाक्षरी/i.test(String(s.l || s.k || ""));
       return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;">
-        ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="" style="cursor:zoom-in;" onclick="previewSlotDoc('${safeKey}',${idx})" />` : ""}
+        ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="previewSlotDoc('${safeKey}',${idx})" />` : ""}
         <div class="slot-meta">
           <div class="slot-lbl">${escAttr(s.l)}</div>
           ${selHtml}
@@ -3448,9 +3453,11 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
   }
   PAY_MODE = d.razorpayEnabled ? "razorpay" : "upi";
   if (typeof heroRatingPill !== "undefined") {
-    const rtTxt = d.ratingCount ? `${d.ratingAvg || 5.0} (${d.ratingCount} रिव्ह्यू)` : "5.0 • ट्रस्टेड केंद्र";
-    if (window.PortalMotion) window.PortalMotion.setBtnIcon(heroRatingPill, "star", escAttr(rtTxt), { size: "sm", active: true });
-    else heroRatingPill.textContent = `★ ${rtTxt}`;
+    const cnt = Number(d.ratingCount) || 0;
+    const avg = d.ratingAvg != null ? Number(d.ratingAvg).toFixed(1) : "";
+    const rtTxt = cnt > 0 && avg ? `${avg} (${cnt} रिव्ह्यू)` : "रिव्ह्यू द्या";
+    if (window.PortalMotion) window.PortalMotion.setBtnIcon(heroRatingPill, "star", escAttr(rtTxt), { size: "sm", active: cnt > 0 });
+    else heroRatingPill.textContent = rtTxt;
   }
   renderPublicReviews(d);
   if (d.banner && typeof schemeBanner !== "undefined") schemeBanner.textContent = d.banner;
@@ -3498,6 +3505,10 @@ fetch("/api/config").then((r) => r.json()).then((d) => {
   } else {
     showServiceListPage(false);
   }
+}).catch(() => {
+  const errCard = `<div style="grid-column:1/-1;text-align:center;padding:18px;background:var(--surface);border-radius:14px;border:1.5px solid var(--error);color:var(--error);font-size:13px;font-weight:800;">केंद्राच्या सेवा लोड होऊ शकल्या नाहीत. कृपया इंटरनेट तपासा.<div style="margin-top:8px;"><button type="button" class="cat act" onclick="location.reload()">पुन्हा प्रयत्न करा</button></div></div>`;
+  if (__cfgSkelGate && typeof cardsGrid !== "undefined") __cfgSkelGate.reveal(() => { cardsGrid.innerHTML = errCard; });
+  else if (typeof cardsGrid !== "undefined") cardsGrid.innerHTML = errCard;
 });
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
@@ -3713,9 +3724,11 @@ function pickPubStar(s) {
 function renderPublicReviews(d) {
   const sum = document.getElementById("shopReviewsSummary");
   const lst = document.getElementById("shopReviewsList");
-  if (sum) sum.textContent = d.ratingCount ? `⭐ ग्राहकांचे रिव्ह्यू: ${d.ratingAvg || 5.0}/5 (${d.ratingCount} अभिप्राय)` : "⭐ ग्राहकांचे रिव्ह्यू व अभिप्राय (5.0 / 5)";
+  const cnt = Number(d?.ratingCount) || 0;
+  const avg = d?.ratingAvg != null ? Number(d.ratingAvg).toFixed(1) : "";
+  if (sum) sum.textContent = cnt > 0 && avg ? `ग्राहकांचे रिव्ह्यू: ${avg}/5 (${cnt} अभिप्राय)` : "ग्राहकांचे रिव्ह्यू व अभिप्राय (अद्याप रिव्ह्यू नाहीत)";
   if (lst) {
-    const arr = Array.isArray(d.recentReviews) ? d.recentReviews : [];
+    const arr = Array.isArray(d?.recentReviews) ? d.recentReviews : [];
     lst.innerHTML = arr.length
       ? arr.slice(0, 5).map((rv) => `<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:6px 8px;margin-bottom:4px;font-size:11px;"><b>${"★".repeat(Math.min(5, Math.max(1, Number(rv.stars) || 5)))}</b> ${escAttr(rv.customerName || "ग्राहक")}${rv.cardLabel ? ` (${escAttr(rv.cardLabel)})` : ""}: “${escAttr(rv.comment)}”</div>`).join("")
       : `<div style="font-size:11px;color:#64748B;">अद्याप कोणताही लेखी रिव्ह्यू नाही — पहिला रिव्ह्यू तुम्ही द्या!</div>`;
@@ -3743,7 +3756,11 @@ async function submitPublicFeedback() {
       if (document.getElementById("pubFbNote")) document.getElementById("pubFbNote").value = "";
       const fresh = await fetch("/api/config").then((x) => x.json()).catch(() => null);
       if (fresh && fresh.ok) {
-        if (typeof heroRatingPill !== "undefined") heroRatingPill.textContent = `⭐ ${fresh.ratingAvg || 5.0} (${fresh.ratingCount || 1} रिव्ह्यू)`;
+        if (typeof heroRatingPill !== "undefined") {
+          const rTxt = fresh.ratingCount && fresh.ratingAvg != null ? `${Number(fresh.ratingAvg).toFixed(1)} (${fresh.ratingCount} रिव्ह्यू)` : "रिव्ह्यू द्या";
+          if (window.PortalMotion) window.PortalMotion.setBtnIcon(heroRatingPill, "star", escAttr(rTxt), { size: "sm", active: Number(fresh.ratingCount) > 0 });
+          else heroRatingPill.textContent = rTxt;
+        }
         renderPublicReviews(fresh);
       }
     }

@@ -2493,7 +2493,7 @@ async function verifyIncomingOrderPayment(body, effRate, rzp) {
 function computeShopLiveStatus() {
   const mode = String(DB.meta.shopStatusMode || "auto");
   const pendingQueue = ORDERS.filter((o) => o.status !== "Done" && o.status !== "Rejected").length;
-  const estWaitMins = Math.max(10, pendingQueue * 10);
+  const estWaitMins = pendingQueue > 0 ? pendingQueue * 10 : 0;
   if (mode === "open") return { shopStatusMode: mode, shopOpen: true, pendingQueue, estWaitMins };
   if (mode === "closed") return { shopStatusMode: mode, shopOpen: false, pendingQueue, estWaitMins };
   const ist = new Date(Date.now() + 330 * 60 * 1000);
@@ -2770,7 +2770,7 @@ const server = http.createServer(async (req, res) => {
       const ratingCount = fbList.length;
       const ratingAvg = ratingCount
         ? Number((fbList.reduce((s, f) => s + (Number(f.stars) || 5), 0) / ratingCount).toFixed(1))
-        : 5.0;
+        : null;
       const recentReviews = fbList.filter((f) => Number(f.stars) >= 4 && f.comment).slice(0, 6);
       return sendJson(res, 200, {
         ok: true,

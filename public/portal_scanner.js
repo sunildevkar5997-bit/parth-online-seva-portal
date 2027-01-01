@@ -94,7 +94,7 @@
         </div>
       </div>
       <div style="overflow:auto;max-width:100%;max-height:82vh;background:#0F172A;border-radius:12px;padding:8px;text-align:center;">
-        <img id="pzImg" alt="" style="max-width:100%;transform-origin:center center;transition:transform .15s;" />
+        <img id="pzImg" alt="डॉक्युमेंट प्रीव्ह्यू" onerror="window.PortalMotion?.handleImgError?.(this,'डॉक्युमेंट प्रीव्ह्यू लोड झाला नाही')" style="max-width:100%;transform-origin:center center;transition:transform .15s;" />
       </div>`;
     document.body.appendChild(zoomModal);
 
