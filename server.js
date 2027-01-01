@@ -1443,7 +1443,7 @@ const CARDS = [
         ]
       }
     ],
-    "rate": 250
+    "rate": 299
   },
   {
     "id": "mahila_shetkari",
