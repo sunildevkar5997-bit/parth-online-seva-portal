@@ -1252,7 +1252,7 @@ function serviceNeedsStep2(act) {
   if (!act) return true;
   if (MODE === "pdf") return true;
   const hasSlots = Array.isArray(act.docSlots) && act.docSlots.length > 0;
-  const needsDecl = ["ncl", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
+  const needsDecl = ["ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
   return hasSlots || needsDecl;
 }
 function setWizardStep(step) {
@@ -2272,7 +2272,7 @@ function renderSlots() {
   if (!act) return;
   const dbx = document.getElementById("portalDeclBox");
   if (dbx) {
-    const needsDecl = ["ncl", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
+    const needsDecl = ["ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
     dbx.className = (MODE === "no_pdf" && needsDecl) ? "" : "hid";
   }
   const slots = Array.isArray(act.docSlots) ? act.docSlots : [];
@@ -4399,7 +4399,15 @@ function buildCustomerPortalDecl(action) {
   ctx.fillText(`स्वयंघोषणापत्र — ${act?.lbl || "ऑनलाईन सेवा"}`, 620, 130, 1080);
   ctx.fillRect(120, 155, 1000, 4);
   ctx.textAlign = "left"; ctx.fillStyle = "#0F172A"; ctx.font = "28px sans-serif";
-  const lines = [
+  const lines = act?.id === "non_criminal" ? [
+    `मी, श्री/श्रीमती ${nm},`,
+    `वडील/पती: ${rel}, राहणार: ${addr},`,
+    `आधार क्र.: ${aad}, मोबाईल: ${mob},`,
+    `याद्वारे सत्यनिष्ठेने घोषित करतो/करते की माझ्यावर कोणताही गुन्हा नोंदलेला नाही.`,
+    `मला ${DYN_VALS.purposeCompany || "नोकरी / कामासाठी"} चारित्र्य दाखला (Non-Criminal) हवा आहे.`,
+    `माझे कंपनी मागणी पत्र नसल्याने हे स्वयंघोषणापत्र सादर करत आहे.`,
+    `दिलेली सर्व माहिती व कागदपत्रे खरी आहेत; खोटी आढळल्यास मी जबाबदार राहीन.`
+  ] : [
     `मी, श्री/श्रीमती ${nm},`,
     `वडील/पती: ${rel}, राहणार: ${addr},`,
     `आधार क्र.: ${aad}, मोबाईल: ${mob},`,
@@ -4418,7 +4426,7 @@ function buildCustomerPortalDecl(action) {
   const dataUrl = cv.toDataURL("image/jpeg", 0.90);
   const msgEl = document.getElementById("portalDeclMsg");
   if (action === "attach" && act && Array.isArray(act.docSlots)) {
-    let idx = act.docSlots.findIndex((s) => /अ‍ॅफिडेव्हिट|घोषणा|प्रतिज्ञा|स्वयं/i.test(s.l + s.k));
+    let idx = act.docSlots.findIndex((s) => /मागणी|अ‍ॅफिडेव्हिट|घोषणा|प्रतिज्ञा|स्वयं/i.test(s.l + s.k));
     if (idx < 0) idx = act.docSlots.length - 1;
     if (idx >= 0) {
       SLOT_FILES[getSlotKey() + "__" + idx] = {
