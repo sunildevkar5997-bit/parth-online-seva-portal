@@ -2549,7 +2549,7 @@ const FORM_SCHEMAS = {
       fields: [
         fTxt("shopNameEng", "दुकान / हॉटेल / डेअरीचे नाव *", "Firm / Shop Name", true),
         fSel("foodCat", "खाद्य व्यवसाय प्रकार *", ["Kirana / General Store", "Hotel / Restaurant / Dhaba", "Milk / Dairy Shop", "Bakery / Sweet Mart", "Fruit / Veg / Transport", "Catering / Tiffin"], true),
-        fSel("tenure", "नोंदणी कालावधी *", ["1 Year (१ वर्ष)", "2 Years (२ वर्षे)", "3 Years (३ वर्षे)", "5 Years (५ वर्षे)"], true),
+        fSel("tenure", "नोंदणी कालावधी *", ["1 Year (१ वर्ष)", "2 Years (२ वर्षे)", "3 Years (३ वर्षे)", "4 Years (४ वर्षे)", "5 Years (५ वर्षे)"], true),
         fTel("aadhaarNo", "मालकाचा आधार क्र. *", "1234 5678 9012", 14, true),
         fTxt("panNo", "PAN कार्ड नंबर *", "ABCDE1234F", true),
         fEmail("email", "Email ID *", true),
@@ -2956,6 +2956,64 @@ const FORM_SCHEMAS = {
         fTxt("income3Yr", "मागील ३ वर्षांचे वार्षिक उत्पन्न *", "उदा. 85000, 90000, 95000", true),
         fTxt("fatherOcc", "वडिलांचा व्यवसाय / नोकरी पद *", "उदा. शेती / खाजगी काम", true),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true, true),
+        ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
+      ]
+    }]
+  },
+  "income": {
+    customForm: true,
+    sections: [{
+      title: "उत्पन्नाचा दाखला (INCOME CERTIFICATE) तपशील",
+      fields: [
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTxt("rationNo", "रेशन कार्ड नंबर", "27xxxxxxxxxx"),
+        fTxt("annualIncome", "एकूण वार्षिक उत्पन्न (₹) *", "उदा. 85000", true),
+        fTxt("incomeReason", "दाखला कारण *", "उदा. शिष्यवृत्ती / शैक्षणिक प्रवेश / कर्ज", true),
+        ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
+      ]
+    }]
+  },
+  "domicile": {
+    customForm: true,
+    sections: [{
+      title: "रहिवासी / डोमिसाईल (AGE, NATIONALITY & DOMICILE)",
+      fields: [
+        fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTxt("birthPlace", "जन्म ठिकाण (गाव / तालुका) *", "उदा. इस्लामपूर, वाळवा", true),
+        fTel("resYears", "महाराष्ट्रात वास्तव्याची वर्षे *", "उदा. 20", 3, true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true, true),
+        ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
+      ]
+    }]
+  },
+  "caste": {
+    customForm: true,
+    sections: [{
+      title: "जातीचा दाखला (CASTE CERTIFICATE) तपशील",
+      fields: [
+        fTxt("fatherName", "वडिलांचे पूर्ण नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTxt("casteName", "जात व पोटजात *", "उदा. मराठा / महार / कुणबी / धनगर", true),
+        fSel("casteCat", "प्रवर्ग (Category) *", ["SC", "ST", "VJNT / NT", "OBC", "SBC", "SEBC / EWS"], true),
+        fTxt("casteProofRef", "१९५०/६७ पूर्वीचा पुरावा (कोणाचा व कोणता?) *", "उदा. आजोबांचा शाळा दाखला", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true, true),
+        ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
+      ]
+    }]
+  },
+  "combo_student": {
+    customForm: true,
+    sections: [{
+      title: "विद्यार्थी दाखले कॉम्बो पॅक (उत्पन्न + रहिवासी + जात)",
+      fields: [
+        fTxt("fatherName", "वडिलांचे नाव *", "पूर्ण नाव", true),
+        fDate("dob", "जन्मतारीख *", true),
+        fTxt("schoolName", "शाळा / कॉलेजचे नाव *", "School / College Name", true),
+        fTxt("annualIncome", "वार्षिक उत्पन्न (₹) *", "उदा. 90000", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
     }]
@@ -3574,7 +3632,7 @@ function render() {
     const hay = normSearchStr(`${c.id || ""} ${c.lbl || ""} ${_cardLbl(c)} ${c.feeNote || ""} ${subTxt}`);
     return hay.includes(sq);
   });
-  let portalSvcLimit = window.__PORTAL_SVC_LIMIT || 36;
+  let portalSvcLimit = window.__PORTAL_SVC_LIMIT || 60;
   const sliceVis = (!sq && CAT === "all" && vis.length > portalSvcLimit) ? vis.slice(0, portalSvcLimit) : vis;
   const hasMoreSvcs = sliceVis.length < vis.length;
   cardsGrid.innerHTML = sliceVis.length ? (sliceVis.map((c) => {

@@ -957,6 +957,127 @@ const CARDS = [
     "rate": 50
   },
   {
+    "id": "rationcard",
+    "cat": "card",
+    "ic": "🍚",
+    "lbl": "रेशन कार्ड सेवा",
+    "defMode": "pdf",
+    "feeNote": "रेशन PVC प्रिंट, नवीन नाव वाढवणे, नाव कमी करणे व e-KYC",
+    "docs": [
+      "१२ अंकी रेशन कार्ड नं.",
+      "आधार नंबर"
+    ],
+    "docSlots": [
+      {
+        "k": "रेशन",
+        "l": "🍚 रेशन कार्ड फोटो *"
+      }
+    ],
+    "subOpts": [
+      {
+        "sid": "pvc",
+        "lbl": "🍚 डिजिटल रेशन PVC Print",
+        "rate": 50,
+        "mode": "pdf",
+        "feeNote": "RCMS रेशन पावती डाउनलोड व PVC स्मार्ट कार्ड प्रिंट",
+        "docs": [
+          "१२ अंकी रेशन कार्ड नं.",
+          "आधार नंबर"
+        ],
+        "docSlots": [
+          {
+            "k": "रेशन",
+            "l": "🍚 रेशन कार्ड फोटो *"
+          }
+        ]
+      },
+      {
+        "sid": "add",
+        "lbl": "➕ नवीन नाव वाढवणे",
+        "rate": 150,
+        "mode": "no_pdf",
+        "feeNote": "लहान मूल / पत्नीचे नाव रेशन कार्डमध्ये जोडणे (ऑनलाइन अर्ज)",
+        "docIdLbl": "१२ अंकी रेशन कार्ड नं. *",
+        "docIdPh": "उदा. 27xxxxxxxxxx",
+        "docIdReq": true,
+        "docs": [
+          "मूळ रेशन कार्ड",
+          "नवीन सदस्याचे आधार कार्ड",
+          "जन्म दाखला / विवाह प्रमाणपत्र / नाव कमी दाखला"
+        ],
+        "docSlots": [
+          {
+            "k": "रेशन",
+            "l": "🍚 मूळ रेशन कार्ड *"
+          },
+          {
+            "k": "आधार",
+            "l": "🪪 नवीन सदस्याचे आधार *"
+          },
+          {
+            "k": "नावपुरावा",
+            "l": "📄 जन्म / विवाह / नाव कमी दाखला निवडा *",
+            "proofOpts": [
+              "Birth Certificate (बाळाचा जन्म दाखला)",
+              "Marriage Certificate (लग्न दाखला)",
+              "माहेरच्या रेशन कार्डवरून नाव कमी दाखला",
+              "Aadhaar Card"
+            ]
+          }
+        ]
+      },
+      {
+        "sid": "del",
+        "lbl": "➖ नाव कमी / विभक्त करणे",
+        "rate": 100,
+        "mode": "no_pdf",
+        "feeNote": "रेशन कार्डमधून नाव कमी करणे किंवा विभक्त कार्ड अर्ज",
+        "docIdLbl": "१२ अंकी रेशन नं. व कमी करायचे नाव *",
+        "docIdPh": "रेशन नं. + सदस्याचे नाव",
+        "docIdReq": true,
+        "docs": [
+          "मूळ रेशन कार्ड",
+          "संबंधित सदस्याचे आधार कार्ड"
+        ],
+        "docSlots": [
+          {
+            "k": "रेशन",
+            "l": "🍚 मूळ रेशन कार्ड *"
+          },
+          {
+            "k": "आधार",
+            "l": "🪪 सदस्याचे आधार कार्ड *"
+          }
+        ]
+      },
+      {
+        "sid": "ekyc",
+        "lbl": "📲 रेशन e-KYC / मो. लिंक",
+        "rate": 50,
+        "mode": "no_pdf",
+        "feeNote": "रेशन कार्ड आधार सीडिंग व मोबाईल नंबर अपडेट तपासणी",
+        "docIdLbl": "१२ अंकी रेशन कार्ड नं. *",
+        "docIdPh": "उदा. 27xxxxxxxxxx",
+        "docIdReq": true,
+        "docs": [
+          "रेशन कार्ड",
+          "सदस्याचे आधार कार्ड व OTP"
+        ],
+        "docSlots": [
+          {
+            "k": "रेशन",
+            "l": "🍚 रेशन कार्ड *"
+          },
+          {
+            "k": "आधार",
+            "l": "🪪 आधार कार्ड *"
+          }
+        ]
+      }
+    ],
+    "rate": 50
+  },
+  {
     "id": "rcdl",
     "cat": "card",
     "ic": "🚗",
@@ -1140,6 +1261,88 @@ const CARDS = [
     "rate": 50
   },
   {
+    "id": "income",
+    "cat": "cert",
+    "ic": "💰",
+    "lbl": "उत्पन्न दाखला",
+    "defMode": "no_pdf",
+    "feeNote": "आपले सरकार १ वर्ष किंवा ३ वर्ष उत्पन्न दाखला",
+    "docs": [
+      "आधार कार्ड व रेशन कार्ड",
+      "तलाठी उत्पन्न अहवाल / पगार स्लिप / ७/१२",
+      "स्वयंघोषणापत्र व पासपोर्ट फोटो",
+      "वीजबिल / घरपट्टी"
+    ],
+    "docSlots": [
+      { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+      { "k": "रेशन", "l": "🍚 रेशन कार्ड *" },
+      { "k": "उत्पन्नपुरावा", "l": "📄 तलाठी अहवाल / पगार स्लिप / ७-१२ *" },
+      { "k": "फोटो", "l": "📷 पासपोर्ट फोटो *" },
+      { "k": "स्वयंघोषणा", "l": "📝 स्वयंघोषणापत्र / वीजबिल" }
+    ],
+    "subOpts": [
+      {
+        "sid": "1yr",
+        "lbl": "📄 १ वर्ष उत्पन्न दाखला",
+        "rate": 80,
+        "mode": "no_pdf",
+        "feeNote": "आपले सरकार पोर्टल अर्ज व स्कॅनिंग सेवा (१ आर्थिक वर्ष)"
+      },
+      {
+        "sid": "3yr",
+        "lbl": "📚 ३ वर्ष उत्पन्न (NCL/शिष्यवृत्ती)",
+        "rate": 150,
+        "mode": "no_pdf",
+        "feeNote": "सलग ३ वर्षांचा एकत्रित उत्पन्न दाखला (नॉन-क्रिमिलेअर व ई-बीसीसाठी)"
+      }
+    ],
+    "rate": 80
+  },
+  {
+    "id": "domicile",
+    "cat": "cert",
+    "ic": "🏠",
+    "lbl": "रहिवासी / डोमिसाईल",
+    "defMode": "no_pdf",
+    "feeNote": "आपले सरकार पोर्टल अर्ज व स्कॅनिंग सेवा",
+    "docs": [
+      "आधार कार्ड व रेशन कार्ड",
+      "शाळा दाखला (LC) / जन्म दाखला",
+      "१५ वर्षे रहिवासी पुरावा (वीजबिल/ग्रामपंचायत)",
+      "पासपोर्ट फोटो व स्वयंघोषणापत्र"
+    ],
+    "docSlots": [
+      { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+      { "k": "रेशन", "l": "🍚 रेशन कार्ड *" },
+      { "k": "जन्म_LC", "l": "🎂 जन्म दाखला / शाळा दाखला (LC) *" },
+      { "k": "रहिवासी१५", "l": "🏠 १५ वर्षे रहिवासी पुरावा (वीजबिल/ग्रामपंचायत) *" },
+      { "k": "फोटो", "l": "📷 पासपोर्ट फोटो *" }
+    ],
+    "rate": 100
+  },
+  {
+    "id": "caste",
+    "cat": "cert",
+    "ic": "🏛️",
+    "lbl": "जातीचा दाखला",
+    "defMode": "no_pdf",
+    "feeNote": "आपले सरकार पोर्टल वंशावळ व दस्तऐवज अपलोड सेवा",
+    "docs": [
+      "अर्जदाराचे आधार व शाळा दाखला (LC)",
+      "वडिलांचा/काकांचा जातीचा पुरावा (१९५०/१९६७ पूर्व)",
+      "तलाठी वंशावळ व प्रतिज्ञापत्र (Affidavit)",
+      "रेशन कार्ड व पासपोर्ट फोटो"
+    ],
+    "docSlots": [
+      { "k": "आधार", "l": "🪪 अर्जदाराचे आधार कार्ड *" },
+      { "k": "शाळाLC", "l": "🏫 अर्जदाराचा शाळा दाखला (LC) *" },
+      { "k": "जातपुरावा", "l": "📜 वडिलांचा / काकांचा जात पुरावा (१९५०/६७) *" },
+      { "k": "वंशावळ", "l": "🌳 तलाठी वंशावळ व प्रतिज्ञापत्र *" },
+      { "k": "रेशनफोटो", "l": "🍚 रेशन कार्ड व पासपोर्ट फोटो" }
+    ],
+    "rate": 150
+  },
+  {
     "id": "ncl",
     "cat": "cert",
     "ic": "📑",
@@ -1295,12 +1498,12 @@ const CARDS = [
     "ic": "🍲",
     "lbl": "FSSAI फूड लायसन्स",
     "defMode": "no_pdf",
-    "feeNote": "FSSAI नोंदणी फॉर्म व दस्तऐवज अपलोड सेवा",
+    "feeNote": "FSSAI नोंदणी फॉर्म, वर्षनिहाय कालावधी निवड व दस्तऐवज अपलोड सेवा",
     "docs": [
       "आधार कार्ड व PAN कार्ड",
       "पासपोर्ट साईज फोटो",
       "दुकानाचा पत्ता पुरावा (वीजबिल / भाडेकरार)",
-      "खाद्य व्यवसाय प्रकार (किराणा/हॉटेल/डेअरी)"
+      "खाद्य व्यवसाय प्रकार (किराणा/हॉटेल/डेअरी) व कालावधी (१ ते ५ वर्षे)"
     ],
     "docSlots": [
       {
@@ -1316,7 +1519,37 @@ const CARDS = [
         "l": "⚡ वीजबिल / भाडेकरार *"
       }
     ],
-    "rate": 500
+    "subOpts": [
+      {
+        "sid": "yr1_2",
+        "lbl": "📅 1 व 2 वर्षे लायसन्स (1 & 2 Years)",
+        "rate": 399,
+        "mode": "no_pdf",
+        "feeNote": "१ किंवा २ वर्षांसाठी FSSAI बेसिक फूड लायसन्स नोंदणी"
+      },
+      {
+        "sid": "yr3",
+        "lbl": "📅 3 वर्षे लायसन्स (3 Years)",
+        "rate": 599,
+        "mode": "no_pdf",
+        "feeNote": "३ वर्षांसाठी FSSAI बेसिक फूड लायसन्स नोंदणी"
+      },
+      {
+        "sid": "yr4",
+        "lbl": "📅 4 वर्षे लायसन्स (4 Years)",
+        "rate": 799,
+        "mode": "no_pdf",
+        "feeNote": "४ वर्षांसाठी FSSAI बेसिक फूड लायसन्स नोंदणी"
+      },
+      {
+        "sid": "yr5",
+        "lbl": "📅 5 वर्षे लायसन्स (5 Years)",
+        "rate": 999,
+        "mode": "no_pdf",
+        "feeNote": "५ वर्षांसाठी FSSAI बेसिक फूड लायसन्स नोंदणी"
+      }
+    ],
+    "rate": 399
   },
   {
     "id": "gst",
@@ -1628,6 +1861,25 @@ const CARDS = [
       { "k": "फोटो", "l": "📷 पासपोर्ट फोटो *" }
     ],
     "rate": 99
+  },
+  {
+    "id": "combo_student",
+    "cat": "combo",
+    "ic": "🎓",
+    "lbl": "विद्यार्थी दाखले पॅक",
+    "defMode": "no_pdf",
+    "feeNote": "उत्पन्न + रहिवासी + जातीचा दाखला अर्ज एकत्रित पॅक (विशेष सवलत)",
+    "docs": [
+      "आधार कार्ड व शाळा बोनाफाईड / LC",
+      "रेशन कार्ड / लाईट बिल",
+      "पासपोर्ट फोटो व सही"
+    ],
+    "docSlots": [
+      { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+      { "k": "रेशन", "l": "📄 रेशन कार्ड / LC *" },
+      { "k": "फोटो", "l": "📷 पासपोर्ट फोटो *" }
+    ],
+    "rate": 199
   },
   {
     "id": "combo_family",
@@ -4998,7 +5250,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
-      const body = await readJsonBody(req, 512 * 1024);
+      const body = await readJsonBody(req, 1024 * 1024);
       ["shop", "upi", "phone", "address", "mapUrl", "banner", "holidayNotice", "coupons", "shopStatusMode", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
@@ -5056,7 +5308,7 @@ const server = http.createServer(async (req, res) => {
       if (Array.isArray(body.customCards)) {
         DB.customCards = body.customCards
           .filter((c) => c && typeof c.id === "string" && c.id.trim() && c.lbl)
-          .slice(0, 60)
+          .slice(0, 120)
           .map((c) => ({
             id: String(c.id).trim(),
             cat: String(c.cat || "online").trim(),
@@ -5071,6 +5323,31 @@ const server = http.createServer(async (req, res) => {
             ...(typeof c.popular === "boolean" ? { popular: c.popular } : {})
           }));
         updatedRates = true;
+      }
+      // Also preserve any new non-built-in card sent via body.cards so App catalog additions always sync to web
+      if (Array.isArray(body.cards)) {
+        const builtInIds = new Set(CARDS.map((x) => x.id));
+        const curCust = Array.isArray(DB.customCards) ? [...DB.customCards] : [];
+        body.cards.forEach((c) => {
+          if (!c || typeof c.id !== "string" || !c.id.trim() || !c.lbl) return;
+          const cid = String(c.id).trim();
+          if (builtInIds.has(cid) || curCust.some((x) => x.id === cid) || curCust.length >= 120) return;
+          curCust.push({
+            id: cid,
+            cat: String(c.cat || "online").trim(),
+            ic: String(c.ic || "📄").trim(),
+            lbl: String(c.lbl).trim(),
+            rate: Math.max(0, Number(c.rate) || 50),
+            defMode: c.defMode === "pdf" ? "pdf" : "no_pdf",
+            feeNote: String(c.feeNote || "").trim(),
+            docs: Array.isArray(c.docs) ? c.docs.map(String) : [],
+            docSlots: sanitizeDocSlots(c.docSlots, 8),
+            ...(Array.isArray(c.customFields) ? { customFields: c.customFields.map(String) } : {}),
+            ...(typeof c.popular === "boolean" ? { popular: c.popular } : {})
+          });
+          updatedRates = true;
+        });
+        DB.customCards = curCust;
       }
       if (body.customSubOpts && typeof body.customSubOpts === "object") {
         const cleanSubs = {};
