@@ -3517,23 +3517,41 @@ function sendJson(res, status, obj, extraHeaders = {}) {
 }
 
 const JOB_RUNTIME_FLAGS = new Map();
-function createDurableJob(type, total = 0) {
+const QUEUE_LIMITS = Object.freeze({
+  minWorkers: 1,
+  maxWorkers: Math.max(1, Math.min(8, Number(process.env.QUEUE_MAX_WORKERS) || 4)),
+  scaleUpWaitMs: Math.max(20, Number(process.env.QUEUE_SCALE_WAIT_MS) || 60000),
+  scaleDownDelayMs: Math.max(20, Number(process.env.QUEUE_SCALE_DOWN_MS) || 30000)
+});
+
+function createDurableJob(type, total = 0, opts = {}) {
   if (!Array.isArray(DB.jobs)) DB.jobs = [];
+  const idemKey = String(opts.idempotencyKey || "").trim().slice(0, 120);
+  if (idemKey) {
+    const existing = DB.jobs.find((j) => j && j.idempotencyKey === idemKey && j.status !== "failed" && j.status !== "cancelled");
+    if (existing) {
+      return existing;
+    }
+  }
+  const now = Number(opts.enqueuedAt) || Date.now();
   const job = {
-    id: "job_" + Date.now() + "_" + crypto.randomBytes(3).toString("hex"),
+    id: "job_" + now + "_" + crypto.randomBytes(3).toString("hex"),
     type: String(type || "task"),
-    status: "running",
+    status: String(opts.initialStatus || "running"),
+    idempotencyKey: idemKey || "",
+    completedOnce: false,
     processed: 0,
     total: Math.max(0, Number(total) || 0),
     progressPct: total > 0 ? 0 : null,
     count: 0,
     error: "",
     result: null,
-    createdAt: Date.now(),
-    updatedAt: Date.now()
+    enqueuedAt: now,
+    createdAt: now,
+    updatedAt: now
   };
   DB.jobs.unshift(job);
-  if (DB.jobs.length > 40) DB.jobs.length = 40;
+  if (DB.jobs.length > 60) DB.jobs.length = 60;
   JOB_RUNTIME_FLAGS.set(job.id, { cancelled: false });
   return job;
 }
@@ -3542,12 +3560,237 @@ function serializeJob(j) {
   const pct = j.total > 0 ? Math.min(100, Math.round((Number(j.processed || 0) / j.total) * 100)) : null;
   return {
     id: j.id, type: j.type, status: j.status,
+    idempotencyKey: j.idempotencyKey || "",
+    completedOnce: !!j.completedOnce,
     processed: Number(j.processed || 0), total: Number(j.total || 0),
     progressPct: pct, count: Number(j.count || 0),
     error: j.error || "", result: j.result || null,
+    enqueuedAt: j.enqueuedAt || j.createdAt,
     createdAt: j.createdAt, updatedAt: j.updatedAt
   };
 }
+
+function createQueueWorkerManager(opts = {}) {
+  const minWorkers = Math.max(1, Number(opts.minWorkers ?? QUEUE_LIMITS.minWorkers) || 1);
+  const maxWorkers = Math.max(minWorkers, Math.min(8, Number(opts.maxWorkers ?? QUEUE_LIMITS.maxWorkers) || 4));
+  const scaleUpWaitMs = Math.max(10, Number(opts.scaleUpWaitMs ?? QUEUE_LIMITS.scaleUpWaitMs) || 60000);
+  const scaleDownDelayMs = Math.max(10, Number(opts.scaleDownDelayMs ?? QUEUE_LIMITS.scaleDownDelayMs) || 30000);
+  const pollIntervalMs = Math.max(10, Number(opts.pollIntervalMs ?? Math.min(1000, Math.max(25, Math.floor(Math.min(scaleUpWaitMs, scaleDownDelayMs) / 2)))));
+  const nowFn = typeof opts.nowFn === "function" ? opts.nowFn : () => Date.now();
+  const persistFn = typeof opts.persistFn === "function" ? opts.persistFn : () => saveDb();
+  const storeList = Array.isArray(opts.jobs) ? opts.jobs : null;
+
+  let targetWorkers = minWorkers;
+  let peakWorkers = minWorkers;
+  let activeWorkers = 0;
+  let lastBusyAt = nowFn();
+  let lastScaleDownAt = 0;
+  let monitorTimer = null;
+  let pumping = false;
+  const handlers = new Map();
+  const executedKeys = new Set();
+  const scaleHistory = [];
+
+  function getJobsList() {
+    if (storeList) return storeList;
+    if (!Array.isArray(DB.jobs)) DB.jobs = [];
+    return DB.jobs;
+  }
+
+  function recordScale(reason, prev, next, now) {
+    if (prev === next) return;
+    scaleHistory.push({ ts: now, reason, from: prev, to: next });
+    if (scaleHistory.length > 50) scaleHistory.shift();
+    logStructured("info", "queue.workers.scaled", { reason, from: prev, to: next, maxWorkers });
+  }
+
+  function oldestQueuedWaitMs(now = nowFn()) {
+    const queued = getJobsList().filter((j) => j && j.status === "queued" && handlers.has(j.id));
+    if (!queued.length) return { count: 0, waitMs: 0 };
+    let earliest = queued[0].enqueuedAt || queued[0].createdAt || now;
+    for (const j of queued) {
+      const t = j.enqueuedAt || j.createdAt || now;
+      if (t < earliest) earliest = t;
+    }
+    return { count: queued.length, waitMs: Math.max(0, now - earliest) };
+  }
+
+  function evaluateScale(now = nowFn()) {
+    const { count, waitMs } = oldestQueuedWaitMs(now);
+    if (count > 0) {
+      lastBusyAt = now;
+      if (waitMs >= scaleUpWaitMs && targetWorkers < maxWorkers && count > activeWorkers) {
+        const prev = targetWorkers;
+        targetWorkers = Math.min(maxWorkers, prev + 1);
+        if (targetWorkers > peakWorkers) peakWorkers = targetWorkers;
+        recordScale("oldest_job_waited", prev, targetWorkers, now);
+      }
+      return targetWorkers;
+    }
+    if (activeWorkers > 0) {
+      lastBusyAt = now;
+      return targetWorkers;
+    }
+    if (targetWorkers > minWorkers) {
+      const idleElapsed = now - Math.max(lastBusyAt, lastScaleDownAt);
+      if (idleElapsed >= scaleDownDelayMs) {
+        const prev = targetWorkers;
+        targetWorkers = Math.max(minWorkers, prev - 1);
+        lastScaleDownAt = now;
+        recordScale("idle_step_down", prev, targetWorkers, now);
+      }
+    }
+    return targetWorkers;
+  }
+
+  function ensureMonitor() {
+    if (monitorTimer) return;
+    monitorTimer = setInterval(() => {
+      evaluateScale();
+      pump().catch(() => {});
+      const { count } = oldestQueuedWaitMs();
+      if (count === 0 && activeWorkers === 0 && targetWorkers === minWorkers) {
+        stop();
+      }
+    }, pollIntervalMs);
+    if (typeof monitorTimer.unref === "function") monitorTimer.unref();
+  }
+
+  function stop() {
+    if (monitorTimer) {
+      clearInterval(monitorTimer);
+      monitorTimer = null;
+    }
+  }
+
+  async function executeSingleJob(job, handlerFn) {
+    if (!job || !handlerFn) return { skipped: true };
+    const idemKey = String(job.idempotencyKey || "").trim();
+    if (job.completedOnce || job.status === "done" || (idemKey && executedKeys.has(idemKey))) {
+      logStructured("info", "queue.job.idempotent_skip", { jobId: job.id, idempotencyKey: idemKey });
+      return { skippedDuplicate: true, result: job.result || null };
+    }
+    const flags = JOB_RUNTIME_FLAGS.get(job.id);
+    if (flags?.cancelled || job.status === "cancelled") {
+      handlers.delete(job.id);
+      return { cancelled: true };
+    }
+    job.status = "running";
+    job.startedAt = nowFn();
+    job.updatedAt = job.startedAt;
+    try {
+      const res = await handlerFn(job, flags);
+      if (flags?.cancelled || job.status === "cancelled") {
+        job.status = "cancelled";
+      } else {
+        job.status = "done";
+        job.completedOnce = true;
+        if (res && typeof res === "object") job.result = res;
+        if (res && typeof res.count === "number") job.count = res.count;
+        if (idemKey) executedKeys.add(idemKey);
+      }
+    } catch (e) {
+      job.status = "failed";
+      job.error = sanitizeDiagStr(e?.message || "Job failed");
+    }
+    job.updatedAt = nowFn();
+    handlers.delete(job.id);
+    await Promise.resolve(persistFn()).catch(() => {});
+    return { status: job.status, result: job.result || null };
+  }
+
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    try {
+      evaluateScale();
+      while (activeWorkers < targetWorkers) {
+        const queued = getJobsList()
+          .filter((j) => j && j.status === "queued" && handlers.has(j.id))
+          .sort((a, b) => (a.enqueuedAt || a.createdAt || 0) - (b.enqueuedAt || b.createdAt || 0));
+        if (!queued.length) break;
+        const job = queued[0];
+        const fn = handlers.get(job.id);
+        const flags = JOB_RUNTIME_FLAGS.get(job.id);
+        if (flags?.cancelled) {
+          job.status = "cancelled";
+          job.updatedAt = nowFn();
+          handlers.delete(job.id);
+          continue;
+        }
+        job.status = "running";
+        activeWorkers++;
+        lastBusyAt = nowFn();
+        executeSingleJob(job, fn)
+          .finally(() => {
+            activeWorkers = Math.max(0, activeWorkers - 1);
+            lastBusyAt = nowFn();
+            setImmediate(() => { pump().catch(() => {}); });
+          });
+      }
+    } finally {
+      pumping = false;
+    }
+  }
+
+  function enqueue(type, total, handlerFn, jobOpts = {}) {
+    const jobs = getJobsList();
+    const idemKey = String(jobOpts.idempotencyKey || `${type}:${nowFn()}:${crypto.randomBytes(4).toString("hex")}`).trim().slice(0, 120);
+    const existing = jobs.find((j) => j && j.idempotencyKey === idemKey && j.status !== "failed" && j.status !== "cancelled");
+    if (existing) {
+      return { job: existing, deduplicated: true };
+    }
+    const enqAt = Number(jobOpts.enqueuedAt) || nowFn();
+    const job = storeList
+      ? (() => {
+          const j = {
+            id: "job_" + enqAt + "_" + crypto.randomBytes(3).toString("hex"),
+            type: String(type || "task"),
+            status: "queued",
+            idempotencyKey: idemKey,
+            completedOnce: false,
+            processed: 0,
+            total: Math.max(0, Number(total) || 0),
+            progressPct: total > 0 ? 0 : null,
+            count: 0,
+            error: "",
+            result: null,
+            enqueuedAt: enqAt,
+            createdAt: enqAt,
+            updatedAt: enqAt
+          };
+          jobs.unshift(j);
+          JOB_RUNTIME_FLAGS.set(j.id, { cancelled: false });
+          return j;
+        })()
+      : createDurableJob(type, total, { idempotencyKey: idemKey, initialStatus: "queued", enqueuedAt: enqAt });
+    handlers.set(job.id, handlerFn);
+    ensureMonitor();
+    evaluateScale();
+    setImmediate(() => { pump().catch(() => {}); });
+    return { job, deduplicated: false };
+  }
+
+  function getStats() {
+    const q = oldestQueuedWaitMs();
+    return {
+      minWorkers,
+      maxWorkers,
+      targetWorkers,
+      activeWorkers,
+      queuedCount: q.count,
+      oldestWaitMs: q.waitMs,
+      scaleUpWaitMs,
+      scaleDownDelayMs,
+      peakWorkers,
+      scaleHistory: [...scaleHistory]
+    };
+  }
+
+  return { enqueue, evaluateScale, pump, executeSingleJob, getStats, stop };
+}
+
+const defaultQueueManager = createQueueWorkerManager();
 
 const PENDING_RZP_ORDERS = new Map();
 function computeCheckoutBindingHash(bindingObj) {
@@ -7475,7 +7718,7 @@ const server = http.createServer((req, res) => {
     if (req.method === "GET" && u.pathname === "/api/admin/jobs") {
       if (!requireShopPin(req, res)) return;
       const pg = paginateArray((DB.jobs || []).map(serializeJob), u, 20, 50);
-      return sendJson(res, 200, { ok: true, totalCount: pg.totalCount, offset: pg.offset, limit: pg.limit, hasMore: pg.hasMore, nextOffset: pg.nextOffset, jobs: pg.items });
+      return sendJson(res, 200, { ok: true, totalCount: pg.totalCount, offset: pg.offset, limit: pg.limit, hasMore: pg.hasMore, nextOffset: pg.nextOffset, jobs: pg.items, workerPool: defaultQueueManager.getStats() });
     }
 
     if (req.method === "GET" && u.pathname.startsWith("/api/admin/jobs/")) {
@@ -7493,7 +7736,7 @@ const server = http.createServer((req, res) => {
       if (!job) return sendJson(res, 404, { ok: false, error: "Job not found" });
       const flags = JOB_RUNTIME_FLAGS.get(jid);
       if (flags) flags.cancelled = true;
-      if (job.status === "running") {
+      if (job.status === "running" || job.status === "queued") {
         job.status = "cancelled";
         job.updatedAt = Date.now();
         await saveDb();
@@ -7551,38 +7794,28 @@ const server = http.createServer((req, res) => {
 
       const wantAsync = u.searchParams.get("async") === "1" || body.async === true;
       if (wantAsync) {
-        const job = createDurableJob("bulk_orders", rows.length);
-        await saveDb();
-        setImmediate(async () => {
-          const flags = JOB_RUNTIME_FLAGS.get(job.id);
+        const bulkIdemKey = String(req.headers["x-idempotency-key"] || body.idempotencyKey || "").trim() || ("bulk_" + crypto.createHash("sha256").update(JSON.stringify(rows)).digest("hex").slice(0, 24));
+        const { job, deduplicated } = defaultQueueManager.enqueue("bulk_orders", rows.length, async (activeJob, flags) => {
           const created = [];
-          try {
-            for (let i = 0; i < rows.length; i++) {
-              if (flags?.cancelled) break;
-              const ord = makeOrderFromRow(rows[i], i);
-              if (ord) {
+          for (let i = 0; i < rows.length; i++) {
+            if (flags?.cancelled) break;
+            const ord = makeOrderFromRow(rows[i], i);
+            if (ord) {
+              ord.id = `web_bulk_${activeJob.id}_${i}`;
+              if (!ORDERS.some((x) => x.id === ord.id)) {
                 ORDERS.unshift(ord);
-                created.push({ id: ord.id, token: ord.token, customerName: ord.customerName });
               }
-              job.processed = i + 1;
-              job.count = created.length;
-              job.updatedAt = Date.now();
-              if (i % 10 === 9) await new Promise((r) => setTimeout(r, 15));
+              created.push({ id: ord.id, token: ord.token, customerName: ord.customerName });
             }
-            if (!flags?.cancelled) {
-              job.status = "done";
-              job.result = { count: created.length };
-            } else {
-              job.status = "cancelled";
-            }
-          } catch (e) {
-            job.status = "failed";
-            job.error = sanitizeDiagStr(e?.message || "Bulk import error");
+            activeJob.processed = i + 1;
+            activeJob.count = created.length;
+            activeJob.updatedAt = Date.now();
+            if (i % 10 === 9) await new Promise((r) => setTimeout(r, 15));
           }
-          job.updatedAt = Date.now();
-          await saveDb();
-        });
-        return sendJson(res, 202, { ok: true, async: true, jobId: job.id, job: serializeJob(job) });
+          return { count: created.length };
+        }, { idempotencyKey: bulkIdemKey });
+        await saveDb();
+        return sendJson(res, 202, { ok: true, async: true, deduplicated, jobId: job.id, job: serializeJob(job), workerPool: defaultQueueManager.getStats() });
       }
 
       const created = [];
@@ -7624,27 +7857,14 @@ const server = http.createServer((req, res) => {
       const msgTxt = `💾 *Parth Online Seva — Cloud Backup Snapshot*\n🕒 ${summary.ts}\n📦 Orders: ${summary.ordersCount} | 👥 Agents: ${summary.agentsCount} | 🗄️ Vault Users: ${summary.vaultMobiles}\n\`\`\`json\n${JSON.stringify(summary.recentOrders.slice(0, 8), null, 2).slice(0, 2800)}\n\`\`\``;
       const wantAsync = u.searchParams.get("async") === "1";
       if (wantAsync) {
-        const job = createDurableJob("backup_telegram", 0);
+        const tgIdemKey = String(req.headers["x-idempotency-key"] || "").trim() || ("tg_" + Math.floor(Date.now() / 10000));
+        const { job, deduplicated } = defaultQueueManager.enqueue("backup_telegram", 0, async (activeJob, flags) => {
+          if (flags?.cancelled) return { count: 0 };
+          await notifyOwnerText("Parth Cloud Backup", msgTxt);
+          return { count: summary.ordersCount };
+        }, { idempotencyKey: tgIdemKey });
         await saveDb();
-        setImmediate(async () => {
-          const flags = JOB_RUNTIME_FLAGS.get(job.id);
-          try {
-            if (!flags?.cancelled) {
-              await notifyOwnerText("Parth Cloud Backup", msgTxt);
-              if (!flags?.cancelled) {
-                job.status = "done";
-                job.count = summary.ordersCount;
-                job.result = { count: summary.ordersCount };
-              }
-            }
-          } catch (e) {
-            job.status = "failed";
-            job.error = sanitizeDiagStr(e?.message || "Backup failed");
-          }
-          job.updatedAt = Date.now();
-          await saveDb();
-        });
-        return sendJson(res, 202, { ok: true, async: true, jobId: job.id, job: serializeJob(job) });
+        return sendJson(res, 202, { ok: true, async: true, deduplicated, jobId: job.id, job: serializeJob(job), workerPool: defaultQueueManager.getStats() });
       }
       await notifyOwnerText("Parth Cloud Backup", msgTxt);
       return sendJson(res, 200, { ok: true, count: summary.ordersCount });
@@ -7981,4 +8201,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager };

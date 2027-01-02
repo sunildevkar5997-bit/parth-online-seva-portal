@@ -21,6 +21,7 @@ test("request deadlines enforce bounded budget, cancel stalled downstream socket
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify({ items: fakeOrderToRecover ? [fakeOrderToRecover] : [] }));
     }
+    req.resume();
     let finished = false;
     const timer = setTimeout(() => {
       if (finished) return;
@@ -28,12 +29,15 @@ test("request deadlines enforce bounded budget, cancel stalled downstream socket
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify({ id: "order_slow_1", amount: 9900, currency: "INR" }));
     }, delayMs);
-    req.on("close", () => {
+    const onAbortClose = () => {
       if (!finished) {
         downstreamDestroyedEarly = true;
         clearTimeout(timer);
       }
-    });
+    };
+    req.on("close", onAbortClose);
+    res.on("close", onAbortClose);
+    req.socket?.on("close", onAbortClose);
   });
 
   await new Promise((r) => slowRzp.listen(0, "127.0.0.1", r));

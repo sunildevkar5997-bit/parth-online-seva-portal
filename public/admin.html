@@ -673,7 +673,7 @@ function renderJobBar(job) {
   if (!bar) return;
   if (!job) { bar.classList.add("hid"); return; }
   bar.classList.remove("hid");
-  const isRun = job.status === "running";
+  const isRun = job.status === "running" || job.status === "queued";
   const lbl = job.type === "bulk_orders" ? "बल्क CSV इम्पोर्ट" : "Telegram बॅकअप";
   const hasPct = typeof job.progressPct === "number" && job.total > 0;
   const txt = isRun
@@ -702,7 +702,7 @@ function pollAdminJob(jobId, streak = 0) {
       return;
     }
     renderJobBar(j.job);
-    if (j.job.status === "running") {
+    if (j.job.status === "running" || j.job.status === "queued") {
       pollAdminJob(jobId, 0);
     } else {
       removeActiveJobId(jobId);
