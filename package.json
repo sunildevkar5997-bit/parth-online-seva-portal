@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test --test-concurrency=4 test/*.test.js",
+    "test:contracts": "node --test test/api_contract.test.js",
     "verify:backup": "node scripts/verify_backup_restore.js",
     "verify:pitr": "node scripts/verify_pitr_restore.js",
     "verify:rto-rpo": "node scripts/verify_rto_rpo.js",

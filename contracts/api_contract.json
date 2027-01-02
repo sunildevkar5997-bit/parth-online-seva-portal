@@ -1,0 +1,115 @@
+{
+  "version": "1.0.0",
+  "description": "Strict API request/response contract between web/mobile clients and server.js",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "requiredFields": { "ok": "boolean", "service": "string", "ts": "number" }
+    },
+    {
+      "method": "GET",
+      "path": "/api/config",
+      "status": 200,
+      "requiredFields": {
+        "ok": "boolean",
+        "shop": "string",
+        "phone": "string",
+        "expressFee": "number",
+        "cards": "array",
+        "ratesUpdatedAt": "number",
+        "recentReviews": "array"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/display",
+      "status": 200,
+      "requiredFields": {
+        "ok": "boolean",
+        "shop": "string",
+        "banner": "string",
+        "nowServing": "array",
+        "readyTokens": "array",
+        "promoRates": "array"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/session",
+      "status": 200,
+      "requiredFields": {
+        "ok": "boolean",
+        "accessToken": "string",
+        "expiresIn": "number",
+        "exp": "number",
+        "role": "string",
+        "subject": "string"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/orders",
+      "status": 200,
+      "requiredFields": {
+        "ok": "boolean",
+        "totalCount": "number",
+        "offset": "number",
+        "limit": "number",
+        "hasMore": "boolean",
+        "meta": "object",
+        "orders": "array"
+      },
+      "metaRequiredFields": {
+        "version": "number",
+        "shop": "string",
+        "expressFee": "number"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/submit-order",
+      "status": 200,
+      "requiredFields": {
+        "ok": "boolean",
+        "id": "string",
+        "token": "string",
+        "paymentStatus": "string"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/track",
+      "status": 200,
+      "requiredFields": {
+        "ok": "boolean",
+        "orders": "array",
+        "loyaltyBonus": "number",
+        "pinEnabled": "boolean"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/agent/login",
+      "status": 200,
+      "requiredFields": {
+        "ok": "boolean",
+        "accessToken": "string",
+        "role": "string",
+        "subject": "string",
+        "agent": "object",
+        "orders": "array"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/bot-challenge",
+      "status": 200,
+      "requiredFields": {
+        "ok": "boolean",
+        "challenge": "object"
+      }
+    }
+  ]
+}
