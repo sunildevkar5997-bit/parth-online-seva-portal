@@ -3075,7 +3075,125 @@ function safeHttpUrl(raw) {
   }
 }
 
-const BAD_KEYS = new Set(["__proto__", "constructor", "prototype", "role", "isAdmin", "admin", "credits", "loyaltyPoints", "refCredits", "razorpayVerified", "upiAutoVerified"]);
+const BAD_KEYS = new Set([
+  "__proto__", "constructor", "prototype",
+  "role", "isAdmin", "admin", "ownerId", "userId", "owner",
+  "credits", "loyaltyPoints", "refCredits",
+  "razorpayVerified", "upiAutoVerified", "upiMismatchWarning",
+  "rate", "baseRate", "price", "discount", "agentComm",
+  "status", "paymentStatus", "pinHash", "authSecret", "secret"
+]);
+
+const ROLE_FIELD_PERMISSIONS = Object.freeze({
+  public: Object.freeze({
+    writableOrder: new Set([
+      "clientOrderId", "requestMode", "cardType", "subOptId",
+      "customerName", "mobile", "password", "couponCode", "useLoyalty",
+      "agentCode", "isUrgent", "advanceMode", "visitSlot", "deliveryMode",
+      "fileName", "mime", "dataUrl", "attachments", "details",
+      "payMethod", "utr", "payProofUrl", "razorpayOrderId", "razorpayPaymentId", "razorpaySignature"
+    ]),
+    writableCart: new Set([
+      "items", "couponCode", "clientOrderId", "payMethod", "utr", "payProofUrl",
+      "razorpayOrderId", "razorpayPaymentId", "razorpaySignature", "agentCode"
+    ]),
+    writableCartItem: new Set([
+      "cardType", "subOptId", "requestMode", "customerName", "mobile", "password",
+      "fileName", "mime", "dataUrl", "attachments", "details"
+    ]),
+    writableAttachment: new Set(["key", "name", "mime", "kb", "dataUrl", "thumbUrl", "proofType"]),
+    readableOrder: new Set([
+      "id", "token", "cardType", "subOptId", "cardLabel", "rate", "discount", "couponCode",
+      "isUrgent", "advanceMode", "extraFeeReq", "extraFeeNote", "extraFeePaid", "dueAmt",
+      "govtFee", "govtAppNo", "deliveryStatus", "visitSlot", "deliveryMode", "expectedReadyStr",
+      "correctionTicket", "correctionNote", "docStatus", "attNames", "comboSteps",
+      "otpRequested", "otpRequestNote", "customerOtpEntered", "postTrackingNo", "postCarrier",
+      "refundInfo", "hasPickupSignature", "editRequest", "auditLog",
+      "hasSubmissionProof", "submissionProofName", "submissionProofTs",
+      "hasGovtChallan", "govtChallanName", "payMethod", "utr", "razorpayVerified",
+      "customerName", "mobile", "details", "status", "statusNote", "ts",
+      "hasReadyPdf", "readyFileName", "mediaUrls"
+    ])
+  }),
+  agent: Object.freeze({
+    writableResubmit: new Set(["id", "q", "agentCode", "agentPin", "files", "attachments", "dataUrl", "fileName", "mime", "utr", "correctedDetails", "note"]),
+    readableOrder: new Set(["id", "token", "cardLabel", "rate", "customerName", "mobile", "status", "statusNote", "agentComm", "hasReadyPdf", "mediaUrls", "ts"])
+  }),
+  admin: Object.freeze({
+    writableOrderUpdate: new Set(["id", "token", "customerName", "mobile", "rate", "internalNote", "isUrgent", "details"]),
+    writableLeadStatus: new Set(["Pending", "Contacted", "Closed", "Converted"]),
+    readableOrder: new Set([
+      "id", "token", "clientOrderId", "razorpayOrderId", "paymentStatus", "cartGroupId",
+      "requestMode", "cardType", "subOptId", "cardLabel", "rate", "baseRate", "discount", "couponCode",
+      "agentCode", "agentName", "agentComm", "customerName", "mobile",
+      "payMethod", "utr", "razorpayVerified", "upiAutoVerified", "upiMismatchWarning", "upiMatchedBank",
+      "razorpayPaymentId", "fileName", "mime", "dataUrl", "attachments", "payProofUrl", "details",
+      "visitSlot", "deliveryMode", "expectedReadyStr", "isUrgent", "advanceMode", "dueAmt", "govtFee",
+      "govtAppNo", "deliveryStatus", "correctionTicket", "correctionNote", "docStatus", "comboSteps",
+      "otpRequested", "otpRequestNote", "customerOtp", "postTrackingNo", "postCarrier",
+      "refundInfo", "editRequest", "handoverNote", "claimedBy", "assignedStaff", "internalNote",
+      "auditLog", "status", "statusNote", "statusUpdatedAt", "resubmittedAt", "ts", "ratedStars",
+      "hasReadyPdf", "readyFileName", "hasSubmissionProof", "submissionProofName",
+      "hasGovtChallan", "govtChallanName", "hasPickupSignature", "hasPayProof", "hasDataUrl", "linkedOrders"
+    ])
+  })
+});
+
+function pickAllowedFields(src, allowedSet) {
+  if (!src || typeof src !== "object" || Array.isArray(src)) return {};
+  const out = {};
+  for (const k of allowedSet) {
+    if (Object.prototype.hasOwnProperty.call(src, k) && src[k] !== undefined) {
+      out[k] = src[k];
+    }
+  }
+  return out;
+}
+
+function pickAttachmentFields(att, safeMime) {
+  const picked = pickAllowedFields(att, ROLE_FIELD_PERMISSIONS.public.writableAttachment);
+  const cleanThumb = typeof picked.thumbUrl === "string" && /^data:image\/webp;base64,[A-Za-z0-9+/=\s]{1,90000}$/.test(picked.thumbUrl)
+    ? picked.thumbUrl
+    : undefined;
+  return {
+    ...(typeof picked.key === "string" && picked.key.trim() ? { key: picked.key.trim().slice(0, 60) } : {}),
+    name: String(picked.name || "doc").slice(0, 80),
+    mime: safeMime,
+    ...(Number.isFinite(Number(picked.kb)) && Number(picked.kb) >= 0 ? { kb: Math.min(16384, Math.round(Number(picked.kb))) } : {}),
+    ...(typeof picked.proofType === "string" && picked.proofType.trim() ? { proofType: picked.proofType.trim().slice(0, 80) } : {}),
+    ...(cleanThumb ? { thumbUrl: cleanThumb } : {}),
+    dataUrl: String(picked.dataUrl || "")
+  };
+}
+
+function serializeOrderForRole(o, role = "customer", opts = {}) {
+  if (!o || typeof o !== "object") return null;
+  if (role === "admin") {
+    const out = {};
+    for (const k of ROLE_FIELD_PERMISSIONS.admin.readableOrder) {
+      if (o[k] !== undefined) out[k] = o[k];
+    }
+    out.hasReadyPdf = !!(o.readyFile && o.readyFile.dataUrl);
+    out.readyFileName = o.readyFile?.name || "";
+    out.hasSubmissionProof = !!(o.submissionProof && o.submissionProof.dataUrl);
+    out.submissionProofName = o.submissionProof?.name || "";
+    out.hasGovtChallan = !!(o.govtChallan && o.govtChallan.dataUrl);
+    out.govtChallanName = o.govtChallan?.name || "";
+    out.hasPickupSignature = !!o.pickupSignature;
+    out.hasPayProof = !!o.payProofUrl;
+    out.hasDataUrl = !!o.dataUrl;
+    if (Array.isArray(opts.linkedOrders)) out.linkedOrders = opts.linkedOrders;
+    if (opts.compact) {
+      delete out.payProofUrl;
+      delete out.dataUrl;
+      out.attachments = Array.isArray(o.attachments)
+        ? o.attachments.map((a) => ({ name: a.name || "", mime: a.mime || "", kb: a.kb || 0, hasData: !!a.dataUrl }))
+        : [];
+    }
+    return out;
+  }
+  return null;
+}
 function paginateArray(arr, u, defaultLimit = 50, maxLimit = 100) {
   const list = Array.isArray(arr) ? arr : [];
   const rawLim = Number(u?.searchParams?.get("limit") || defaultLimit);
@@ -5601,7 +5719,20 @@ const server = http.createServer((req, res) => {
     }
 
     if (req.method === "POST" && u.pathname === "/api/submit-order") {
-      const body = await readJsonBody(req);
+      const rawBody = await readJsonBody(req);
+      const body = pickAllowedFields(rawBody, ROLE_FIELD_PERMISSIONS.public.writableOrder);
+      const bearerOpt = extractBearerToken(req);
+      if (bearerOpt) {
+        const avOpt = verifyAuthAccessToken(bearerOpt);
+        if (avOpt.ok && avOpt.payload.role === "agent") {
+          const wantedAg = String(body.agentCode || "").trim().toUpperCase();
+          const authedAg = String(avOpt.payload.sub || "").trim().toUpperCase();
+          if (wantedAg && wantedAg !== authedAg) {
+            return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "दुसऱ्या एजंटच्या नावावर ऑर्डर नोंदवता येत नाही." });
+          }
+          body.agentCode = authedAg;
+        }
+      }
       const isScanPrint = body.cardType === "scan_print";
       const cardsNow = getEffectiveCards();
       const card = isScanPrint
@@ -5661,7 +5792,7 @@ const server = http.createServer((req, res) => {
         if (!a || !a.dataUrl) continue;
         const fv = validateUploadDataUrl(a.dataUrl, a.mime || "");
         if (!fv.ok) return sendErr(400, { ok: false, error: fv.error });
-        atts.push({ ...a, mime: fv.mime, name: String(a.name || "doc").slice(0, 80) });
+        atts.push(pickAttachmentFields(a, fv.mime));
       }
       if (body.dataUrl) {
         const dv = validateUploadDataUrl(body.dataUrl, body.mime || "");
@@ -5751,8 +5882,9 @@ const server = http.createServer((req, res) => {
     }
 
     if (req.method === "POST" && u.pathname === "/api/submit-cart") {
-      const body = await readJsonBody(req);
-      const items = Array.isArray(body.items) ? body.items.slice(0, 12) : [];
+      const rawCartBody = await readJsonBody(req);
+      const body = pickAllowedFields(rawCartBody, ROLE_FIELD_PERMISSIONS.public.writableCart);
+      const items = (Array.isArray(body.items) ? body.items.slice(0, 12) : []).map((it) => pickAllowedFields(it, ROLE_FIELD_PERMISSIONS.public.writableCartItem));
       if (!items.length) return sendJson(res, 400, { ok: false, error: "कार्ट रिकामा आहे." });
       const cardsNow = getEffectiveCards();
       let baseTot = 0;
@@ -5797,13 +5929,16 @@ const server = http.createServer((req, res) => {
           const dv = validateUploadDataUrl(it.dataUrl, it.mime || "");
           if (!dv.ok) return sendCartErr(400, { ok: false, error: dv.error });
         }
+        const safeItAtts = [];
         if (Array.isArray(it.attachments)) {
           for (const a of it.attachments.slice(0, 8)) {
             if (!a || !a.dataUrl) continue;
             const fv = validateUploadDataUrl(a.dataUrl, a.mime || "");
             if (!fv.ok) return sendCartErr(400, { ok: false, error: fv.error });
+            safeItAtts.push(pickAttachmentFields(a, fv.mime));
           }
         }
+        it._safeAttachments = safeItAtts;
       }
       const rzp = getRzpCreds();
       const payCheck = await verifyIncomingOrderPayment(body, calc.finalRate, rzp);
@@ -5823,7 +5958,7 @@ const server = http.createServer((req, res) => {
         const token = genWebToken();
         tokens.push(token);
         if (idx === 0 && payCheck.matchedRx) payCheck.matchedRx.usedByOrder = token;
-        const atts = Array.isArray(it.attachments) ? it.attachments.slice(0, 8) : [];
+        const atts = Array.isArray(it._safeAttachments) ? it._safeAttachments : [];
         const effRate = idx === 0 ? Math.max(1, itemRate - calc.discount) : itemRate;
         const agentComm = agObj ? Math.round(effRate * ((Number(agObj.commissionPct) || 10) / 100)) : 0;
         ORDERS.unshift({
@@ -6101,7 +6236,7 @@ const server = http.createServer((req, res) => {
       const filtered = since > 0
         ? pendingAll.filter((o) => Math.max(Number(o.statusUpdatedAt || 0), Number(o.resubmittedAt || 0), Number(o.ts || 0)) > since)
         : pendingAll;
-      const pg = paginateArray(filtered, u, 60, 100);
+      const pg = paginateArray(filtered.map((o) => serializeOrderForRole(o, "admin", { compact: true })), u, 60, 100);
       return sendJson(res, 200, { ok: true, cursor, serverTs: Date.now(), incremental: since > 0, totalCount: pg.totalCount, offset: pg.offset, limit: pg.limit, hasMore: pg.hasMore, nextOffset: pg.nextOffset, orders: pg.items });
     }
 
@@ -6149,30 +6284,7 @@ const server = http.createServer((req, res) => {
       const out = pageSlice.map((o) => {
         const m10 = String(o.mobile || "").replace(/\D/g, "").slice(-10);
         const linked = m10.length === 10 ? ORDERS.filter((x) => x.id !== o.id && String(x.mobile || "").endsWith(m10)).slice(0, 4).map((x) => ({ token: x.token, cardLabel: x.cardLabel, status: x.status })) : [];
-        const base = {
-          ...o,
-          hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl),
-          readyFileName: o.readyFile?.name || "",
-          readyFile: undefined,
-          hasSubmissionProof: !!(o.submissionProof && o.submissionProof.dataUrl),
-          submissionProofName: o.submissionProof?.name || "",
-          submissionProof: undefined,
-          hasGovtChallan: !!(o.govtChallan && o.govtChallan.dataUrl),
-          govtChallanName: o.govtChallan?.name || "",
-          govtChallan: undefined,
-          hasPickupSignature: !!o.pickupSignature,
-          hasPayProof: !!o.payProofUrl,
-          hasDataUrl: !!o.dataUrl,
-          linkedOrders: linked
-        };
-        if (compact) {
-          base.payProofUrl = undefined;
-          base.dataUrl = undefined;
-          base.attachments = Array.isArray(o.attachments)
-            ? o.attachments.map((a) => ({ name: a.name || "", mime: a.mime || "", kb: a.kb || 0, hasData: !!a.dataUrl }))
-            : [];
-        }
-        return base;
+        return serializeOrderForRole(o, "admin", { compact, linkedOrders: linked });
       });
       safeMeta.expressFee = Number(DB.meta.expressFee) || 20;
       safeMeta.dailyOrderCap = capNum;
@@ -6842,7 +6954,7 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/admin/update-order") {
       if (!requireShopPin(req, res)) return;
-      const body = await readJsonBody(req, 512 * 1024);
+      const body = pickAllowedFields(await readJsonBody(req, 512 * 1024), ROLE_FIELD_PERMISSIONS.admin.writableOrderUpdate);
       const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
       if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही" });
       if (typeof body.customerName === "string" && body.customerName.trim()) ord.customerName = body.customerName.trim();
@@ -7078,7 +7190,8 @@ const server = http.createServer((req, res) => {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 16 * 1024);
       const l = (Array.isArray(DB.leads) ? DB.leads : []).find((x) => x.id === body.id);
-      if (l && body.status) l.status = String(body.status);
+      const st = String(body.status || "").trim();
+      if (l && ROLE_FIELD_PERMISSIONS.admin.writableLeadStatus.has(st)) l.status = st;
       await saveDb();
       return sendJson(res, 200, { ok: true, leads: DB.leads || [] });
     }
@@ -7461,4 +7574,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole };
