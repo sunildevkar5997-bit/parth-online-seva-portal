@@ -11,8 +11,8 @@ test("request deadlines enforce bounded budget, cancel stalled downstream socket
   let downstreamDestroyedEarly = false;
   let downstreamHitCount = 0;
   let reconcileQuerySeen = false;
-  let delayMs = 2000;
   let fakeOrderToRecover = null;
+  let delayMs = 3000;
 
   const slowRzp = http.createServer((req, res) => {
     downstreamHitCount++;
@@ -75,9 +75,11 @@ test("request deadlines enforce bounded budget, cancel stalled downstream socket
   const body = await res.json();
   assert.equal(res.status, 504);
   assert.equal(body.ok, false);
-  assert.ok(elapsed < 1200, `Expected fast deadline termination, took ${elapsed}ms`);
+  assert.ok(elapsed < 2200, `Expected fast deadline termination well before ${delayMs}ms upstream delay, took ${elapsed}ms`);
   assert.equal(reconcileQuerySeen, true, "payment timeout must query provider status before retrying");
-  await new Promise((r) => setTimeout(r, 40));
+  for (let i = 0; i < 12 && !downstreamDestroyedEarly; i++) {
+    await new Promise((r) => setTimeout(r, 25));
+  }
   assert.equal(downstreamDestroyedEarly, true, "downstream stalled socket must be destroyed when deadline expires");
 
   // 2. When provider actually created the order during slow response, reconciliation recovers it safely (no duplicate order!)

@@ -2402,6 +2402,51 @@ const REDIS_CACHE_TTLS = Object.freeze({
   display: Math.max(5, Math.min(120, Number(process.env.REDIS_DISPLAY_TTL_SEC) || 15))
 });
 let redisCacheEpoch = 1;
+let primaryWriteSeq = 1;
+const RYW_COOKIE_NAME = "parth_ryw";
+const RYW_WINDOW_MS = Math.max(3000, Math.min(60000, Number(process.env.RYW_WINDOW_MS) || 15000));
+
+function signReadYourWritesToken(seq, untilMs) {
+  const payload = `${Math.max(1, Math.floor(Number(seq) || 1))}.${Math.floor(Number(untilMs) || 0)}`;
+  const sig = crypto.createHmac("sha256", getAuthSecret()).update(`ryw:${payload}`).digest("base64url").slice(0, 24);
+  return `${payload}.${sig}`;
+}
+function verifyReadYourWritesToken(raw) {
+  const parts = String(raw || "").trim().split(".");
+  if (parts.length !== 3) return { ok: false, seq: 0, until: 0 };
+  const seq = Number(parts[0]);
+  const until = Number(parts[1]);
+  const sig = parts[2];
+  if (!Number.isFinite(seq) || !Number.isFinite(until) || seq < 1 || !sig) return { ok: false, seq: 0, until: 0 };
+  const payload = `${Math.floor(seq)}.${Math.floor(until)}`;
+  const expSig = crypto.createHmac("sha256", getAuthSecret()).update(`ryw:${payload}`).digest("base64url").slice(0, 24);
+  if (!safeEqualStr(sig, expSig)) return { ok: false, seq: 0, until: 0 };
+  if (Date.now() > until) return { ok: false, expired: true, seq: Math.floor(seq), until: Math.floor(until) };
+  return { ok: true, seq: Math.floor(seq), until: Math.floor(until) };
+}
+function getReadYourWritesState(req) {
+  const hdrTok = String(req?.headers?.["x-ryw-token"] || "").trim();
+  const cookies = parseCookies(req || {});
+  const raw = hdrTok || cookies[RYW_COOKIE_NAME] || "";
+  if (!raw) return { ok: false, seq: 0, until: 0 };
+  return verifyReadYourWritesToken(raw);
+}
+function markReadYourWrites(res, seq = primaryWriteSeq) {
+  const targetRes = res || TRACE_ALS.getStore()?.res;
+  if (!targetRes || targetRes.headersSent || targetRes.writableEnded) return "";
+  const until = Date.now() + RYW_WINDOW_MS;
+  const tok = signReadYourWritesToken(seq, until);
+  targetRes._rywCookieVal = tok;
+  targetRes._rywSeq = seq;
+  return tok;
+}
+function buildReadYourWritesCookie(req, val) {
+  const isHttps = String(req?.headers?.["x-forwarded-proto"] || "").toLowerCase() === "https" || !!req?.socket?.encrypted;
+  const maxAge = Math.max(1, Math.ceil(RYW_WINDOW_MS / 1000));
+  const parts = [`${RYW_COOKIE_NAME}=${encodeURIComponent(val || "")}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${maxAge}`];
+  if (isHttps) parts.push("Secure");
+  return parts.join("; ");
+}
 
 async function redisCacheGet(key) {
   if (getCloudDbKind() !== "upstash" || !key) return null;
@@ -2578,7 +2623,8 @@ async function withTraceSpan(name, kind, attrs, fn, incomingTraceparent = "", ro
     spans: rootBucket,
     rootSpan: spanRec,
     deadlineAt: parentCtx?.deadlineAt || rootDeadlineCtx?.deadlineAt || 0,
-    abortCtrl: parentCtx?.abortCtrl || rootDeadlineCtx?.abortCtrl || null
+    abortCtrl: parentCtx?.abortCtrl || rootDeadlineCtx?.abortCtrl || null,
+    res: parentCtx?.res || rootDeadlineCtx?.res || null
   };
   try {
     return await TRACE_ALS.run(ctx, () => fn(spanRec));
@@ -2936,7 +2982,9 @@ function buildCompactVaultForCloud() {
 }
 
 async function saveDb(opts = {}) {
+  primaryWriteSeq++;
   redisCacheEpoch++;
+  markReadYourWrites(opts.res || null, primaryWriteSeq);
   return withTraceSpan("db.save", "CLIENT", { "db.system": getCloudDbKind(), "db.operation": "save" }, async () => {
   await withTraceSpan("db.local.write", "CLIENT", { "db.system": "json_file", "db.operation": "write" }, async () => {
     try {
@@ -3441,17 +3489,31 @@ function sendJson(res, status, obj, extraHeaders = {}) {
   const body = Buffer.from(JSON.stringify(payloadObj), "utf8");
   const autoHdrs = {};
   if (res._cid) autoHdrs["X-Correlation-Id"] = res._cid;
+  if (res._rywSeq) autoHdrs["X-RYW-Seq"] = String(res._rywSeq);
+  if (res._rywCookieVal) {
+    const rywCookie = buildReadYourWritesCookie(res._req, res._rywCookieVal);
+    if (extraHeaders && extraHeaders["Set-Cookie"]) {
+      const prev = Array.isArray(extraHeaders["Set-Cookie"]) ? extraHeaders["Set-Cookie"] : [extraHeaders["Set-Cookie"]];
+      autoHdrs["Set-Cookie"] = [...prev, rywCookie];
+    } else {
+      autoHdrs["Set-Cookie"] = rywCookie;
+    }
+  }
   if (status === 429 && !extraHeaders["Retry-After"]) {
     autoHdrs["Retry-After"] = String(Math.max(1, Number(obj?.retryAfterSec) || 60));
   }
-  return sendCompressed(res._req || null, res, status, "application/json; charset=utf-8", body, {
+  const mergedHdrs = {
     "Cache-Control": "no-store, no-cache, must-revalidate",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Shop-Pin, X-Idempotency-Key, X-Correlation-Id",
-    "Access-Control-Expose-Headers": "Retry-After, ETag, X-Correlation-Id",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Shop-Pin, X-Idempotency-Key, X-Correlation-Id, X-RYW-Token",
+    "Access-Control-Expose-Headers": "Retry-After, ETag, X-Correlation-Id, X-Cache, X-Read-Source, X-RYW-Seq",
     ...autoHdrs,
     ...extraHeaders
-  });
+  };
+  if (autoHdrs["Set-Cookie"] && extraHeaders && extraHeaders["Set-Cookie"]) {
+    mergedHdrs["Set-Cookie"] = autoHdrs["Set-Cookie"];
+  }
+  return sendCompressed(res._req || null, res, status, "application/json; charset=utf-8", body, mergedHdrs);
 }
 
 const JOB_RUNTIME_FLAGS = new Map();
@@ -4857,9 +4919,13 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/display") {
       const startEpoch = redisCacheEpoch;
+      const startWriteSeq = primaryWriteSeq;
+      const ryw = getReadYourWritesState(req);
       const cached = await redisCacheGet(REDIS_CACHE_KEYS.display);
-      if (cached && cached.ok && startEpoch === redisCacheEpoch) {
-        return sendJson(res, 200, cached, { "X-Cache": "HIT" });
+      const cacheCaughtUp = cached && Number(cached._rywSeq || 0) >= Number(ryw.seq || 0);
+      const rywBypass = !!(ryw.ok && (!cached || !cacheCaughtUp));
+      if (cached && cached.ok && startEpoch === redisCacheEpoch && !rywBypass) {
+        return sendJson(res, 200, cached, { "X-Cache": "HIT", "X-Read-Source": "copy" });
       }
       const tdy = new Date().toDateString();
       const maskName = (s) => {
@@ -4878,6 +4944,7 @@ const server = http.createServer((req, res) => {
       }));
       const payload = {
         ok: true,
+        _rywSeq: startWriteSeq,
         shop: DB.meta.shop || SHOP_NAME,
         banner: DB.meta.banner || SHOP_BANNER,
         phone: DB.meta.phone || SHOP_PHONE,
@@ -4889,7 +4956,10 @@ const server = http.createServer((req, res) => {
       if (startEpoch === redisCacheEpoch) {
         redisCacheSetEx(REDIS_CACHE_KEYS.display, REDIS_CACHE_TTLS.display, payload).catch(() => {});
       }
-      return sendJson(res, 200, payload, { "X-Cache": getCloudDbKind() === "upstash" ? "MISS" : "BYPASS" });
+      return sendJson(res, 200, payload, {
+        "X-Cache": rywBypass ? "RYW_PRIMARY" : (getCloudDbKind() === "upstash" ? "MISS" : "BYPASS"),
+        "X-Read-Source": "primary"
+      });
     }
 
     if (req.method === "GET" && u.pathname === "/api/shop.vcf") {
@@ -4928,9 +4998,13 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/config") {
       const startEpoch = redisCacheEpoch;
+      const startWriteSeq = primaryWriteSeq;
+      const ryw = getReadYourWritesState(req);
       const cachedCfg = await redisCacheGet(REDIS_CACHE_KEYS.config);
-      if (cachedCfg && cachedCfg.ok && startEpoch === redisCacheEpoch) {
-        return sendJson(res, 200, cachedCfg, { "Cache-Control": "public, max-age=60, stale-while-revalidate=300", "X-Cache": "HIT" });
+      const cacheCaughtUp = cachedCfg && Number(cachedCfg._rywSeq || 0) >= Number(ryw.seq || 0);
+      const rywBypass = !!(ryw.ok && (!cachedCfg || !cacheCaughtUp));
+      if (cachedCfg && cachedCfg.ok && startEpoch === redisCacheEpoch && !rywBypass) {
+        return sendJson(res, 200, cachedCfg, { "Cache-Control": "public, max-age=60, stale-while-revalidate=300", "X-Cache": "HIT", "X-Read-Source": "copy" });
       }
       const rzp = getRzpCreds();
       const fbList = Array.isArray(FEEDBACKS) ? FEEDBACKS : [];
@@ -4941,6 +5015,7 @@ const server = http.createServer((req, res) => {
       const recentReviews = fbList.filter((f) => Number(f.stars) >= 4 && f.comment).slice(0, 6);
       const cfgPayload = {
         ok: true,
+        _rywSeq: startWriteSeq,
         shop: DB.meta.shop || SHOP_NAME,
         upi: DB.meta.upi || SHOP_UPI,
         phone: DB.meta.phone || SHOP_PHONE,
@@ -4977,7 +5052,11 @@ const server = http.createServer((req, res) => {
       if (startEpoch === redisCacheEpoch) {
         redisCacheSetEx(REDIS_CACHE_KEYS.config, REDIS_CACHE_TTLS.config, cfgPayload).catch(() => {});
       }
-      return sendJson(res, 200, cfgPayload, { "Cache-Control": "public, max-age=60, stale-while-revalidate=300", "X-Cache": getCloudDbKind() === "upstash" ? "MISS" : "BYPASS" });
+      return sendJson(res, 200, cfgPayload, {
+        "Cache-Control": rywBypass ? "no-store, no-cache, must-revalidate" : "public, max-age=60, stale-while-revalidate=300",
+        "X-Cache": rywBypass ? "RYW_PRIMARY" : (getCloudDbKind() === "upstash" ? "MISS" : "BYPASS"),
+        "X-Read-Source": "primary"
+      });
     }
 
     if (req.method === "POST" && u.pathname === "/api/feedback") {
@@ -7588,7 +7667,7 @@ const server = http.createServer((req, res) => {
     logStructured("error", "http.unhandled_error", { method: req.method || "GET", path: safePath, status: 500, error: safeMsg }, req);
     sendJson(res, 500, { ok: false, code: "INTERNAL_ERROR", correlationId: req._cid || "", error: "सर्व्हरमध्ये तात्पुरती त्रुटी आली आहे. कृपया पुन्हा प्रयत्न करा." });
   }
-  }, req.headers["traceparent"], { deadlineAt, abortCtrl: reqAbortCtrl });
+  }, req.headers["traceparent"], { deadlineAt, abortCtrl: reqAbortCtrl, res });
 });
 
 const BACKUP_SENSITIVE_META_KEYS = ["razorpayKeySecret", "waToken", "waCallMeBotKey", "textMeBotKey", "greenApiToken", "tgBotToken"];
