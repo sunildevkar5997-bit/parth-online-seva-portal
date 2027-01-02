@@ -323,6 +323,7 @@
   </div>
   <div class="trend-strip">
     <button type="button" class="trend-card" style="background:#15803D;" onclick="pick('farmercard',true)">🌾 Farmer ID</button>
+    <button type="button" class="trend-card" style="background:#0F766E;" onclick="pick('pmkisan',true)">💰 PM-KISAN</button>
     <button type="button" class="trend-card" style="background:#1D4ED8;" onclick="pick('newpan',true)">🪪 PAN कार्ड</button>
     <button type="button" class="trend-card" style="background:#C2410C;" onclick="pick('satbara',true)">📜 ७/१२ व ८-अ</button>
     <button type="button" class="trend-card" style="background:var(--brand);" onclick="pick('mahila_shetkari',true)">👩‍🌾 महिला शेतकरी</button>
@@ -810,6 +811,7 @@ function buildUpiUri(act) {
 let LOYALTY_AVAIL = 0;
 function getPayableRate(act) {
   const base = Number(act?.rate) || 0;
+  if (base <= 0) return 0;
   const disc = Number(COUPON.discount) || 0;
   let net = disc > 0 ? Math.max(1, base - disc) : base;
   if (typeof chkUseLoyalty !== "undefined" && chkUseLoyalty?.checked && LOYALTY_AVAIL >= 5) {
@@ -817,6 +819,10 @@ function getPayableRate(act) {
     net = Math.max(1, net - loyCut);
   }
   return net;
+}
+function formatPortalRate(r) {
+  const n = Number(r);
+  return (Number.isFinite(n) && n > 0) ? `₹${n}` : "दर केंद्रावर ठरेल";
 }
 let _loyMobFetched = "";
 function checkCustomerLoyalty(mobRaw) {
@@ -880,6 +886,22 @@ function renderPaySection() {
   const act = getActiveCard();
   if (!act) return;
   const payAmt = getPayableRate(act);
+  if (payAmt <= 0) {
+    payModeTabs.className = "tabs hid";
+    rzpInfoBox.className = "";
+    rzpInfoBox.innerHTML = "ℹ️ <b>दर सेट केलेला नाही:</b> या सेवेचा दर अद्याप केंद्राकडून सेट केलेला नाही. कृपया दर विचारण्यासाठी खालील <b>WhatsApp मदत</b> बटणावरून संपर्क साधा.";
+    upiManualBox.className = "hid";
+    const holdLblEl = paySubmitBtn.querySelector(".pm-hold-label");
+    const waitTxt = "⏳ दर केंद्राकडून सेट होणे बाकी आहे";
+    if (holdLblEl) holdLblEl.textContent = waitTxt;
+    else paySubmitBtn.textContent = waitTxt;
+    paySubmitBtn.onclick = () => {
+      errBox.textContent = "⚠️ या सेवेचा दर अद्याप केंद्राकडून सेट केलेला नाही. कृपया WhatsApp वर संपर्क साधा.";
+    };
+    if (typeof updateStickyBar === "function") updateStickyBar();
+    return;
+  }
+  rzpInfoBox.innerHTML = "<b>⚡ Razorpay ऑटो-व्हेरिफाय:</b> UPI, Card किंवा NetBanking ने पेमेंट करा. पेमेंट होताच ऑर्डर आपोआप सबमिट होईल.";
   const rzpAvail = !!CFG.razorpayEnabled;
   const onlyRzp = !!(rzpAvail && CFG.manualUpiDisabled);
   payModeTabs.className = (rzpAvail && !onlyRzp) ? "tabs" : "tabs hid";
@@ -1174,7 +1196,9 @@ let SVC_Q = "";
 let ORDER_SUBPAGE = "list";
 let WIZ_STEP = 1;
 const K_CUST_PROFS = "parth_cust_profiles_v1";
-const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "mahila_shetkari", "mahasarathi", "aadhaar"]);
+const POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "pmkisan", "mahila_shetkari", "mahasarathi", "aadhaar"]);
+const isCardPop = (c) => !!(c && (typeof c.popular === "boolean" ? c.popular : POPULAR_IDS.has(c.id)));
+const TREND_COLORS = ["#15803D", "#0F766E", "#1D4ED8", "#C2410C", "var(--brand)", "#0369A1", "#7C3AED"];
 const normSearchStr = (s) => String(s || "").replace(/[०-९]/g, (ch) => String("०१२३४५६७८९".indexOf(ch))).toLowerCase();
 function getServiceEta(idOrCard) {
   const id = (idOrCard && typeof idOrCard === "object") ? idOrCard.id : String(idOrCard || "");
@@ -1183,7 +1207,7 @@ function getServiceEta(idOrCard) {
     : ((typeof CFG !== "undefined" && Array.isArray(CFG.cards)) ? CFG.cards.find((x) => x.id === id) : null);
   if (obj && typeof obj.eta === "string" && obj.eta.trim()) return obj.eta.trim();
   if (["satbara", "aath_a", "pan", "npci", "abha", "ayushman", "rcdl", "mahasarathi", "idautocut", "a4combo", "combo_family"].includes(id)) return "⚡ १५-३० मि.";
-  if (["newpan", "farmercard", "aadhaar", "voterpvc", "newvoter", "eshram", "passport", "gst_return"].includes(id)) return "⏱️ १-२ दिवस";
+  if (["newpan", "farmercard", "pmkisan", "aadhaar", "voterpvc", "newvoter", "eshram", "passport", "gst_return"].includes(id)) return "⏱️ १-२ दिवस";
   return "⏱️ ३-७ दिवस";
 }
 function loadCustProfiles() {
@@ -1537,7 +1561,9 @@ function updateStickyBar() {
   if (!showBar) return;
   const amt = getPayableRate(act);
   stickySvcName.textContent = `${act.ic || "📄"} ${act.lbl}`;
-  stickySvcAmt.textContent = `एकूण शुल्क: ₹${amt}${COUPON.discount ? ` (सूट ₹${COUPON.discount})` : ""}`;
+  stickySvcAmt.textContent = amt > 0
+    ? `एकूण शुल्क: ₹${amt}${COUPON.discount ? ` (सूट ₹${COUPON.discount})` : ""}`
+    : "दर केंद्रावर ठरेल";
   const jb = stickyJumpBar.querySelector(".sticky-jump-btn");
   if (jb) jb.textContent = WIZ_STEP === 1 ? (serviceNeedsStep2(act) ? "पुढे: कागदपत्रे →" : "पुढे: पेमेंट →") : (WIZ_STEP === 2 ? "पुढे: पेमेंट →" : "💳 पेमेंट करा ↓");
 }
@@ -2714,6 +2740,90 @@ const FORM_SCHEMAS = {
         fTxt("docNo", "Farmer ID क्र. (माहित असल्यास)", "MH-FARM-xxxx", false),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
         fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "pmkisan": {
+    customForm: true,
+    sections: [{
+      title: "PM-KISAN सन्मान निधी — शेतकरी तपशील",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "चालू / आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("docNo", "PM-KISAN Registration No. (असल्यास)", "MHxxxxxxxxx", false, true)
+      ]
+    }]
+  },
+  "pmkisan__new": {
+    customForm: true,
+    sections: [
+      {
+        title: "PM-KISAN नवीन नोंदणी (NEW FARMER REGISTRATION)",
+        fields: [
+          fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+          fTel("linkedMobile", "चालू / आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+          fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
+          fDate("dob", "जन्मतारीख *", true),
+          fSel("casteCat", "शेतकरी प्रवर्ग (Category)", ["General / Open", "OBC", "SC", "ST", "VJNT / SBC"], false, true),
+          ...fGeoCols({ gat: true, gatLbl: "जमीन सर्व्हे / गट क्र. व ८-अ खाते क्र. *", addr: false })
+        ]
+      },
+      {
+        title: "आधार लिंक बँक खाते तपशील (DBT साठी)",
+        fields: [
+          fTxt("bankName", "बँकेचे नाव *", "उदा. SBI / Bank of Maharashtra", true, true),
+          fTxt("bankAccNo", "बँक खाते क्रमांक *", "Account Number", true),
+          fTxt("bankIfsc", "IFSC कोड *", "उदा. SBIN0000462", true)
+        ]
+      }
+    ]
+  },
+  "pmkisan__ekyc": {
+    customForm: true,
+    sections: [{
+      title: "PM-KISAN e-KYC पूर्ण करणे",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("docNo", "PM-KISAN Registration No. (असल्यास)", "MHxxxxxxxxx", false),
+        fSel("ekycMode", "e-KYC पद्धत *", ["आधार OTP द्वारे (मोबाईल लिंक)", "CSC केंद्र बायोमेट्रिक / फिंगरप्रिंट"], true)
+      ]
+    }]
+  },
+  "pmkisan__status": {
+    customForm: true,
+    sections: [{
+      title: "PM-KISAN स्टेटस तपासणे (KNOW YOUR STATUS)",
+      fields: [
+        fTxt("docNo", "PM-KISAN Registration No. (असल्यास)", "MHxxxxxxxxx", false, true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "रजिस्टर्ड मोबाईल नंबर (OTP साठी) *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "pmkisan__bank_npci": {
+    customForm: true,
+    sections: [{
+      title: "PM-KISAN बँक व आधार लिंकिंग (NPCI / DBT)",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true),
+        fTxt("bankName", "बँकेचे नाव *", "उदा. SBI / Bank of Maharashtra", true),
+        fTxt("bankAccNo", "बँक खाते क्रमांक (असल्यास)", "Account Number", false),
+        fTxt("docNo", "PM-KISAN Reg No. (असल्यास)", "MHxxxxxxxxx", false, true)
+      ]
+    }]
+  },
+  "pmkisan__land_seeding": {
+    customForm: true,
+    sections: [{
+      title: "PM-KISAN लँड सीडिंग (LAND SEEDING / ७-१२ नोंद)",
+      fields: [
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "चालू मोबाईल नंबर *", "10 अंकी नंबर", 10, true),
+        fTxt("docNo", "PM-KISAN Registration No. (असल्यास)", "MHxxxxxxxxx", false, true),
+        ...fGeoCols({ gat: true, gatLbl: "जमीन सर्व्हे / गट क्र. व ८-अ खाते क्र. *", addr: false }),
+        fArea("remark", "अडचण / तलाठी-कृषी नोंद तपशील", "उदा. पोर्टलवर Land Seeding: No दिसत आहे / नवीन ७-१२ जोडायचा आहे")
       ]
     }]
   },
@@ -3996,10 +4106,18 @@ function render() {
     if (!sid) return true;
     return !Array.isArray(c.subOpts) || c.subOpts.some((s) => s.sid === sid);
   };
-  document.querySelectorAll(".trend-strip .trend-card[onclick]").forEach((btn) => {
-    const m = String(btn.getAttribute("onclick") || "").match(/pick\(['"]([a-z0-9_]+)['"]/i);
-    if (m) btn.style.display = activeCardIds.has(m[1]) ? "" : "none";
-  });
+  const trendStrip = document.querySelector(".trend-strip");
+  if (trendStrip) {
+    const popCards = (CFG.cards || []).filter(isCardPop);
+    if (popCards.length) {
+      trendStrip.style.display = "";
+      trendStrip.innerHTML = popCards.map((c, idx) =>
+        `<button type="button" class="trend-card" style="background:${TREND_COLORS[idx % TREND_COLORS.length]};" onclick="pick('${escAttr(c.id)}',true)">${escAttr(c.ic || "📄")} ${escAttr(_cardLbl(c))}</button>`
+      ).join("");
+    } else {
+      trendStrip.style.display = "none";
+    }
+  }
   document.querySelectorAll("#qtoolsBar .qtool[onclick]").forEach((btn) => {
     const m = String(btn.getAttribute("onclick") || "").match(/jumpService\(['"]([a-z0-9_]+)['"],\s*['"]([a-z0-9_]*)['"]\)/i);
     if (m) btn.style.display = hasSvcSub(m[1], m[2]) ? "" : "none";
@@ -4010,24 +4128,24 @@ function render() {
     const subTxt = Array.isArray(c.subOpts) ? c.subOpts.map((s) => `${s.lbl || ""} ${s.feeNote || ""}`).join(" ") : "";
     const hay = normSearchStr(`${c.id || ""} ${c.lbl || ""} ${_cardLbl(c)} ${c.feeNote || ""} ${subTxt}`);
     return hay.includes(sq);
-  });
+  }).sort((a, b) => (isCardPop(b) ? 1 : 0) - (isCardPop(a) ? 1 : 0));
   let portalSvcLimit = window.__PORTAL_SVC_LIMIT || 60;
   const sliceVis = (!sq && CAT === "all" && vis.length > portalSvcLimit) ? vis.slice(0, portalSvcLimit) : vis;
   const hasMoreSvcs = sliceVis.length < vis.length;
   cardsGrid.innerHTML = sliceVis.length ? (sliceVis.map((c) => {
-    const isPop = typeof c.popular === "boolean" ? c.popular : POPULAR_IDS.has(c.id);
-    return `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${escAttr(c.id)}', true)">${isPop ? `<span class="pop-tag">${escAttr(_popTxt)}</span>` : ""}<div class="ic-wrap"><span class="ic">${escAttr(c.ic)}</span></div><div class="tile-lbl">${escAttr(_cardLbl(c))}</div><div class="tile-meta"><span class="pr">₹${Number(c.rate) || 0}</span><span class="eta-tag">${escAttr(_etaLbl(c.id))}</span></div></div>`;
+    const isPop = isCardPop(c);
+    return `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${escAttr(c.id)}', true)">${isPop ? `<span class="pop-tag">${escAttr(_popTxt)}</span>` : ""}<div class="ic-wrap"><span class="ic">${escAttr(c.ic)}</span></div><div class="tile-lbl">${escAttr(_cardLbl(c))}</div><div class="tile-meta"><span class="pr">${escAttr(formatPortalRate(c.rate))}</span><span class="eta-tag">${escAttr(_etaLbl(c.id))}</span></div></div>`;
   }).join("") + (hasMoreSvcs ? `<button type="button" class="pm-loadmore-btn" onclick="window.__expandAllPortalServices()">⬇️ सर्व ${vis.length} सेवा पहा (+${vis.length - sliceVis.length} अधिक)</button>` : "")) : `<div class="pm-empty-state" role="status"><div class="pm-empty-title">येथे उपलब्ध ऑनलाईन सेवा दिसतात</div><div class="pm-empty-desc">${SVC_Q.trim() ? `“${escAttr(SVC_Q)}” साठी सेवा आढळली नाही.` : "या विभागात सध्या कोणतीही सेवा नाही."}</div><button type="button" class="pm-empty-btn" onclick="SVC_Q='';if(typeof svcSearchIn!=='undefined')svcSearchIn.value='';if(typeof svcSearchClr!=='undefined')svcSearchClr.style.display='none';setCat('all')">🔄 सर्व सेवा पहा</button></div>`;
   const act = getActiveCard();
   if (act) {
     if (typeof btnWizStep1Next !== "undefined") {
       btnWizStep1Next.textContent = serviceNeedsStep2(act) ? "पुढे: कागदपत्रे →" : "पुढे: पेमेंट →";
     }
-    selCardTitle.textContent = `${window.__PORTAL_LANG === "en" ? "Selected Service" : "निवडलेली सेवा"}: ${act.ic} ${_cardLbl(act)} (₹${act.rate})`;
+    selCardTitle.textContent = `${window.__PORTAL_LANG === "en" ? "Selected Service" : "निवडलेली सेवा"}: ${act.ic} ${_cardLbl(act)} (${formatPortalRate(act.rate)})`;
     const subs = Array.isArray(SEL.subOpts) ? SEL.subOpts : [];
     subOptBox.className = subs.length ? "" : "hid";
     subOptBar.innerHTML = subs.map((s) =>
-      `<button type="button" class="subp ${SUB && SUB.sid === s.sid ? "act" : ""}" onclick="pickSub('${escAttr(s.sid)}')">${escAttr(s.lbl)} (₹${escAttr(s.rate)})</button>`
+      `<button type="button" class="subp ${SUB && SUB.sid === s.sid ? "act" : ""}" onclick="pickSub('${escAttr(s.sid)}')">${escAttr(s.lbl)} (${escAttr(formatPortalRate(s.rate))})</button>`
     ).join("");
     const docsHtml = (act.docs && act.docs.length)
       ? `<div><b>📋 लागणारी कागदपत्रे:</b><ul>${act.docs.map((d) => `<li>${escAttr(d)}</li>`).join("")}</ul></div>`
@@ -4039,7 +4157,7 @@ function render() {
     const templatesHtml = tplArr.length
       ? `<div style="margin:7px 0 4px;padding:8px 9px;border-radius:9px;background:#EFF6FF;border:1px solid #93C5FD;"><div style="font-size:11.5px;font-weight:900;color:#1E3A8A;margin-bottom:5px;">📥 फॉर्म टेम्प्लेट्स डाउनलोड करा (Download Form Templates):</div><div style="display:grid;gap:5px;">${tplArr.map((t) => `<a href="${escAttr(t.url)}" download="${escAttr(t.fileName || "")}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;background:#FFFFFF;border:1px solid #BFDBFE;color:#1E40AF;font-size:11px;font-weight:800;text-decoration:none;"><span style="min-width:0;">📄 ${escAttr(t.title)}${t.desc ? `<span style="display:block;font-size:9.8px;color:#475569;font-weight:700;">${escAttr(t.desc)}</span>` : ""}</span><span style="flex-shrink:0;background:#1D4ED8;color:#FFF;padding:2px 7px;border-radius:999px;font-size:9.5px;font-weight:900;">${escAttr(t.type || "FILE")} ⬇️</span></a>`).join("")}</div></div>`
       : "";
-    reqDocsBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;"><div class="fee" style="margin:0;">💰 सेवेचा दर: ₹${act.rate}</div><button type="button" class="cat" style="padding:3px 9px;font-size:11px;border-color:#0369A1;color:#0369A1;" onclick="openSampleModal()">👁️ नमुना / ${escAttr(getServiceEta(act))}</button></div>${custBannerHtml}${templatesHtml}${docsHtml}`;
+    reqDocsBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;"><div class="fee" style="margin:0;">💰 सेवेचा दर: ${escAttr(formatPortalRate(act.rate))}</div><button type="button" class="cat" style="padding:3px 9px;font-size:11px;border-color:#0369A1;color:#0369A1;" onclick="openSampleModal()">👁️ नमुना / ${escAttr(getServiceEta(act))}</button></div>${custBannerHtml}${templatesHtml}${docsHtml}`;
     upiManualBox.className = "hid";
     renderPaySection();
     const id = act.id;
@@ -4588,6 +4706,10 @@ async function payAndSubmit() {
       errBox.textContent = dupMsg;
       return;
     }
+  }
+  if (getPayableRate(act) <= 0) {
+    errBox.textContent = "⚠️ या सेवेचा दर अद्याप केंद्राकडून सेट केलेला नाही. कृपया दर विचारण्यासाठी WhatsApp वर संपर्क साधा.";
+    return;
   }
   if (PAY_MODE !== "razorpay") {
     if (!isValidPortalUtr(cUtr.value)) {

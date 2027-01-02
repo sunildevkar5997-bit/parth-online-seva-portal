@@ -196,6 +196,118 @@ const CARDS = [
     "rate": 50
   },
   {
+    "id": "pmkisan",
+    "cat": "online",
+    "ic": "💰",
+    "lbl": "PM-KISAN सन्मान निधी",
+    "defMode": "no_pdf",
+    "eta": "⏱️ १-२ दिवस",
+    "feeNote": "PM-KISAN (प्रधानमंत्री किसान सन्मान निधी): नवीन नोंदणी, e-KYC, हप्ता स्टेटस, बँक-आधार (NPCI) व लँड सीडिंग (७/१२ नोंद)",
+    "customerBanner": "पात्र शेतकऱ्यांना वर्षाला ₹६,००० (₹२,००० × ३ हप्ते). सरकारी नियम व प्रक्रिया वेळोवेळी बदलू शकतात.",
+    "docs": [
+      "आधार कार्ड",
+      "जमिनीची कागदपत्रे (७/१२ उतारा आणि ८-अ)",
+      "आधारसोबत लिंक असलेले बँक पासबुक",
+      "चालू मोबाईल नंबर (OTP साठी)"
+    ],
+    "docSlots": [
+      { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+      { "k": "७-१२_८-अ", "l": "📜 जमीन ७/१२ व ८-अ उतारा *" },
+      { "k": "बँक_पासबुक", "l": "🏦 बँक पासबुक (आधार लिंक) *" }
+    ],
+    "subOpts": [
+      {
+        "sid": "new",
+        "lbl": "🆕 नवीन नोंदणी (New Registration)",
+        "rate": 0,
+        "mode": "no_pdf",
+        "eta": "⏱️ १-२ दिवस",
+        "feeNote": "PM-KISAN नवीन शेतकरी नोंदणी (७/१२ व ८-अ आधारे)",
+        "docs": [
+          "आधार कार्ड",
+          "जमिनीची कागदपत्रे (७/१२ उतारा आणि ८-अ)",
+          "आधारसोबत लिंक असलेले बँक पासबुक",
+          "चालू मोबाईल नंबर (OTP साठी)"
+        ],
+        "docSlots": [
+          { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+          { "k": "७-१२_८-अ", "l": "📜 जमीन ७/१२ व ८-अ उतारा *" },
+          { "k": "बँक_पासबुक", "l": "🏦 बँक पासबुक (आधार लिंक) *" }
+        ]
+      },
+      {
+        "sid": "ekyc",
+        "lbl": "📱 e-KYC पूर्ण करणे",
+        "rate": 0,
+        "mode": "no_pdf",
+        "eta": "⚡ १५-३० मि.",
+        "feeNote": "हप्ते नियमित मिळण्यासाठी PM-KISAN e-KYC पूर्ण करणे (OTP / CSC फिंगरप्रिंट)",
+        "docIdLbl": "PM-KISAN Reg No. (असल्यास)",
+        "docIdPh": "उदा. MHxxxxxxxxx",
+        "docs": [
+          "आधार कार्ड (१२ अंकी आधार नंबर)",
+          "आधार लिंक मोबाईल (OTP साठी) किंवा CSC बायोमेट्रिक"
+        ],
+        "docSlots": []
+      },
+      {
+        "sid": "status",
+        "lbl": "🔍 स्टेटस तपासणे (Know Your Status)",
+        "rate": 0,
+        "mode": "no_pdf",
+        "eta": "⚡ १५-३० मि.",
+        "feeNote": "हप्ता आला आहे की नाही किंवा कोणत्या कारणामुळे थांबला आहे हे तपासणे",
+        "docIdLbl": "PM-KISAN Registration No. (असल्यास)",
+        "docIdPh": "उदा. MHxxxxxxxxx",
+        "docs": [
+          "PM-KISAN रजिस्ट्रेशन नंबर किंवा आधार नंबर",
+          "रजिस्टर्ड मोबाईल नंबर (OTP साठी)"
+        ],
+        "docSlots": []
+      },
+      {
+        "sid": "bank_npci",
+        "lbl": "🏦 बँक व आधार लिंकिंग (NPCI / DBT)",
+        "rate": 0,
+        "mode": "no_pdf",
+        "eta": "⚡ १५-३० मि.",
+        "feeNote": "बँक खाते आधारसोबत लिंक (NPCI / DBT enabled) आहे का ते तपासणे",
+        "docIdLbl": "PM-KISAN Reg No. (असल्यास)",
+        "docIdPh": "उदा. MHxxxxxxxxx",
+        "docs": [
+          "आधार कार्ड",
+          "आधारसोबत लिंक असलेले बँक पासबुक",
+          "चालू मोबाईल नंबर (OTP साठी)"
+        ],
+        "docSlots": [
+          { "k": "आधार", "l": "🪪 आधार कार्ड (ऐच्छिक)" },
+          { "k": "बँक_पासबुक", "l": "🏦 बँक पासबुक (ऐच्छिक)" }
+        ]
+      },
+      {
+        "sid": "land_seeding",
+        "lbl": "📜 लँड सीडिंग (७/१२ नोंद अपडेट)",
+        "rate": 0,
+        "mode": "no_pdf",
+        "eta": "⏱️ १-२ दिवस",
+        "feeNote": "Land Seeding: No असल्यास ७/१२ व ८-अ जमीन माहिती पोर्टलवर अपडेट करण्यासाठी अर्ज / मार्गदर्शन",
+        "docIdLbl": "PM-KISAN Registration No. (असल्यास)",
+        "docIdPh": "उदा. MHxxxxxxxxx",
+        "docs": [
+          "आधार कार्ड",
+          "जमिनीची कागदपत्रे (७/१२ उतारा आणि ८-अ)",
+          "PM-KISAN रजिस्ट्रेशन नंबर (असल्यास)",
+          "चालू मोबाईल नंबर"
+        ],
+        "docSlots": [
+          { "k": "आधार", "l": "🪪 आधार कार्ड *" },
+          { "k": "७-१२_८-अ", "l": "📜 जमीन ७/१२ व ८-अ उतारा *" }
+        ]
+      }
+    ],
+    "rate": 0
+  },
+  {
     "id": "mahasarathi",
     "cat": "card",
     "ic": "🏛️",
@@ -3162,7 +3274,7 @@ function computeExpectedReadyStr(cardType, reqMode, isUrgent) {
   const ct = String(cardType || "").toLowerCase();
   let days = reqMode === "pdf" ? 0 : 3;
   if (/satbara|aath_a|idautocut|a4combo|voterpvc|aadhaar|pan$/.test(ct)) days = 1;
-  else if (/farmercard|newpan|eshram|abha|ayushman|npci|gst_return/.test(ct)) days = 2;
+  else if (/farmercard|pmkisan|newpan|eshram|abha|ayushman|npci|gst_return/.test(ct)) days = 2;
   else if (/income|domicile|caste|ncl|non_criminal|rationcard|gazette|shopact|^gst$|itr/.test(ct)) days = 5;
   const d = new Date();
   let added = 0;
@@ -3479,6 +3591,11 @@ function resolveCardRate(overrideVal, fallbackVal) {
   return 50;
 }
 
+const DEFAULT_POPULAR_IDS = new Set(["newpan", "satbara", "aath_a", "farmercard", "pmkisan", "mahila_shetkari", "mahasarathi", "aadhaar"]);
+function isCardPopular(c) {
+  return !!(c && (typeof c.popular === "boolean" ? c.popular : DEFAULT_POPULAR_IDS.has(c.id)));
+}
+
 function getEffectiveCards() {
   const customList = Array.isArray(DB.customCards) ? DB.customCards : [];
   const mergedBase = [...CARDS];
@@ -3492,7 +3609,7 @@ function getEffectiveCards() {
   const hiddenSet = new Set(Array.isArray(DB.hiddenIds) ? DB.hiddenIds.map(String) : []);
   const ovMap = (DB.serviceOverrides && typeof DB.serviceOverrides === "object") ? DB.serviceOverrides : {};
   const subMap = (DB.customSubOpts && typeof DB.customSubOpts === "object") ? DB.customSubOpts : {};
-  return mergedBase.filter((c) => c && c.id && !hiddenSet.has(c.id)).map((c) => {
+  const mapped = mergedBase.filter((c) => c && c.id && !hiddenSet.has(c.id)).map((c) => {
     const ov = (ovMap[c.id] && typeof ovMap[c.id] === "object") ? ovMap[c.id] : {};
     const baseSubs = Array.isArray(c.subOpts) ? c.subOpts : [];
     const extraSubs = Array.isArray(subMap[c.id]) ? subMap[c.id] : [];
@@ -3556,6 +3673,7 @@ function getEffectiveCards() {
       subOpts: finalSubs.length ? finalSubs : undefined
     };
   });
+  return mapped.sort((a, b) => (isCardPopular(b) ? 1 : 0) - (isCardPopular(a) ? 1 : 0));
 }
 
 function escHtml(s) {
@@ -5666,6 +5784,9 @@ function findReferrerByCode(code) {
 function computeOrderRateWithCoupon(card, sub, couponRaw, buyerMob = "", overrideBase = null, useLoyalty = false) {
   const rawBase = overrideBase != null ? Number(overrideBase) : Number((sub && sub.rate != null) ? sub.rate : card.rate);
   const baseRate = Number.isFinite(rawBase) && rawBase >= 0 ? rawBase : 0;
+  if (baseRate <= 0) {
+    return { baseRate: 0, discount: 0, loyaltyUsed: 0, finalRate: 0, couponCode: "", refMob: "", couponRejectReason: "" };
+  }
   const code = String(couponRaw || "").trim().toUpperCase();
   const coupons = parseCouponsMap();
   if (!DB.couponUsage || typeof DB.couponUsage !== "object") DB.couponUsage = {};
@@ -7281,6 +7402,9 @@ const server = http.createServer((req, res) => {
         baseRate = effRate;
       } else {
         const calc = computeOrderRateWithCoupon(card, sub, body.couponCode, body.mobile || "", null, !!body.useLoyalty);
+        if (calc.baseRate <= 0) {
+          return sendJson(res, 400, { ok: false, error: "या सेवेचा दर अद्याप केंद्राकडून सेट केलेला नाही. कृपया दर सेट झाल्यानंतर प्रयत्न करा किंवा केंद्राशी संपर्क साधा." });
+        }
         const isUrg = !!body.isUrgent;
         const expAdd = isUrg ? (Number(DB.meta.expressFee) || 20) : 0;
         effRate = calc.finalRate + expAdd;
@@ -7430,7 +7554,9 @@ const server = http.createServer((req, res) => {
         const c = cardsNow.find((x) => x.id === it.cardType);
         if (!c) return sendJson(res, 400, { ok: false, error: "कार्टमध्ये अवैध सेवा आहे." });
         const sb = Array.isArray(c.subOpts) && it.subOptId ? c.subOpts.find((x) => x.sid === it.subOptId) : null;
-        baseTot += Number((sb && sb.rate != null) ? sb.rate : c.rate) || 0;
+        const itemRate = Number((sb && sb.rate != null) ? sb.rate : c.rate) || 0;
+        if (itemRate <= 0) return sendJson(res, 400, { ok: false, error: `“${c.lbl || c.id}” या सेवेचा दर अद्याप सेट केलेला नाही.` });
+        baseTot += itemRate;
         cartRefs.push(`${c.id}:${sb ? sb.sid : ""}`);
       }
       const firstCartMob = String(items[0]?.mobile || "").replace(/\D/g, "").slice(-10);

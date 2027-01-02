@@ -159,7 +159,7 @@
     card: "🪪 Cards / PVC", cert: "🏛️ Setu Certificates", biz: "🏢 Business / Licences"
   };
   const CARD_EN_MAP = {
-    farmercard: "Farmer ID", mahasarathi: "Maha ID / Sarathi", newpan: "PAN Card Services",
+    farmercard: "Farmer ID", pmkisan: "PM-KISAN Samman Nidhi", mahasarathi: "Maha ID / Sarathi", newpan: "PAN Card Services",
     newvoter: "Voter ID Services", abha: "ABHA Health ID", satbara: "Digital 7/12",
     aath_a: "Digital 8-A", npci: "NPCI Bank Check", aadhaar: "Aadhaar Services / Cut",
     pan: "e-PAN Print / Info", ayushman: "Ayushman Card", eshram: "e-Shram Card",
@@ -695,7 +695,8 @@
     if (!out) return;
     const schemes = [];
     if (grp === "farmer") {
-      schemes.push({ t: "🌾 Agristack Farmer ID + PM-KISAN + नमो शेतकरी", d: "दरवर्षी ₹१२,००० व सरकारी कृषी अनुदानासाठी आवश्यक", svc: "farmercard", sub: "new" });
+      schemes.push({ t: "💰 PM-KISAN (प्रधानमंत्री किसान सन्मान निधी)", d: "पात्र शेतकऱ्यांना वर्षाला ₹६,००० • नवीन नोंदणी, e-KYC, स्टेटस व लँड सीडिंग", svc: "pmkisan", sub: "new" });
+      schemes.push({ t: "🌾 Agristack Farmer ID + नमो शेतकरी", d: "शेतकरी ओळखपत्र व सरकारी कृषी अनुदानासाठी आवश्यक", svc: "farmercard", sub: "new" });
       schemes.push({ t: "📜 डिजिटल ७/१२ व ८-अ (पीक विमा / कर्ज)", d: "पीक विमा व बँक कामासाठी अद्ययावत डिजिटल उतारा", svc: "satbara", sub: "" });
     }
     if (grp === "woman" && inc !== "high") {
