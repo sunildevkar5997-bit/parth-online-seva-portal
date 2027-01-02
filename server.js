@@ -3015,6 +3015,27 @@ function safeHttpUrl(raw) {
 }
 
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype", "role", "isAdmin", "admin", "credits", "loyaltyPoints", "refCredits", "razorpayVerified", "upiAutoVerified"]);
+function paginateArray(arr, u, defaultLimit = 50, maxLimit = 100) {
+  const list = Array.isArray(arr) ? arr : [];
+  const rawLim = Number(u?.searchParams?.get("limit") || defaultLimit);
+  const limit = Math.min(maxLimit, Math.max(1, Number.isFinite(rawLim) && rawLim > 0 ? Math.floor(rawLim) : defaultLimit));
+  const rawPage = Number(u?.searchParams?.get("page") || 0);
+  const hasOffset = u?.searchParams?.has("offset");
+  const rawOff = hasOffset ? Number(u.searchParams.get("offset") || 0) : (rawPage >= 1 ? (Math.floor(rawPage) - 1) * limit : 0);
+  const offset = Math.max(0, Number.isFinite(rawOff) ? Math.floor(rawOff) : 0);
+  const items = list.slice(offset, offset + limit);
+  const totalCount = list.length;
+  const hasMore = offset + items.length < totalCount;
+  return {
+    items,
+    totalCount,
+    offset,
+    limit,
+    page: Math.floor(offset / limit) + 1,
+    hasMore,
+    nextOffset: offset + items.length
+  };
+}
 function sanitizeOrderDetails(raw, depth = 0) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || depth > 2) return {};
   const out = {};
@@ -5833,9 +5854,9 @@ const server = http.createServer((req, res) => {
       return sendJson(res, 200, { ok: true }, { "Set-Cookie": buildRefreshCookie(req, "parth_admin_rt", "", 0) });
     }
 
-    const buildAgentPortalData = (ag) => {
+    const buildAgentPortalData = (ag, uObj = null) => {
       const agCode = String(ag.code || "").toUpperCase();
-      const mine = ORDERS.filter((o) => String(o.agentCode || "").toUpperCase() === agCode).slice(0, 60);
+      const mine = ORDERS.filter((o) => String(o.agentCode || "").toUpperCase() === agCode);
       const payouts = (Array.isArray(DB.agentPayouts) ? DB.agentPayouts : []).filter((p) => p.code === agCode);
       const paidOut = payouts.reduce((s, p) => s + (Number(p.amount) || 0), 0);
       const commEarned = mine.filter((o) => o.status !== "Rejected").reduce((s, o) => s + (Number(o.agentComm) || Math.round((Number(o.rate) || 0) * ((Number(ag.commissionPct) || 10) / 100))), 0);
@@ -5847,12 +5868,19 @@ const server = http.createServer((req, res) => {
         paidOut: Math.round(paidOut),
         pendingPayout: Math.max(0, Math.round(commEarned - paidOut))
       };
+      const pgOrd = paginateArray(mine, uObj, 50, 60);
+      const pgPay = paginateArray(payouts, null, 20, 50);
       return {
         agent: { code: ag.code, name: ag.name, mobile: ag.mobile, commissionPct: ag.commissionPct || 10 },
         shop: DB.meta.shop || SHOP_NAME,
         stats,
-        payouts: payouts.slice(0, 20),
-        orders: mine.map((o) => ({
+        payouts: pgPay.items,
+        totalCount: pgOrd.totalCount,
+        offset: pgOrd.offset,
+        limit: pgOrd.limit,
+        hasMore: pgOrd.hasMore,
+        nextOffset: pgOrd.nextOffset,
+        orders: pgOrd.items.map((o) => ({
           id: o.id, token: o.token, cardLabel: o.cardLabel, rate: o.rate,
           customerName: o.customerName, mobile: o.mobile, status: o.status, statusNote: o.statusNote || "",
           agentComm: o.agentComm || 0, hasReadyPdf: !!(o.readyFile && o.readyFile.dataUrl),
@@ -5869,7 +5897,7 @@ const server = http.createServer((req, res) => {
       if (av.payload.role !== "agent") return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "फक्त एजंट खात्यासाठी (Forbidden)." });
       const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === String(av.payload.sub || "").toUpperCase());
       if (!ag) return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "एजंट खाते सापडले नाही." });
-      return sendJson(res, 200, { ok: true, role: "agent", subject: ag.code, ...buildAgentPortalData(ag) });
+      return sendJson(res, 200, { ok: true, role: "agent", subject: ag.code, ...buildAgentPortalData(ag, u) });
     }
 
     if (req.method === "POST" && u.pathname === "/api/agent/session/refresh") {
@@ -5949,7 +5977,8 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/admin/agents") {
       if (!requireShopPin(req, res)) return;
-      return sendJson(res, 200, { ok: true, agents: (Array.isArray(DB.agents) ? DB.agents : []).map(sanitizeAgentPublic) });
+      const pg = paginateArray((Array.isArray(DB.agents) ? DB.agents : []).map(sanitizeAgentPublic), u, 50, 100);
+      return sendJson(res, 200, { ok: true, totalCount: pg.totalCount, offset: pg.offset, limit: pg.limit, hasMore: pg.hasMore, nextOffset: pg.nextOffset, agents: pg.items });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/agents") {
@@ -5975,12 +6004,13 @@ const server = http.createServer((req, res) => {
     if (req.method === "GET" && u.pathname === "/api/pending-orders") {
       if (!requireShopPin(req, res)) return;
       const since = Math.max(0, Number(u.searchParams.get("since") || 0) || 0);
-      const pendingAll = ORDERS.filter((o) => o.status !== "Done").slice(0, 60);
+      const pendingAll = ORDERS.filter((o) => o.status !== "Done");
       const cursor = pendingAll.reduce((m, o) => Math.max(m, Number(o.statusUpdatedAt || 0), Number(o.resubmittedAt || 0), Number(o.ts || 0)), since);
       const filtered = since > 0
         ? pendingAll.filter((o) => Math.max(Number(o.statusUpdatedAt || 0), Number(o.resubmittedAt || 0), Number(o.ts || 0)) > since)
         : pendingAll;
-      return sendJson(res, 200, { ok: true, cursor, serverTs: Date.now(), incremental: since > 0, orders: filtered });
+      const pg = paginateArray(filtered, u, 60, 100);
+      return sendJson(res, 200, { ok: true, cursor, serverTs: Date.now(), incremental: since > 0, totalCount: pg.totalCount, offset: pg.offset, limit: pg.limit, hasMore: pg.hasMore, nextOffset: pg.nextOffset, orders: pg.items });
     }
 
     if (req.method === "GET" && u.pathname === "/api/admin/orders") {
@@ -6287,7 +6317,8 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/admin/upi-receipts") {
       if (!requireShopPin(req, res)) return;
-      return sendJson(res, 200, { ok: true, listenerActive: isUpiListenerActive(), receipts: Array.isArray(DB.upiReceipts) ? DB.upiReceipts : [] });
+      const pg = paginateArray(DB.upiReceipts, u, 50, 100);
+      return sendJson(res, 200, { ok: true, listenerActive: isUpiListenerActive(), totalCount: pg.totalCount, offset: pg.offset, limit: pg.limit, hasMore: pg.hasMore, nextOffset: pg.nextOffset, receipts: pg.items });
     }
 
     if (req.method === "POST" && u.pathname === "/api/razorpay-webhook") {
@@ -6947,7 +6978,8 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/admin/leads") {
       if (!requireShopPin(req, res)) return;
-      return sendJson(res, 200, { ok: true, leads: Array.isArray(DB.leads) ? DB.leads : [] });
+      const pg = paginateArray(DB.leads, u, 50, 100);
+      return sendJson(res, 200, { ok: true, totalCount: pg.totalCount, offset: pg.offset, limit: pg.limit, hasMore: pg.hasMore, nextOffset: pg.nextOffset, leads: pg.items });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/leads") {
@@ -6961,7 +6993,8 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/admin/jobs") {
       if (!requireShopPin(req, res)) return;
-      return sendJson(res, 200, { ok: true, jobs: (DB.jobs || []).slice(0, 20).map(serializeJob) });
+      const pg = paginateArray((DB.jobs || []).map(serializeJob), u, 20, 50);
+      return sendJson(res, 200, { ok: true, totalCount: pg.totalCount, offset: pg.offset, limit: pg.limit, hasMore: pg.hasMore, nextOffset: pg.nextOffset, jobs: pg.items });
     }
 
     if (req.method === "GET" && u.pathname.startsWith("/api/admin/jobs/")) {
