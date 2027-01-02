@@ -981,10 +981,14 @@
   if (typeof window !== "undefined") {
     window.addEventListener("DOMContentLoaded", async () => {
       updateCartBadge();
-      renderFaq();
       applyPortalLang(PORTAL_LANG);
       if (window.__PORTAL_PREFILL_COUPON && typeof cCouponIn !== "undefined") {
         cCouponIn.value = window.__PORTAL_PREFILL_COUPON;
+      }
+      if (window.PortalMotion?.runIdleQueue) {
+        window.PortalMotion.runIdleQueue([() => renderFaq()], { timeout: 1500 });
+      } else {
+        renderFaq();
       }
       // Check latest local token status silently for Reverted alert
       try {

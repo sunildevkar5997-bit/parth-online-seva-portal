@@ -1058,7 +1058,7 @@ function renderOrders() {
     return;
   }
 
-  const draw = () => { ordList.innerHTML = vis.map(o => {
+  const renderOrdCard = (o) => {
     const d = o.details || {};
     const fullCopyAddr = [d.address, d.village, d.taluka ? ("ता. " + d.taluka) : "", d.district ? ("जि. " + d.district) : "", d.pincode].filter(Boolean).join(", ");
     const baseFields = [["आधार", d.aadhaarNo], ["OTP मो.", d.linkedMobile], ["क्र./ID", d.docNo], ["सर्व्हे/गट क्र.", d.gatNo], ["गाव", d.village], ["तालुका", d.taluka], ["जिल्हा", d.district], ["Pin Code", d.pincode], ["DOB", d.dob], ["पुरावा", d.dobProof], ["वडील/पती", d.fatherName], ["पत्ता", d.address], (fullCopyAddr ? ["संपूर्ण पत्ता", fullCopyAddr] : null)].filter(Boolean).filter(x => x[1]);
@@ -1111,7 +1111,26 @@ function renderOrders() {
         <a class="btn" target="_blank" href="https://wa.me/91${esc(o.mobile)}?text=${encodeURIComponent(`नमस्कार ${o.customerName}, तुमचे ${o.cardLabel} (#${o.token}) चे स्टेटस: ${o.status}. वेबसाइटवरून तपासा/डाउनलोड करा.`)}" style="background:#DCFCE7;color:#15803D;">📲 WA संदेश</a>
       </div>
     </div>`;
-  }).join("") + (ADM_HAS_MORE ? `<button type="button" class="pm-loadmore-btn" onclick="loadOrders({ append: true })">⬇️ पुढील ऑर्डर्स लोड करा (दाखवले: ${ORDERS.length} / ${ADM_TOTAL})</button>` : "");
+  };
+  let __admIdleRenderCtrl = null;
+  const draw = () => {
+    if (__admIdleRenderCtrl) { try { __admIdleRenderCtrl.cancel(); } catch {} __admIdleRenderCtrl = null; }
+    const moreHtml = ADM_HAS_MORE ? `<button type="button" class="pm-loadmore-btn" onclick="loadOrders({ append: true })">⬇️ पुढील ऑर्डर्स लोड करा (दाखवले: ${ORDERS.length} / ${ADM_TOTAL})</button>` : "";
+    if (vis.length <= 16 || !window.PortalMotion?.runIdleQueue) {
+      ordList.innerHTML = vis.map(renderOrdCard).join("") + moreHtml;
+      return;
+    }
+    const firstChunk = vis.slice(0, 16);
+    const restChunks = [];
+    for (let i = 16; i < vis.length; i += 10) restChunks.push(vis.slice(i, i + 10));
+    ordList.innerHTML = firstChunk.map(renderOrdCard).join("") + (moreHtml ? `<div id="admMoreSlot">${moreHtml}</div>` : "");
+    const tasks = restChunks.map((chunk) => () => {
+      const html = chunk.map(renderOrdCard).join("");
+      const slot = document.getElementById("admMoreSlot");
+      if (slot) slot.insertAdjacentHTML("beforebegin", html);
+      else ordList.insertAdjacentHTML("beforeend", html);
+    });
+    __admIdleRenderCtrl = window.PortalMotion.runIdleQueue(tasks, { timeout: 900, maxBatchMs: 28 });
   };
   if (window.PortalMotion?.errors?.withFeatureBoundary) {
     window.PortalMotion.errors.withFeatureBoundary(ordList, "adminOrdersRender", draw, { onRetry: () => loadOrders(), onGoHome: () => { location.href = "/"; } });

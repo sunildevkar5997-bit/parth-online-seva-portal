@@ -2457,6 +2457,57 @@
     }
   }
 
+  function scheduleIdle(fn, opts = {}) {
+    if (typeof fn !== "function") return null;
+    const timeout = Math.max(100, Number(opts.timeout) || 1500);
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      try {
+        return window.requestIdleCallback((deadline) => fn(deadline), { timeout });
+      } catch {}
+    }
+    return setTimeout(() => {
+      const start = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+      fn({
+        didTimeout: false,
+        timeRemaining: () => Math.max(0, 12 - (((typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now()) - start))
+      });
+    }, 16);
+  }
+
+  function runIdleQueue(tasks = [], opts = {}) {
+    const queue = Array.isArray(tasks) ? tasks.filter((fn) => typeof fn === "function").slice() : [];
+    const timeout = Math.max(100, Number(opts.timeout) || 1500);
+    const minSliceMs = Math.max(1, Number(opts.minSliceMs) || 6);
+    const maxBatchMs = Math.min(42, Math.max(10, Number(opts.maxBatchMs) || 32));
+    let cancelled = false;
+    let totalDone = 0;
+
+    return {
+      cancel: () => { cancelled = true; queue.length = 0; },
+      promise: new Promise((resolve) => {
+        if (!queue.length) return resolve({ done: 0 });
+        const step = (deadline) => {
+          if (cancelled || !queue.length) return resolve({ done: totalDone });
+          const batchStart = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+          let ranAny = false;
+          while (queue.length && !cancelled) {
+            const elapsed = ((typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now()) - batchStart;
+            const rem = deadline && typeof deadline.timeRemaining === "function" ? deadline.timeRemaining() : 12;
+            if (ranAny && (elapsed >= maxBatchMs || (rem < minSliceMs && !deadline?.didTimeout))) break;
+            // On forced timeout only run one task per frame to guarantee tasks stay < 50ms
+            if (ranAny && deadline?.didTimeout && elapsed >= minSliceMs) break;
+            const nextFn = queue.shift();
+            ranAny = true;
+            try { nextFn(); totalDone++; } catch {}
+          }
+          if (queue.length && !cancelled) scheduleIdle(step, { timeout });
+          else resolve({ done: totalDone });
+        };
+        scheduleIdle(step, { timeout });
+      })
+    };
+  }
+
   const network = createNetworkCoordinator();
 
   window.PortalMotion = {
@@ -2465,6 +2516,8 @@
     SEARCH_DEBOUNCE_MS,
     createDebouncedSearch,
     runOptimistic,
+    scheduleIdle,
+    runIdleQueue,
     hapticTick,
     createSkeletonGate,
     syncTabGlide,

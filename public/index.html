@@ -4286,8 +4286,13 @@ function loadPortalConfig(forceFresh = false) {
     if (!d || d.ok === false || !Array.isArray(d.cards)) throw Object.assign(new Error(d?.error || "Config load failed"), { correlationId: d?.correlationId || "" });
     applyConfigPayload(d, { fromCache: false });
     if (!window.PortalMotion?.network?.isConstrained?.()) {
-      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 900));
-      idle(() => window.ensureGeoLoaded(false));
+      const prewarmTasks = [() => window.ensureGeoLoaded(false)];
+      if (window.PortalMotion?.runIdleQueue) {
+        window.PortalMotion.runIdleQueue(prewarmTasks, { timeout: 1500 });
+      } else {
+        const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 120));
+        idle(() => prewarmTasks[0](), { timeout: 1500 });
+      }
     }
   }).catch((err) => {
     if (cached && cached.data && Array.isArray(cached.data.cards)) {
@@ -4885,7 +4890,8 @@ if (typeof cMob !== "undefined") {
   cMob.addEventListener("input", () => checkCustomerLoyalty(cMob.value));
   const mInit = String(cMob.value || "").replace(/\D/g, "");
   if (mInit.length === 10 && !window.PortalMotion?.network?.isConstrained?.()) {
-    setTimeout(() => checkCustomerLoyalty(mInit), 900);
+    if (window.PortalMotion?.scheduleIdle) window.PortalMotion.scheduleIdle(() => checkCustomerLoyalty(mInit), { timeout: 2000 });
+    else setTimeout(() => checkCustomerLoyalty(mInit), 900);
   }
 }
 window.speakPortalMarathiGuide = () => {
