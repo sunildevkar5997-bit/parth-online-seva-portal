@@ -1,5 +1,5 @@
-const CACHE_NAME = "parth-seva-portal-v32";
-const PRECACHE_SHELL = ["/", "/portal_motion.css", "/portal_motion.js", "/manifest.json", "/icon.svg"];
+const CACHE_NAME = "parth-seva-portal-v33";
+const PRECACHE_SHELL = ["/portal_motion.css", "/portal_motion.js", "/manifest.json", "/icon.svg"];
 const NEVER_CACHE_RE = /^\/(?:api\/|admin|agent|display|card)/i;
 const STATIC_SWR_RE = /\.(?:js|css|svg|png|webp|jpg|json)(?:\?|$)/i;
 

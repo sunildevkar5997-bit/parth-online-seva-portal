@@ -5568,7 +5568,7 @@ const server = http.createServer((req, res) => {
         });
         return res.end(req.method === "HEAD" ? undefined : botHtml);
       }
-      return sendStaticFile(req, res, path.join(__dirname, "public", "index.html"), "text/html; charset=utf-8", "public, max-age=60, must-revalidate", { "Vary": "User-Agent, Accept-Encoding" });
+      return sendStaticFile(req, res, path.join(__dirname, "public", "index.html"), "text/html; charset=utf-8", "no-cache, must-revalidate", { "Vary": "User-Agent, Accept-Encoding" });
     }
     if (isGetOrHead && (u.pathname === "/og-banner.png" || u.pathname === "/og-banner.webp")) {
       const reqW = Number(u.searchParams.get("w") || 0);
