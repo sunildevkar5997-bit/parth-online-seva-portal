@@ -2293,7 +2293,8 @@ const DB = {
   webhookEvents: {},
   authSecret: "",
   refreshSessions: {},
-  encryptionKeyRing: null
+  encryptionKeyRing: null,
+  uploadQuarantine: {}
 };
 const ORDERS = DB.orders;
 const FEEDBACKS = DB.feedbacks;
@@ -3579,7 +3580,108 @@ const SAFE_DL_MIMES = new Set([
   "text/csv"
 ]);
 const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
-function validateUploadDataUrl(dataUrl, declaredMime = "", maxBytes = MAX_UPLOAD_BYTES) {
+const EICAR_SIG = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+
+function scanUploadBuffer(buf, mime = "", fileName = "") {
+  const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf || "");
+  if (!b.length) return { clean: false, threat: "empty_file", reason: "रिकामी फाईल स्वीकारली जात नाही." };
+  const headHex = b.subarray(0, 8).toString("hex");
+  const headAscii = b.subarray(0, 4096).toString("latin1");
+  const fullAscii = b.length <= 512 * 1024 ? b.toString("latin1") : (b.subarray(0, 256 * 1024).toString("latin1") + b.subarray(b.length - 256 * 1024).toString("latin1"));
+
+  if (fullAscii.includes(EICAR_SIG)) {
+    return { clean: false, threat: "eicar_test_signature", reason: "सुरक्षा स्कॅन: फाईलमध्ये व्हायरस सिग्नेचर आढळले." };
+  }
+  if (b[0] === 0x4d && b[1] === 0x5a) {
+    return { clean: false, threat: "pe_executable", reason: "सुरक्षा स्कॅन: EXE/DLL प्रोग्राम फाईल स्वीकारली जात नाही." };
+  }
+  if (headHex.startsWith("7f454c46") || headHex.startsWith("cafebabe") || headHex.startsWith("feedface") || headHex.startsWith("cefaedfe")) {
+    return { clean: false, threat: "native_binary", reason: "सुरक्षा स्कॅन: बायनरी एक्झिक्युटेबल फाईल ब्लॉक केली आहे." };
+  }
+  if (headAscii.startsWith("#!/")) {
+    return { clean: false, threat: "shell_script", reason: "सुरक्षा स्कॅन: शेल स्क्रिप्ट फाईल ब्लॉक केली आहे." };
+  }
+  if (/(?:<script\b|<iframe\b|<?php|onerror\s*=|onload\s*=|javascript:)/i.test(fullAscii)) {
+    return { clean: false, threat: "embedded_script", reason: "सुरक्षा स्कॅन: फाईलमध्ये संशयास्पद स्क्रिप्ट/कोड आढळला." };
+  }
+  const mLow = String(mime || "").toLowerCase();
+  if (mLow === "application/pdf") {
+    if (!headAscii.startsWith("%PDF-")) {
+      return { clean: false, threat: "invalid_pdf_header", reason: "सुरक्षा स्कॅन: अवैध PDF हेडर." };
+    }
+    if (/\/(?:JavaScript|JS|Launch|OpenAction|EmbeddedFiles?)\b/i.test(fullAscii)) {
+      return { clean: false, threat: "malicious_pdf_action", reason: "सुरक्षा स्कॅन: PDF मध्ये अ‍ॅक्टिव्ह स्क्रिप्ट/अ‍ॅक्शन ब्लॉक केली आहे." };
+    }
+  }
+  if (mLow.startsWith("image/") && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) {
+    return { clean: false, threat: "zip_disguised_as_image", reason: "सुरक्षा स्कॅन: इमेजच्या नावाखाली लपवलेली ZIP फाईल ब्लॉक केली आहे." };
+  }
+  if (process.env.STRICT_UPLOAD_MAGIC === "1") {
+    if (mLow === "image/png" && !headHex.startsWith("89504e47")) return { clean: false, threat: "magic_mismatch", reason: "PNG हेडर जुळत नाही." };
+    if ((mLow === "image/jpeg" || mLow === "image/jpg") && !headHex.startsWith("ffd8ff")) return { clean: false, threat: "magic_mismatch", reason: "JPEG हेडर जुळत नाही." };
+  }
+  const cleanName = String(fileName || "");
+  if (/\.(?:exe|bat|cmd|sh|ps1|vbs|js|jar|apk|msi|scr|com)(?:$|\s)/i.test(cleanName)) {
+    return { clean: false, threat: "dangerous_extension", reason: "सुरक्षा स्कॅन: धोकादायक फाईल एक्सटेंशन." };
+  }
+  return { clean: true, threat: "", sha256: crypto.createHash("sha256").update(b).digest("hex").slice(0, 24) };
+}
+
+function quarantineUploadFile(fileObj, ownerRef = {}) {
+  if (!DB.uploadQuarantine || typeof DB.uploadQuarantine !== "object") DB.uploadQuarantine = {};
+  const qid = "q_" + Date.now() + "_" + crypto.randomBytes(4).toString("hex");
+  const raw = String(fileObj?.dataUrl || "");
+  const mime = String(fileObj?.mime || "");
+  const name = String(fileObj?.name || "upload");
+  const b64Part = raw.includes(",") ? raw.split(",")[1] : "";
+  const buf = Buffer.from(b64Part, "base64");
+  const rec = {
+    id: qid,
+    name,
+    mime,
+    sizeBytes: buf.length,
+    scanStatus: "quarantined", // locked away until scanner marks "clean" or "blocked"
+    threat: "",
+    sha256: "",
+    ownerId: String(ownerRef.id || ""),
+    kind: String(ownerRef.kind || "attachment"),
+    lockedDataUrl: encryptSensitiveValue(raw),
+    createdAt: Date.now(),
+    scannedAt: 0
+  };
+  DB.uploadQuarantine[qid] = rec;
+  const qKeys = Object.keys(DB.uploadQuarantine);
+  if (qKeys.length > 200) delete DB.uploadQuarantine[qKeys[0]];
+  return rec;
+}
+
+function scanQuarantinedUpload(qid) {
+  const rec = (DB.uploadQuarantine && typeof DB.uploadQuarantine === "object") ? DB.uploadQuarantine[qid] : null;
+  if (!rec) return { ok: false, error: "Quarantine record not found" };
+  const raw = rec.lockedDataUrl ? decryptSensitiveValue(rec.lockedDataUrl).plaintext : "";
+  const m = raw.match(/^data:([a-zA-Z0-9.+/-]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  const buf = m ? Buffer.from(m[2], "base64") : Buffer.alloc(0);
+  const verdict = scanUploadBuffer(buf, rec.mime || (m ? m[1] : ""), rec.name);
+  rec.scannedAt = Date.now();
+  if (!verdict.clean) {
+    rec.scanStatus = "blocked";
+    rec.threat = verdict.threat;
+    rec.lockedDataUrl = ""; // purge infected payload from storage immediately
+    logStructured("warn", "upload.malware_blocked", { qid, threat: verdict.threat, ownerId: rec.ownerId });
+    return { ok: false, scanStatus: "blocked", threat: verdict.threat, reason: verdict.reason };
+  }
+  rec.scanStatus = "clean";
+  rec.sha256 = verdict.sha256;
+  return { ok: true, scanStatus: "clean", sha256: verdict.sha256, dataUrl: raw };
+}
+
+function isFileSafeToServe(fileObj) {
+  if (!fileObj || typeof fileObj !== "object") return false;
+  if (fileObj.scanStatus === "quarantined" || fileObj.scanStatus === "blocked") return false;
+  return true;
+}
+
+function validateUploadDataUrl(dataUrl, declaredMime = "", maxBytes = MAX_UPLOAD_BYTES, opts = {}) {
   const s = String(dataUrl || "");
   if (!s) return { ok: false, error: "फाईल डेटा रिकामा आहे." };
   const m = s.match(/^data:([a-zA-Z0-9.+/-]+);base64,([A-Za-z0-9+/=\s]+)$/);
@@ -3600,6 +3702,14 @@ function validateUploadDataUrl(dataUrl, declaredMime = "", maxBytes = MAX_UPLOAD
   const byteLen = Math.floor((b64Clean.length * 3) / 4) - pad;
   if (byteLen <= 0 || byteLen > maxBytes) {
     return { ok: false, error: `फाईलचा आकार कमाल ${Math.round(maxBytes / (1024 * 1024))}MB पेक्षा जास्त नसावा.` };
+  }
+  if (!opts.skipMalwareScan) {
+    const rawBuf = Buffer.from(b64Clean, "base64");
+    const verdict = scanUploadBuffer(rawBuf, mime, opts.fileName || "");
+    if (!verdict.clean) {
+      logStructured("warn", "upload.malware_rejected", { threat: verdict.threat, mime });
+      return { ok: false, malwareBlocked: true, threat: verdict.threat, error: verdict.reason };
+    }
   }
   return { ok: true, mime, byteLen };
 }
@@ -4405,9 +4515,9 @@ function verifyMediaSignature(ordId, kind, role, sub, expStr, sig) {
 function buildSignedOrderMediaUrls(ord, role, sub) {
   if (!ord) return {};
   return {
-    ready: (ord.readyFile && ord.readyFile.dataUrl && !(Number(ord.dueAmt) > 0)) ? signMediaUrl(ord.id, "ready", role, sub) : "",
-    proof: (ord.submissionProof && ord.submissionProof.dataUrl) ? signMediaUrl(ord.id, "proof", role, sub) : "",
-    challan: (ord.govtChallan && ord.govtChallan.dataUrl) ? signMediaUrl(ord.id, "challan", role, sub) : ""
+    ready: (ord.readyFile && ord.readyFile.dataUrl && isFileSafeToServe(ord.readyFile) && !(Number(ord.dueAmt) > 0)) ? signMediaUrl(ord.id, "ready", role, sub) : "",
+    proof: (ord.submissionProof && ord.submissionProof.dataUrl && isFileSafeToServe(ord.submissionProof)) ? signMediaUrl(ord.id, "proof", role, sub) : "",
+    challan: (ord.govtChallan && ord.govtChallan.dataUrl && isFileSafeToServe(ord.govtChallan)) ? signMediaUrl(ord.id, "challan", role, sub) : ""
   };
 }
 function requireShopPin(req, res) {
@@ -6099,7 +6209,16 @@ const server = http.createServer((req, res) => {
       const allO = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])];
       const ord = allO.find((o) => o.id === id);
       const targetFile = kind === "proof" ? ord?.submissionProof : (kind === "challan" ? ord?.govtChallan : ord?.readyFile);
-      if (!ord || !targetFile || !targetFile.dataUrl) {
+      if (!ord || !targetFile) {
+        return sendJson(res, 404, { ok: false, error: "तयार फाईल अद्याप उपलब्ध नाही." });
+      }
+      if (targetFile.scanStatus === "quarantined") {
+        return sendJson(res, 423, { ok: false, code: "FILE_QUARANTINED", error: "ही फाईल सध्या सुरक्षा स्कॅन (Quarantine) मध्ये आहे — पास झाल्यावरच डाउनलोड होईल." });
+      }
+      if (targetFile.scanStatus === "blocked") {
+        return sendJson(res, 422, { ok: false, code: "MALWARE_BLOCKED", error: "सुरक्षा स्कॅनमध्ये त्रुटी आढळल्याने ही फाईल ब्लॉक केली आहे." });
+      }
+      if (!targetFile.dataUrl) {
         return sendJson(res, 404, { ok: false, error: "तयार फाईल अद्याप उपलब्ध नाही." });
       }
       if (kind === "ready" && Number(ord.dueAmt) > 0) {
@@ -6466,6 +6585,10 @@ const server = http.createServer((req, res) => {
       if (body.dataUrl) {
         const dv = validateUploadDataUrl(body.dataUrl, body.mime || "");
         if (!dv.ok) return sendErr(400, { ok: false, error: dv.error });
+      }
+      if (body.payProofUrl) {
+        const pv = validateUploadDataUrl(body.payProofUrl, "", MAX_UPLOAD_BYTES, { fileName: "pay_proof" });
+        if (!pv.ok) return sendErr(400, { ok: false, code: pv.malwareBlocked ? "MALWARE_BLOCKED" : "INVALID_UPLOAD", error: pv.error });
       }
       const firstDataUrl = body.dataUrl || (atts[0]?.dataUrl || "");
       const rzp = getRzpCreds();
@@ -6974,15 +7097,18 @@ const server = http.createServer((req, res) => {
       const oid = String(u.searchParams.get("id") || "").trim();
       const ord = ORDERS.find((x) => x.id === oid) || (Array.isArray(DB.archivedOrders) ? DB.archivedOrders.find((x) => x.id === oid) : null);
       if (!ord) return sendJson(res, 404, { ok: false, error: "Order not found" });
+      const safeAtts = (Array.isArray(ord.attachments) ? ord.attachments : []).map((a) => isFileSafeToServe(a) ? a : { name: a.name, mime: a.mime, scanStatus: a.scanStatus, locked: true, dataUrl: "" });
+      const safeDataUrl = ord.dataUrl && ord.uploadScanStatus !== "quarantined" && ord.uploadScanStatus !== "blocked" ? ord.dataUrl : "";
       return sendJson(res, 200, {
         ok: true,
         id: ord.id,
         token: ord.token,
         payProofUrl: ord.payProofUrl || "",
-        dataUrl: ord.dataUrl || "",
+        dataUrl: safeDataUrl,
+        uploadScanStatus: ord.uploadScanStatus || "clean",
         fileName: ord.fileName || "",
         mime: ord.mime || "",
-        attachments: Array.isArray(ord.attachments) ? ord.attachments : []
+        attachments: safeAtts
       });
     }
 
@@ -7514,11 +7640,26 @@ const server = http.createServer((req, res) => {
         ORDERS.unshift(ord);
       }
       if (body.dataUrl) {
-        const fv = validateUploadDataUrl(body.dataUrl, body.mime || "", 12 * 1024 * 1024);
-        if (!fv.ok) return sendJson(res, 400, { ok: false, error: fv.error });
+        if (body.quarantineFirst === true) {
+          const pre = validateUploadDataUrl(body.dataUrl, body.mime || "", 12 * 1024 * 1024, { skipMalwareScan: true });
+          if (!pre.ok) return sendJson(res, 400, { ok: false, error: pre.error });
+          const qRec = quarantineUploadFile({ name: String(body.fileName || `${ord.token}.pdf`).slice(0, 80), mime: pre.mime, dataUrl: String(body.dataUrl) }, { id: ord.id, kind: "ready" });
+          ord.readyFile = {
+            name: qRec.name,
+            mime: qRec.mime,
+            quarantineId: qRec.id,
+            scanStatus: "quarantined",
+            dataUrl: "" // locked away in quarantine until scanQuarantinedUpload passes!
+          };
+          await saveDb();
+          return sendJson(res, 202, { ok: true, id: ord.id, token: ord.token, scanStatus: "quarantined", quarantineId: qRec.id });
+        }
+        const fv = validateUploadDataUrl(body.dataUrl, body.mime || "", 12 * 1024 * 1024, { fileName: body.fileName || "" });
+        if (!fv.ok) return sendJson(res, fv.malwareBlocked ? 422 : 400, { ok: false, code: fv.malwareBlocked ? "MALWARE_BLOCKED" : "INVALID_UPLOAD", error: fv.error });
         ord.readyFile = {
           name: String(body.fileName || `${ord.token}.pdf`).slice(0, 80),
           mime: fv.mime,
+          scanStatus: "clean",
           dataUrl: String(body.dataUrl)
         };
       }
@@ -8045,6 +8186,29 @@ const server = http.createServer((req, res) => {
       return sendJson(res, 200, { ok: true, ...getRouteLatencySummary() });
     }
 
+    if (req.method === "POST" && u.pathname === "/api/admin/scan-quarantine") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 16 * 1024);
+      const qid = String(body.quarantineId || "").trim();
+      const qRec = DB.uploadQuarantine && DB.uploadQuarantine[qid];
+      if (!qRec) return sendJson(res, 404, { ok: false, error: "Quarantine record not found" });
+      const scanRes = scanQuarantinedUpload(qid);
+      const ord = ORDERS.find((x) => x.id === qRec.ownerId);
+      if (ord && ord.readyFile && ord.readyFile.quarantineId === qid) {
+        if (scanRes.ok) {
+          ord.readyFile.scanStatus = "clean";
+          ord.readyFile.dataUrl = scanRes.dataUrl;
+          ord.readyFile.sha256 = scanRes.sha256;
+        } else {
+          ord.readyFile.scanStatus = "blocked";
+          ord.readyFile.dataUrl = "";
+          ord.readyFile.threat = scanRes.threat;
+        }
+      }
+      await saveDb();
+      return sendJson(res, scanRes.ok ? 200 : 422, { ok: scanRes.ok, quarantineId: qid, scanStatus: scanRes.scanStatus, threat: scanRes.threat || "" });
+    }
+
     if (req.method === "GET" && u.pathname === "/api/admin/access-audit") {
       if (!requireShopPin(req, res)) return;
       return sendJson(res, 200, getMinimumAccessReport());
@@ -8428,4 +8592,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus, scanUploadBuffer, quarantineUploadFile, scanQuarantinedUpload };
