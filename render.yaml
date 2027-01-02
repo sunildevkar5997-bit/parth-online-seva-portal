@@ -13,7 +13,11 @@ services:
       - key: SHOP_UPI
         value: ""
       - key: SHOP_PIN
-        value: "4321"
+        sync: false
+      - key: SHOP_PIN_HASH
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
       - key: SHOP_PHONE
         value: ""
       - key: SHOP_ADDRESS
@@ -25,6 +29,8 @@ services:
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
       - key: WA_TOKEN
         sync: false

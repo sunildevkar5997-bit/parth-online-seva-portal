@@ -9,15 +9,85 @@ const zlib = require("zlib");
 const { AsyncLocalStorage } = require("node:async_hooks");
 
 const PORT = Number(process.env.PORT) || 3000;
+const IS_PRODUCTION = String(process.env.NODE_ENV || "").toLowerCase() === "production";
 const SHOP_NAME = process.env.SHOP_NAME || "PARTH ONLINE SEVA";
 const SHOP_UPI = process.env.SHOP_UPI || "";
 const SHOP_PHONE = process.env.SHOP_PHONE || "";
 const SHOP_ADDR = process.env.SHOP_ADDRESS || "महा-ई-सेवा केंद्र व CSC सेंटर";
 const SHOP_MAP_URL = process.env.SHOP_MAP_URL || "";
 const SHOP_BANNER = process.env.SHOP_BANNER || "📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • ७/१२ गाव यादी • आधार पत्ता बदल • दाखले";
-const SHOP_PIN = process.env.SHOP_PIN || "4321";
+const SHOP_PIN = process.env.SHOP_PIN || (IS_PRODUCTION ? "" : "4321");
 const SHOP_PIN_HASH = String(process.env.SHOP_PIN_HASH || "").trim();
 const SHOP_SECRET_REF = SHOP_PIN_HASH || SHOP_PIN;
+
+const SERVICE_ACCESS_MATRIX = Object.freeze({
+  customer: Object.freeze({
+    allowed: ["read_public_config", "submit_own_order", "track_own_order_with_pin"],
+    forbidden: ["read_other_orders", "edit_prices", "admin_actions"]
+  }),
+  agent: Object.freeze({
+    allowed: ["create_own_agent_orders", "read_own_agent_orders", "resubmit_own_reverted_order"],
+    forbidden: ["read_other_agent_orders", "edit_rates", "admin_config", "delete_orders"]
+  }),
+  admin: Object.freeze({
+    allowed: ["manage_orders", "manage_rates_and_config", "view_audit_and_metrics"],
+    forbidden: ["unauthenticated_db_overwrite", "bypass_version_check"]
+  }),
+  razorpay_checkout: Object.freeze({
+    keyEnv: "RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET",
+    allowed: ["create_order", "fetch_order_status_reconcile"],
+    forbidden: ["verify_webhooks_in_prod", "refunds_without_admin_trigger", "portal_auth_signing"]
+  }),
+  razorpay_webhook: Object.freeze({
+    keyEnv: "RAZORPAY_WEBHOOK_SECRET",
+    allowed: ["verify_incoming_razorpay_webhook_hmac"],
+    forbidden: ["create_orders", "modify_rates", "admin_login"]
+  }),
+  upstash_redis: Object.freeze({
+    keyEnv: "UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN",
+    allowed: ["get_setex_del_portal_keys"],
+    forbidden: ["arbitrary_eval_lua", "admin_auth"]
+  }),
+  firebase_rtdb: Object.freeze({
+    keyEnv: "FIREBASE_DB_URL + FIREBASE_DB_SECRET",
+    allowed: ["read_write_portal_state_path_only"],
+    forbidden: ["cross_project_admin", "payment_signing"]
+  }),
+  backup_offsite: Object.freeze({
+    keyEnv: "BACKUP_WEBHOOK_URL + BACKUP_WEBHOOK_TOKEN",
+    allowed: ["append_only_snapshot_upload"],
+    forbidden: ["read_live_db", "trigger_deploys"]
+  }),
+  render_deploy_ci: Object.freeze({
+    keyEnv: "RENDER_API_KEY + RENDER_SERVICE_ID",
+    allowed: ["list_deploys", "trigger_rollback_on_failed_health"],
+    forbidden: ["read_customer_vault", "modify_env_secrets"]
+  })
+});
+
+function getMinimumAccessReport() {
+  const warnings = [];
+  if (!SHOP_PIN_HASH && (!SHOP_PIN || SHOP_PIN === "4321")) {
+    warnings.push("default_or_missing_shop_pin");
+  }
+  const hasRzp = !!(process.env.RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_SECRET);
+  if (hasRzp && !String(process.env.RAZORPAY_WEBHOOK_SECRET || "").trim()) {
+    warnings.push("razorpay_webhook_secret_not_separated");
+  }
+  if (hasRzp && String(process.env.RAZORPAY_WEBHOOK_SECRET || "") && process.env.RAZORPAY_WEBHOOK_SECRET === process.env.RAZORPAY_KEY_SECRET) {
+    warnings.push("razorpay_webhook_shares_api_secret");
+  }
+  if (!String(process.env.AUTH_SECRET || process.env.SESSION_SECRET || "").trim() && IS_PRODUCTION) {
+    warnings.push("ephemeral_auth_secret_in_production");
+  }
+  return {
+    ok: warnings.length === 0,
+    productionMode: IS_PRODUCTION,
+    defaultPinBlocked: IS_PRODUCTION && !SHOP_PIN_HASH && (!SHOP_PIN || SHOP_PIN === "4321"),
+    warnings,
+    matrix: SERVICE_ACCESS_MATRIX
+  };
+}
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const DB_FILE = path.join(DATA_DIR, "portal_db.json");
 const RZP_ID = process.env.RAZORPAY_KEY_ID || "";
@@ -6486,6 +6556,9 @@ const server = http.createServer((req, res) => {
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/session") {
+      if (IS_PRODUCTION && !SHOP_PIN_HASH && (!SHOP_PIN || SHOP_PIN === "4321") && process.env.ALLOW_DEFAULT_SHOP_PIN !== "1") {
+        return sendJson(res, 503, { ok: false, code: "INSECURE_DEFAULT_CONFIG", error: "Production मध्ये डीफॉल्ट PIN '4321' बंद केला आहे. कृपया Render Env मध्ये SHOP_PIN किंवा SHOP_PIN_HASH सेट करा." });
+      }
       const body = await readJsonBody(req, 16 * 1024);
       const pin = String(body.pin || req.headers["x-shop-pin"] || "").trim();
       const rlKey = `pin:${getClientIp(req)}`;
@@ -7026,8 +7099,10 @@ const server = http.createServer((req, res) => {
       });
       if (tooLarge) return sendJson(res, 413, { ok: false, error: "Webhook payload too large" });
       const sig = String(req.headers["x-razorpay-signature"] || "");
-      const sec = String(process.env.RAZORPAY_WEBHOOK_SECRET || rzp.secret || "");
-      if (!sec) return sendJson(res, 503, { ok: false, error: "Webhook secret not configured" });
+      const dedicatedWebhookSec = String(process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
+      const allowFallback = !IS_PRODUCTION && process.env.STRICT_SEPARATE_WEBHOOK_SECRET !== "1";
+      const sec = dedicatedWebhookSec || (allowFallback ? String(rzp.secret || "") : "");
+      if (!sec) return sendJson(res, 503, { ok: false, error: dedicatedWebhookSec ? "Webhook secret not configured" : "RAZORPAY_WEBHOOK_SECRET must be set separately from API key secret in production" });
       if (!sig) return sendJson(res, 403, { ok: false, error: "Missing webhook signature" });
       const exp = crypto.createHmac("sha256", sec).update(rawBuf).digest("hex");
       if (!safeEqualStr(exp, sig)) return sendJson(res, 403, { ok: false, error: "Invalid webhook signature" });
@@ -7835,6 +7910,11 @@ const server = http.createServer((req, res) => {
       return sendJson(res, 200, { ok: true, ...getRouteLatencySummary() });
     }
 
+    if (req.method === "GET" && u.pathname === "/api/admin/access-audit") {
+      if (!requireShopPin(req, res)) return;
+      return sendJson(res, 200, getMinimumAccessReport());
+    }
+
     if (req.method === "POST" && u.pathname === "/api/admin/backup-now") {
       if (!requireShopPin(req, res)) return;
       const bkp = await runDailyBackupOnce({ force: true });
@@ -8201,4 +8281,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport };
