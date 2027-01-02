@@ -2234,7 +2234,10 @@ function loadDb() {
       if (Array.isArray(parsed.customCards)) DB.customCards = parsed.customCards;
       if (parsed.customSubOpts && typeof parsed.customSubOpts === "object") DB.customSubOpts = parsed.customSubOpts;
       if (Array.isArray(parsed.hiddenIds)) DB.hiddenIds = parsed.hiddenIds.map(String);
-      if (parsed.serviceOverrides && typeof parsed.serviceOverrides === "object") DB.serviceOverrides = parsed.serviceOverrides;
+      if (parsed.serviceOverrides && typeof parsed.serviceOverrides === "object") {
+        DB.serviceOverrides = parsed.serviceOverrides;
+        stripStaleLegacyOverrides(DB.serviceOverrides);
+      }
       if (Array.isArray(parsed.agents)) DB.agents = parsed.agents;
       if (parsed.refCredits && typeof parsed.refCredits === "object") DB.refCredits = parsed.refCredits;
       if (parsed.loyaltyPoints && typeof parsed.loyaltyPoints === "object") DB.loyaltyPoints = parsed.loyaltyPoints;
@@ -2373,6 +2376,35 @@ function sanitizeDiagStr(v) {
     .slice(0, 140);
 }
 
+function stripStaleLegacyOverrides(ovMap) {
+  if (!ovMap || typeof ovMap !== "object") return false;
+  let dirty = false;
+  const dom = ovMap.domicile;
+  if (dom && typeof dom === "object") {
+    const isOldSlots = Array.isArray(dom.docSlots) && dom.docSlots.length <= 5 &&
+      dom.docSlots.some((s) => /^doc_\d+$/.test(String(s?.k || "")) || /१५ वर्षे रहिवासी पुरावा/.test(String(s?.l || "")));
+    const isOldDocs = Array.isArray(dom.docs) && dom.docs.some((d) => /आधार कार्ड व रेशन कार्ड|१५ वर्षे रहिवासी पुरावा \(वीजबिल\/ग्रामपंचायत\)/.test(String(d || "")));
+    if (isOldSlots) { delete dom.docSlots; dirty = true; }
+    if (isOldDocs) { delete dom.docs; dirty = true; }
+    if ((isOldSlots || isOldDocs) && String(dom.feeNote || "").trim() === "आपले सरकार पोर्टल अर्ज व स्कॅनिंग सेवा") {
+      delete dom.feeNote; dirty = true;
+    }
+    if (!Object.keys(dom).length) delete ovMap.domicile;
+  }
+  const cas = ovMap.caste;
+  if (cas && typeof cas === "object") {
+    const isOldSlots = Array.isArray(cas.docSlots) && cas.docSlots.length <= 5 &&
+      cas.docSlots.some((s) => /^doc_\d+$/.test(String(s?.k || "")) || /तलाठी वंशावळ व प्रतिज्ञापत्र/.test(String(s?.l || "")));
+    const isOldDocs = Array.isArray(cas.docs) && cas.docs.some((d) => /अर्जदाराचे आधार व शाळा दाखला \(LC\)|तलाठी वंशावळ व प्रतिज्ञापत्र/.test(String(d || "")));
+    if (isOldSlots) { delete cas.docSlots; dirty = true; }
+    if (isOldDocs) { delete cas.docs; dirty = true; }
+    if ((isOldSlots || isOldDocs) && String(cas.feeNote || "").trim() === "आपले सरकार पोर्टल वंशावळ व दस्तऐवज अपलोड सेवा") {
+      delete cas.feeNote; dirty = true;
+    }
+    if (!Object.keys(cas).length) delete ovMap.caste;
+  }
+  return dirty;
+}
 function applyRatesPayload(src) {
   if (!src || typeof src !== "object") return;
   const incomingRates = (src.rates && typeof src.rates === "object") ? src.rates : {};
@@ -2395,6 +2427,7 @@ function applyRatesPayload(src) {
   }
   if (src.serviceOverrides && typeof src.serviceOverrides === "object" && (incomingTs >= curTs || (!Object.keys(DB.serviceOverrides).length && Object.keys(src.serviceOverrides).length))) {
     DB.serviceOverrides = src.serviceOverrides;
+    stripStaleLegacyOverrides(DB.serviceOverrides);
   }
 }
 
@@ -5739,6 +5772,7 @@ const server = http.createServer(async (req, res) => {
           if (Object.keys(row).length) cleanOv[String(k)] = row;
         });
         DB.serviceOverrides = cleanOv;
+        stripStaleLegacyOverrides(DB.serviceOverrides);
         updatedRates = true;
       }
       if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();
