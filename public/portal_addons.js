@@ -131,24 +131,9 @@
     } catch {}
   };
 
-  // Smart Combo Saver Hook
-  const origOpenSvc = window.openServicePage;
-  if (typeof origOpenSvc === "function") {
-    window.openServicePage = function (...args) {
-      origOpenSvc.apply(this, args);
-      const pil = document.getElementById("comboSaverPill");
-      if (!pil || typeof SEL === "undefined" || !SEL) return;
-      if (["income", "domicile", "caste"].includes(SEL.id)) {
-        pil.className = "";
-        pil.innerHTML = `<span>💡 <b>कॉम्बो बचत:</b> उत्पन्न+रहिवासी+जात तिन्ही एकत्र <b>₹199</b> मध्ये (₹130 बचत!)</span><button type="button" class="cat act" style="padding:3px 8px;font-size:10.5px;" onclick="pick('combo_student',true)">पॅक पहा</button>`;
-      } else if (["farmercard", "satbara", "aath_a"].includes(SEL.id)) {
-        pil.className = "";
-        pil.innerHTML = `<span>💡 <b>शेतकरी कॉम्बो:</b> Farmer ID + ७/१२ + PM-KISAN एकत्र फक्त <b>₹99</b>!</span><button type="button" class="cat act" style="padding:3px 8px;font-size:10.5px;" onclick="pick('combo_farmer',true)">पॅक पहा</button>`;
-      } else {
-        pil.className = "hid";
-      }
-    };
-  }
+  // Combo saver promotional pricing banner disabled (only shop-configured prices apply)
+  const _pil0 = document.getElementById("comboSaverPill");
+  if (_pil0) { _pil0.className = "hid"; _pil0.innerHTML = ""; }
 
   // Language Toggle (MR / EN)
   const LANG_MAP = {
