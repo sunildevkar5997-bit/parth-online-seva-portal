@@ -5,9 +5,10 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-concurrency=4 test/*.test.js",
     "verify:backup": "node scripts/verify_backup_restore.js",
     "verify:pitr": "node scripts/verify_pitr_restore.js",
+    "verify:rto-rpo": "node scripts/verify_rto_rpo.js",
     "verify:deploy": "node scripts/deploy_verify_and_rollback.js",
     "scan:secrets": "node scripts/secret_scan.js --all"
   },

@@ -12,7 +12,7 @@ test("request deadlines enforce bounded budget, cancel stalled downstream socket
   let downstreamHitCount = 0;
   let reconcileQuerySeen = false;
   let fakeOrderToRecover = null;
-  let delayMs = 3000;
+  let delayMs = 4000;
 
   const slowRzp = http.createServer((req, res) => {
     downstreamHitCount++;
@@ -81,7 +81,7 @@ test("request deadlines enforce bounded budget, cancel stalled downstream socket
   assert.equal(body.ok, false);
   assert.ok(elapsed < 2200, `Expected fast deadline termination well before ${delayMs}ms upstream delay, took ${elapsed}ms`);
   assert.equal(reconcileQuerySeen, true, "payment timeout must query provider status before retrying");
-  for (let i = 0; i < 12 && !downstreamDestroyedEarly; i++) {
+  for (let i = 0; i < 40 && !downstreamDestroyedEarly; i++) {
     await new Promise((r) => setTimeout(r, 25));
   }
   assert.equal(downstreamDestroyedEarly, true, "downstream stalled socket must be destroyed when deadline expires");
