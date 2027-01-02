@@ -2275,7 +2275,7 @@ function loadDb() {
       }
     }
   } catch (e) {
-    console.error("DB load warn:", e.message);
+    logStructured("warn", "db.load_failed", { error: e?.message || "load_error" });
   }
 }
 
@@ -2373,9 +2373,48 @@ let lastCloudDiag = {};
 function sanitizeDiagStr(v) {
   return String(v || "")
     .replace(/https?:\/\/[^@\s]+@/gi, "https://[redacted]@")
-    .replace(/([?&](?:token|key|secret|pin|auth|password)=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/([?&](?:token|key|secret|pin|auth|password|sig|q|mobile|phone|aadhaar)=)[^&\s]+/gi, "$1[redacted]")
     .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[redacted]")
+    .replace(/\b\d{10,12}\b/g, "[redacted-num]")
     .slice(0, 140);
+}
+const SENSITIVE_LOG_KEY_RE = /pass|pin|pwd|secret|token|auth|signature|cookie|mobile|phone|aadhaar|bank|dataurl|attachment|address|email|name|files|utr|otp|cust/i;
+let customLogSink = null;
+function setLogSink(fn) {
+  customLogSink = typeof fn === "function" ? fn : null;
+}
+function sanitizeLogVal(v, keyHint = "") {
+  if (v == null) return undefined;
+  if (keyHint && SENSITIVE_LOG_KEY_RE.test(keyHint)) return "[redacted]";
+  if (typeof v === "string") return sanitizeDiagStr(v);
+  if (typeof v === "number" || typeof v === "boolean") return v;
+  if (Array.isArray(v)) return v.slice(0, 10).map((x) => sanitizeLogVal(x, keyHint));
+  if (typeof v === "object") {
+    const out = {};
+    for (const [k, val] of Object.entries(v)) {
+      if (val !== undefined) out[k] = sanitizeLogVal(val, k);
+    }
+    return out;
+  }
+  return undefined;
+}
+function logStructured(level, event, fields = {}, req = null) {
+  const rec = {
+    ts: new Date().toISOString(),
+    level: String(level || "info"),
+    event: String(event || "app.event"),
+    ...(req?._cid ? { requestId: req._cid } : {}),
+    ...sanitizeLogVal(fields)
+  };
+  const line = JSON.stringify(rec);
+  if (customLogSink) {
+    try { customLogSink(rec, line); } catch {}
+    return rec;
+  }
+  if (process.env.NODE_ENV === "test" && process.env.ENABLE_TEST_LOGS !== "1") return rec;
+  const stream = (level === "error" || level === "warn") ? process.stderr : process.stdout;
+  stream.write(line + "\n");
+  return rec;
 }
 
 function stripStaleLegacyOverrides(ovMap) {
@@ -2510,7 +2549,7 @@ async function hydrateCloudDb() {
         return true;
       }
     } catch (e) {
-      console.error("Cloud DB hydrate warn:", sanitizeDiagStr(e?.message || "hydrate_error"));
+      logStructured("warn", "db.hydrate_failed", { error: e?.message || "hydrate_error" });
     }
     if (attempt < 2) await new Promise((res) => setTimeout(res, 500 * (attempt + 1)));
   }
@@ -2616,7 +2655,7 @@ async function saveDb(opts = {}) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
   } catch (e) {
-    console.error("DB save warn:", e.message);
+    logStructured("warn", "db.save_local_failed", { error: e?.message || "save_error" });
   }
   if (getCloudDbKind() !== "local") {
     try {
@@ -2648,7 +2687,7 @@ async function saveDb(opts = {}) {
       }
       if (tasks.length) await Promise.all(tasks);
     } catch (e) {
-      console.error("Cloud DB save warn:", e.message);
+      logStructured("warn", "db.save_cloud_failed", { error: e?.message || "cloud_save_error" });
     }
   }
 }
@@ -4036,10 +4075,24 @@ function computeShopLiveStatus() {
 
 const server = http.createServer(async (req, res) => {
   res._req = req;
+  const startHr = process.hrtime.bigint();
   const rawCid = String(req.headers?.["x-correlation-id"] || req.headers?.["x-request-id"] || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 48);
   const cid = rawCid || ("cor_" + crypto.randomBytes(6).toString("hex"));
   req._cid = cid;
   res._cid = cid;
+  res.on("finish", () => {
+    const durationMs = Number(((Number(process.hrtime.bigint() - startHr)) / 1e6).toFixed(2));
+    const safePath = String(req.url || "/").split("?")[0].slice(0, 100);
+    const status = Number(res.statusCode || 200);
+    const lvl = status >= 500 ? "error" : (status >= 400 ? "warn" : "info");
+    logStructured(lvl, "http.request", {
+      method: req.method || "GET",
+      path: safePath,
+      status,
+      durationMs,
+      ...(req.auth?.role ? { role: req.auth.role } : {})
+    }, req);
+  });
   if (req.method === "OPTIONS") {
     res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Shop-Pin, X-Idempotency-Key, X-Correlation-Id", "Access-Control-Expose-Headers": "X-Correlation-Id", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "X-Correlation-Id": cid });
     return res.end();
@@ -6881,7 +6934,7 @@ const server = http.createServer(async (req, res) => {
     }
     const safePath = String(req.url || "/").split("?")[0].slice(0, 80);
     const safeMsg = sanitizeDiagStr(err?.message || "Unhandled error");
-    console.error(`[${req._cid || "no-cid"}] ${req.method || "GET"} ${safePath} -> 500 ${safeMsg}`);
+    logStructured("error", "http.unhandled_error", { method: req.method || "GET", path: safePath, status: 500, error: safeMsg }, req);
     sendJson(res, 500, { ok: false, code: "INTERNAL_ERROR", correlationId: req._cid || "", error: "सर्व्हरमध्ये तात्पुरती त्रुटी आली आहे. कृपया पुन्हा प्रयत्न करा." });
   }
 });
@@ -7066,8 +7119,8 @@ function scheduleDailyBackup() {
 }
 
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`Parth Online Seva Public Portal running on http://0.0.0.0:${PORT}`));
+  server.listen(PORT, () => logStructured("info", "server.started", { port: PORT }));
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, setLogSink, logStructured };
