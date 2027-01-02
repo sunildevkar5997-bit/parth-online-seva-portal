@@ -2292,7 +2292,8 @@ const DB = {
   rzpCheckouts: {},
   webhookEvents: {},
   authSecret: "",
-  refreshSessions: {}
+  refreshSessions: {},
+  encryptionKeyRing: null
 };
 const ORDERS = DB.orders;
 const FEEDBACKS = DB.feedbacks;
@@ -2329,6 +2330,7 @@ function loadDb() {
       if (parsed.webhookEvents && typeof parsed.webhookEvents === "object") DB.webhookEvents = parsed.webhookEvents;
       if (typeof parsed.authSecret === "string" && parsed.authSecret) DB.authSecret = parsed.authSecret;
       if (parsed.refreshSessions && typeof parsed.refreshSessions === "object") DB.refreshSessions = parsed.refreshSessions;
+      if (parsed.encryptionKeyRing && typeof parsed.encryptionKeyRing === "object") DB.encryptionKeyRing = parsed.encryptionKeyRing;
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
@@ -3008,6 +3010,128 @@ function sanitizeDlFilename(ord, fallback, mime) {
   return `${nm}_${ct}_${tok}${ext}`;
 }
 
+function getKeyRotationIntervalMs() {
+  return Math.max(100, Number(process.env.KEY_ROTATION_MS) || (90 * 86400000));
+}
+function decodeKeyMaterial(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  const buf = /^[0-9a-fA-F]{64}$/.test(s) ? Buffer.from(s, "hex") : Buffer.from(s, "base64");
+  if (buf.length === 32) return buf;
+  return crypto.createHash("sha256").update(s).digest();
+}
+function ensureEncryptionKeyRing(now = Date.now()) {
+  if (!DB.encryptionKeyRing || typeof DB.encryptionKeyRing !== "object") {
+    DB.encryptionKeyRing = { activeKid: "", keys: {}, updatedAt: now };
+  }
+  const ring = DB.encryptionKeyRing;
+  if (!ring.keys || typeof ring.keys !== "object") ring.keys = {};
+  const envKeysRaw = String(process.env.DATA_ENCRYPTION_KEYS || "").trim();
+  if (envKeysRaw) {
+    envKeysRaw.split(",").forEach((pair) => {
+      const idx = pair.indexOf(":");
+      if (idx <= 0) return;
+      const kid = pair.slice(0, idx).trim();
+      const mat = decodeKeyMaterial(pair.slice(idx + 1));
+      if (kid && mat && !ring.keys[kid]) {
+        ring.keys[kid] = { keyB64: mat.toString("base64"), createdAt: now, status: "retired", source: "env" };
+      }
+    });
+    const envAct = String(process.env.DATA_ENCRYPTION_ACTIVE_KID || "").trim();
+    if (envAct && ring.keys[envAct]) {
+      Object.values(ring.keys).forEach((k) => { if (k && k.status === "active") k.status = "retired"; });
+      ring.keys[envAct].status = "active";
+      ring.activeKid = envAct;
+    }
+  }
+  if (!ring.activeKid || !ring.keys[ring.activeKid]) {
+    const firstId = Object.keys(ring.keys)[0];
+    if (firstId) {
+      ring.activeKid = firstId;
+      ring.keys[firstId].status = "active";
+    } else {
+      const kid = "k1";
+      ring.keys[kid] = { keyB64: crypto.randomBytes(32).toString("base64"), createdAt: now, status: "active" };
+      ring.activeKid = kid;
+      ring.updatedAt = now;
+    }
+  }
+  const cur = ring.keys[ring.activeKid];
+  const rotMs = getKeyRotationIntervalMs();
+  if (cur && (now - Number(cur.createdAt || 0)) >= rotMs) {
+    return rotateEncryptionKey(now, { reason: "scheduled_rotation" }).ring;
+  }
+  return ring;
+}
+function rotateEncryptionKey(now = Date.now(), meta = {}) {
+  const ring = DB.encryptionKeyRing && typeof DB.encryptionKeyRing === "object"
+    ? DB.encryptionKeyRing
+    : ensureEncryptionKeyRing(now);
+  if (ring.activeKid && ring.keys[ring.activeKid]) {
+    ring.keys[ring.activeKid].status = "retired";
+    ring.keys[ring.activeKid].retiredAt = now;
+  }
+  const nextNum = Object.keys(ring.keys || {}).length + 1;
+  let nextKid = `k${nextNum}`;
+  while (ring.keys[nextKid]) nextKid += "_" + crypto.randomBytes(2).toString("hex");
+  ring.keys[nextKid] = {
+    keyB64: crypto.randomBytes(32).toString("base64"),
+    createdAt: now,
+    status: "active",
+    reason: String(meta.reason || "manual_rotation")
+  };
+  ring.activeKid = nextKid;
+  ring.updatedAt = now;
+  logStructured("info", "security.encryption_key_rotated", { activeKid: nextKid, reason: ring.keys[nextKid].reason });
+  return { ring, activeKid: nextKid };
+}
+function getEncryptionKeyStatus(now = Date.now()) {
+  const ring = ensureEncryptionKeyRing(now);
+  const rotMs = getKeyRotationIntervalMs();
+  const activeEntry = ring.keys[ring.activeKid];
+  return {
+    activeKid: ring.activeKid,
+    rotationIntervalMs: rotMs,
+    nextRotationAt: Number(activeEntry?.createdAt || 0) + rotMs,
+    keys: Object.entries(ring.keys).map(([kid, k]) => ({
+      kid,
+      status: kid === ring.activeKid ? "active" : (k.status || "retired"),
+      createdAt: k.createdAt || 0,
+      retiredAt: k.retiredAt || null
+    }))
+  };
+}
+function encryptSensitiveValue(plaintext, opts = {}) {
+  const raw = String(plaintext ?? "");
+  if (!raw) return "";
+  if (raw.startsWith("enc:v1:")) return raw;
+  const ring = ensureEncryptionKeyRing(opts.now || Date.now());
+  const kid = opts.kid && ring.keys[opts.kid] ? opts.kid : ring.activeKid;
+  const keyBuf = Buffer.from(ring.keys[kid].keyB64, "base64");
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", keyBuf, iv);
+  const ct = Buffer.concat([cipher.update(raw, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:v1:${kid}:${iv.toString("base64")}:${tag.toString("base64")}:${ct.toString("base64")}`;
+}
+function decryptSensitiveValue(cipherOrPlain, opts = {}) {
+  const s = String(cipherOrPlain ?? "");
+  if (!s) return { plaintext: "", kid: "", encrypted: false, needsReencrypt: false };
+  if (!s.startsWith("enc:v1:")) {
+    return { plaintext: s, kid: "", encrypted: false, needsReencrypt: true };
+  }
+  const parts = s.split(":");
+  if (parts.length !== 6) throw new Error("Invalid encrypted envelope format");
+  const [, , kid, ivB64, tagB64, ctB64] = parts;
+  const ring = ensureEncryptionKeyRing(opts.now || Date.now());
+  const keyEntry = ring.keys[kid];
+  if (!keyEntry) throw new Error(`Missing decryption key for kid=${kid}`);
+  const decipher = crypto.createDecipheriv("aes-256-gcm", Buffer.from(keyEntry.keyB64, "base64"), Buffer.from(ivB64, "base64"));
+  decipher.setAuthTag(Buffer.from(tagB64, "base64"));
+  const pt = Buffer.concat([decipher.update(Buffer.from(ctB64, "base64")), decipher.final()]).toString("utf8");
+  return { plaintext: pt, kid, encrypted: true, needsReencrypt: kid !== ring.activeKid };
+}
+
 function saveDocsToVault(mob, atts) {
   const m10 = String(mob || "").replace(/\D/g, "").slice(-10);
   if (m10.length !== 10 || !Array.isArray(atts) || !atts.length) return;
@@ -3018,7 +3142,8 @@ function saveDocsToVault(mob, atts) {
     const rawName = String(a.name || "Document").trim();
     const label = rawName.replace(/^\[([^\]]+)\].*$/, "$1").slice(0, 40) || rawName.slice(0, 40);
     const idx = list.findIndex((x) => x.label === label || x.name === rawName);
-    const entry = { id: "v_" + Date.now() + "_" + Math.floor(Math.random() * 999), label, name: rawName, mime: String(a.mime || "image/jpeg"), dataUrl: String(a.dataUrl), ts: Date.now() };
+    const encDataUrl = encryptSensitiveValue(String(a.dataUrl));
+    const entry = { id: "v_" + Date.now() + "_" + Math.floor(Math.random() * 999), label, name: rawName, mime: String(a.mime || "image/jpeg"), dataUrl: encDataUrl, ts: Date.now() };
     if (idx >= 0) list[idx] = entry;
     else list.unshift(entry);
   });
@@ -3059,7 +3184,7 @@ async function saveDb(opts = {}) {
   await withTraceSpan("db.local.write", "CLIENT", { "db.system": "json_file", "db.operation": "write" }, async () => {
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, encryptionKeyRing: DB.encryptionKeyRing || null, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
       if (!opts.skipPitr) recordPitrChange({ pitrDir: opts.pitrDir, ts: opts.pitrTs });
     } catch (e) {
       logStructured("warn", "db.save_local_failed", { error: e?.message || "save_error" });
@@ -5843,9 +5968,19 @@ const server = http.createServer((req, res) => {
           docs: []
         });
       }
-      if (tpCheck.upgraded) await saveDb();
+      let reencrypted = false;
+      const outDocs = list.map((d) => {
+        if (!d || typeof d !== "object") return d;
+        const dec = decryptSensitiveValue(d.dataUrl || "");
+        if (dec.needsReencrypt && dec.plaintext) {
+          d.dataUrl = encryptSensitiveValue(dec.plaintext);
+          reencrypted = true;
+        }
+        return { ...d, dataUrl: dec.plaintext, keyVersion: getEncryptionKeyStatus().activeKid };
+      });
+      if (tpCheck.upgraded || reencrypted) await saveDb();
       clearAuthFail(vltRlKey);
-      return sendJson(res, 200, { ok: true, pinRequired: false, tokenRequired: false, docs: list });
+      return sendJson(res, 200, { ok: true, pinRequired: false, tokenRequired: false, docs: outDocs });
     }
 
     if (req.method === "GET" && u.pathname === "/api/loyalty") {
@@ -7915,6 +8050,18 @@ const server = http.createServer((req, res) => {
       return sendJson(res, 200, getMinimumAccessReport());
     }
 
+    if (req.method === "GET" && u.pathname === "/api/admin/encryption-status") {
+      if (!requireShopPin(req, res)) return;
+      return sendJson(res, 200, { ok: true, ...getEncryptionKeyStatus() });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/rotate-encryption-key") {
+      if (!requireShopPin(req, res)) return;
+      const rot = rotateEncryptionKey(Date.now(), { reason: "admin_manual_rotation" });
+      await saveDb();
+      return sendJson(res, 200, { ok: true, activeKid: rot.activeKid, ...getEncryptionKeyStatus() });
+    }
+
     if (req.method === "POST" && u.pathname === "/api/admin/backup-now") {
       if (!requireShopPin(req, res)) return;
       const bkp = await runDailyBackupOnce({ force: true });
@@ -8281,4 +8428,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus };
