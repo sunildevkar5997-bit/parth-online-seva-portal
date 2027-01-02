@@ -1411,9 +1411,9 @@ const CARDS = [
     "id": "ncl",
     "cat": "cert",
     "ic": "📑",
-    "lbl": "नॉन-क्रिमिलेअर",
+    "lbl": "नॉन-क्रिमिलेअर (NCL - ३ वर्षे उत्पन्न)",
     "defMode": "no_pdf",
-    "feeNote": "आपले सरकार पोर्टल उत्पन्न पडताळणी व अर्ज सेवा",
+    "feeNote": "OBC/VJNT/SBC आरक्षण व प्रवेशासाठी नॉन-क्रिमिलेअर (३ वर्षे उत्पन्न पडताळणी)",
     "docs": [
       "अर्जदाराचा जातीचा दाखला",
       "मागील सलग ३ वर्षांचे उत्पन्न दाखले",
@@ -1448,9 +1448,9 @@ const CARDS = [
     "id": "non_criminal",
     "cat": "cert",
     "ic": "🛡️",
-    "lbl": "नॉन-क्रिमिनल / चारित्र्य दाखला",
+    "lbl": "पोलीस चारित्र्य दाखला (Non-Criminal / PCC)",
     "defMode": "no_pdf",
-    "feeNote": "पोलीस चारित्र्य पडताळणी (Police Clearance / Non-Criminal Certificate) ऑनलाइन अर्ज",
+    "feeNote": "नोकरी, कंपनी किंवा पासपोर्टसाठी पोलीस चारित्र्य पडताळणी (Police Clearance Certificate)",
     "docs": [
       "पासपोर्ट साईझ फोटो व स्वाक्षरी (Photo & Signature)",
       "जन्माचा पुरावा: शाळा सोडल्याचा दाखला (LC / TC) किंवा जन्म दाखला",
@@ -2402,6 +2402,18 @@ function stripStaleLegacyOverrides(ovMap) {
       delete cas.feeNote; dirty = true;
     }
     if (!Object.keys(cas).length) delete ovMap.caste;
+  }
+  const nclOv = ovMap.ncl;
+  if (nclOv && typeof nclOv === "object") {
+    if (String(nclOv.lbl || "").trim() === "नॉन-क्रिमिलेअर") { delete nclOv.lbl; dirty = true; }
+    if (String(nclOv.feeNote || "").trim() === "आपले सरकार पोर्टल उत्पन्न पडताळणी व अर्ज सेवा") { delete nclOv.feeNote; dirty = true; }
+    if (!Object.keys(nclOv).length) delete ovMap.ncl;
+  }
+  const ncOv = ovMap.non_criminal;
+  if (ncOv && typeof ncOv === "object") {
+    if (/^नॉन-क्रिमिनल\s*\/\s*चारित्र्य दाखला$/.test(String(ncOv.lbl || "").trim())) { delete ncOv.lbl; dirty = true; }
+    if (String(ncOv.feeNote || "").trim() === "पोलीस चारित्र्य पडताळणी (Police Clearance / Non-Criminal Certificate) ऑनलाइन अर्ज") { delete ncOv.feeNote; dirty = true; }
+    if (!Object.keys(ncOv).length) delete ovMap.non_criminal;
   }
   return dirty;
 }
