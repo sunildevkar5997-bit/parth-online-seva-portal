@@ -2760,6 +2760,59 @@ function logStructured(level, event, fields = {}, req = null) {
 
 const ROUTE_LATENCY_MAP = new Map();
 const ACTIVE_P95_ALERTS = [];
+const SLO_POLICY = Object.freeze({
+  windowDays: 30,
+  windowMs: 30 * 86400000,
+  targetAvailabilityPct: 99.9,
+  allowedFailureRatio: 0.001,
+  allowedDowntimeMinutes30d: 43.2,
+  targetP95Ms: Math.max(50, Number(process.env.P95_ALERT_THRESHOLD_MS) || 800),
+  onBudgetExhausted: ["freeze_non_critical_deploys", "pause_non_essential_bulk_jobs", "prioritize_reliability_fixes_only"]
+});
+const SLO_EVENTS = [];
+function getMinSloErrorFloor() {
+  return Math.max(1, Number(process.env.SLO_MIN_ERROR_FLOOR) || 20);
+}
+function recordSloOutcome(statusCode, durationMs = 0, routePath = "/", nowMs = Date.now()) {
+  if (String(routePath || "").startsWith("/api/admin/slo")) return;
+  const st = Number(statusCode || 200);
+  const failed = st >= 500;
+  SLO_EVENTS.push({ ts: nowMs, failed, ms: Number(durationMs) || 0 });
+  const cutoff = nowMs - SLO_POLICY.windowMs;
+  while (SLO_EVENTS.length > 0 && SLO_EVENTS[0].ts < cutoff) SLO_EVENTS.shift();
+  if (SLO_EVENTS.length > 50000) SLO_EVENTS.splice(0, SLO_EVENTS.length - 50000);
+}
+function getSloStatus(nowMs = Date.now()) {
+  const cutoff = nowMs - SLO_POLICY.windowMs;
+  const recent = SLO_EVENTS.filter((e) => e.ts >= cutoff);
+  const totalRequests = recent.length;
+  const failedRequests = recent.reduce((n, e) => n + (e.failed ? 1 : 0), 0);
+  const availabilityPct = totalRequests > 0
+    ? Number((((totalRequests - failedRequests) / totalRequests) * 100).toFixed(4))
+    : 100;
+  const minFloor = getMinSloErrorFloor();
+  const allowedErrors = Math.max(minFloor, Math.floor(totalRequests * SLO_POLICY.allowedFailureRatio));
+  const remainingErrorBudget = Math.max(0, allowedErrors - failedRequests);
+  const budgetRemainingPct = allowedErrors > 0 ? Number(((remainingErrorBudget / allowedErrors) * 100).toFixed(2)) : 0;
+  const budgetExhausted = failedRequests >= allowedErrors;
+  return {
+    ok: true,
+    policy: SLO_POLICY,
+    windowRequests: totalRequests,
+    failedRequests,
+    availabilityPct,
+    allowedErrorBudget: allowedErrors,
+    remainingErrorBudget,
+    budgetRemainingPct,
+    budgetExhausted,
+    deployFreeze: budgetExhausted,
+    pauseNonEssentialJobs: budgetExhausted,
+    stoppedActions: budgetExhausted ? SLO_POLICY.onBudgetExhausted : []
+  };
+}
+function resetSloWindow() {
+  SLO_EVENTS.length = 0;
+}
 function calcPercentile(sortedNums, p) {
   if (!sortedNums.length) return 0;
   const idx = Math.min(sortedNums.length - 1, Math.max(0, Math.ceil((p / 100) * sortedNums.length) - 1));
@@ -5386,6 +5439,7 @@ const server = http.createServer((req, res) => {
       if (status >= 500) rootSpan.ok = false;
       const lvl = status >= 500 ? "error" : (status >= 400 ? "warn" : "info");
       recordRouteLatency(`${req.method || "GET"} ${safePath}`, durationMs);
+      recordSloOutcome(status, durationMs, safePath);
       logStructured(lvl, "http.request", {
         method: req.method || "GET",
         path: safePath,
@@ -8512,6 +8566,10 @@ const server = http.createServer((req, res) => {
 
       const wantAsync = u.searchParams.get("async") === "1" || body.async === true;
       if (wantAsync) {
+        const sloNow = getSloStatus();
+        if (sloNow.pauseNonEssentialJobs && body.forceDuringFreeze !== true) {
+          return sendJson(res, 503, { ok: false, code: "SLO_BUDGET_EXHAUSTED", slo: sloNow, error: "⚠️ ३०-दिवसांचे Error Budget संपल्यामुळे तात्पुरते गैर-अत्यावश्यक बल्क जॉब्स थांबवले आहेत — आधी त्रुटी दुरुस्त करा." });
+        }
         const bulkIdemKey = String(req.headers["x-idempotency-key"] || body.idempotencyKey || "").trim() || ("bulk_" + crypto.createHash("sha256").update(JSON.stringify(rows)).digest("hex").slice(0, 24));
         const { job, deduplicated } = defaultQueueManager.enqueue("bulk_orders", rows.length, async (activeJob, flags) => {
           const created = [];
@@ -8551,6 +8609,17 @@ const server = http.createServer((req, res) => {
     if (req.method === "GET" && u.pathname === "/api/admin/metrics") {
       if (!requireShopPin(req, res)) return;
       return sendJson(res, 200, { ok: true, ...getRouteLatencySummary() });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/admin/slo") {
+      if (!requireShopPin(req, res)) return;
+      return sendJson(res, 200, getSloStatus());
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/slo/reset") {
+      if (!requireShopPin(req, res)) return;
+      resetSloWindow();
+      return sendJson(res, 200, getSloStatus());
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/scan-quarantine") {
@@ -8959,4 +9028,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus, scanUploadBuffer, quarantineUploadFile, scanQuarantinedUpload, issueBotPuzzle, verifyBotPuzzle };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus, scanUploadBuffer, quarantineUploadFile, scanQuarantinedUpload, issueBotPuzzle, verifyBotPuzzle, SLO_POLICY, recordSloOutcome, getSloStatus, resetSloWindow };
