@@ -2946,12 +2946,13 @@ function applyRatesPayload(src) {
   }
 }
 
-async function hydrateCloudDb() {
+async function hydrateCloudDb(opts = {}) {
   if (getCloudDbKind() === "local") {
     cloudHydratedOk = true;
     return true;
   }
-  for (let attempt = 0; attempt < 3; attempt++) {
+  const maxAttempts = Math.max(1, Math.min(3, Number(opts.maxAttempts) || 2));
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const [rRes, mRes, oRes, vRes] = await Promise.all([
         cloudDbGetDetailed("parth_portal_rates_v1"),
@@ -3013,18 +3014,25 @@ async function hydrateCloudDb() {
     } catch (e) {
       logStructured("warn", "db.hydrate_failed", { error: e?.message || "hydrate_error" });
     }
-    if (attempt < 2) await new Promise((res) => setTimeout(res, 500 * (attempt + 1)));
+    if (attempt < maxAttempts - 1) await new Promise((res) => setTimeout(res, 250 * (attempt + 1)));
   }
+  cloudHydrateRetryAt = Date.now();
   return false;
 }
 
 async function ensureCloudHydrated() {
-  await cloudHydratePromise;
+  if (cloudHydratedOk || getCloudDbKind() === "local") return;
+  const budgetMs = Math.min(300, Math.max(25, getRemainingDeadlineMs(300)));
+  await Promise.race([
+    cloudHydratePromise,
+    new Promise((resolve) => setTimeout(resolve, budgetMs))
+  ]);
   if (cloudHydratedOk || getCloudDbKind() === "local") return;
   const now = Date.now();
-  if (now - cloudHydrateRetryAt < 4000) return;
+  if (now - cloudHydrateRetryAt < 10000) return;
   cloudHydrateRetryAt = now;
-  await hydrateCloudDb();
+  // Refresh in background so degraded cloud/cache stores never block primary local fallback
+  hydrateCloudDb({ maxAttempts: 1 }).catch(() => {});
 }
 
 function computeExpectedReadyStr(cardType, reqMode, isUrgent) {
@@ -6756,12 +6764,21 @@ const server = http.createServer((req, res) => {
           await saveDb();
         }
       }
+      if (!(rzpOrder && rzpOrder.id)) {
+        const upStatus = Number(rzpOrder?._httpStatus || 0);
+        const failStatus = upStatus >= 500 ? 503 : (upStatus >= 400 ? 502 : 502);
+        return sendJson(res, failStatus, {
+          ok: false,
+          upstreamStatus: upStatus || 0,
+          error: rzpOrder?.error?.description || "ऑनलाईन पेमेंट गेटवे तात्पुरते अनुपलब्ध आहे — कृपया UPI QR किंवा रोख पर्याय वापरा."
+        });
+      }
       return sendJson(res, 200, {
-        ok: !!(rzpOrder && rzpOrder.id),
-        orderId: rzpOrder?.id,
-        amount: rzpOrder?.amount,
+        ok: true,
+        orderId: rzpOrder.id,
+        amount: rzpOrder.amount,
         keyId: rzp.id,
-        error: rzpOrder?.error?.description || ""
+        error: ""
       });
     }
 
