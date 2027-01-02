@@ -1837,7 +1837,7 @@ function renderTrackReuploadSlotsHtml(idx, o) {
     const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
     const isSigSlot = /सही|sign|स्वाक्षरी/i.test(String(s.l || s.k || ""));
     return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;background:#FFF;">
-      ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" width="60" height="45" loading="lazy" decoding="async" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="window.openPortalDocZoom?.(LAST_TRACK_ORDERS[${idx}]&&TRK_SLOT_FILES['${sk}']?.dataUrl,'${safeKey}')" />` : ""}
+      ${isImg ? `<img class="slot-thumb" src="${f.thumbUrl || f.dataUrl}" width="60" height="45" loading="lazy" decoding="async" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="window.openPortalDocZoom?.(LAST_TRACK_ORDERS[${idx}]&&TRK_SLOT_FILES['${sk}']?.dataUrl,'${safeKey}')" />` : ""}
       <div class="slot-meta">
         <div class="slot-lbl" style="font-size:11.5px;">${String(s.l || "").replace(/\s*\*$/, "")}</div>
         ${selHtml}
@@ -1867,9 +1867,18 @@ function commitTrackSlotData(idx, sIdx, key, res) {
     mime: res.mime || "image/jpeg",
     kb: res.kb || 1,
     qualityMsg: res.qualityMsg || "",
-    dataUrl: res.dataUrl
+    dataUrl: res.dataUrl,
+    thumbUrl: ""
   };
   refreshTrackSlotsUi(idx);
+  if (String(res.dataUrl || "").startsWith("data:image/") && window.PortalMotion?.makeWebpThumb) {
+    window.PortalMotion.makeWebpThumb(res.dataUrl, { maxWidth: 160, maxHeight: 120 }).then((tw) => {
+      if (TRK_SLOT_FILES[sk]?.dataUrl === res.dataUrl && tw && tw.startsWith("data:image/webp")) {
+        TRK_SLOT_FILES[sk].thumbUrl = tw;
+        refreshTrackSlotsUi(idx);
+      }
+    }).catch(() => {});
+  }
 }
 async function onPickTrackSlotFile(idx, sIdx, key, inp) {
   const f = inp.files && inp.files[0];
@@ -2129,9 +2138,18 @@ function commitMainSlotData(key, idx, res) {
     lowQuality: !!res.lowQuality,
     qualityMsg: res.qualityMsg || "",
     qrFound: !!res.qrFound,
-    dataUrl: res.dataUrl
+    dataUrl: res.dataUrl,
+    thumbUrl: ""
   };
   renderSlots();
+  if (String(res.dataUrl || "").startsWith("data:image/") && window.PortalMotion?.makeWebpThumb) {
+    window.PortalMotion.makeWebpThumb(res.dataUrl, { maxWidth: 160, maxHeight: 120 }).then((tw) => {
+      if (SLOT_FILES[sk]?.dataUrl === res.dataUrl && tw && tw.startsWith("data:image/webp")) {
+        SLOT_FILES[sk].thumbUrl = tw;
+        renderSlots();
+      }
+    }).catch(() => {});
+  }
 }
 
 async function onPickSlotFile(key, idx, inp) {
@@ -2370,7 +2388,7 @@ function renderSlots() {
       const isImg = f && String(f.dataUrl || "").startsWith("data:image/");
       const isSigSlot = /सही|sign|स्वाक्षरी/i.test(String(s.l || s.k || ""));
       return `<div class="slot-box ${f ? "done" : ""}" style="flex-wrap:wrap;">
-        ${isImg ? `<img class="slot-thumb" src="${f.dataUrl}" width="60" height="45" loading="lazy" decoding="async" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="previewSlotDoc('${safeKey}',${idx})" />` : ""}
+        ${isImg ? `<img class="slot-thumb" src="${f.thumbUrl || f.dataUrl}" width="60" height="45" loading="lazy" decoding="async" alt="${escAttr(s.l || "दस्तऐवज")}" onerror="window.PortalMotion?.handleImgError?.(this)" style="cursor:zoom-in;" onclick="previewSlotDoc('${safeKey}',${idx})" />` : ""}
         <div class="slot-meta">
           <div class="slot-lbl">${escAttr(s.l)}</div>
           ${selHtml}

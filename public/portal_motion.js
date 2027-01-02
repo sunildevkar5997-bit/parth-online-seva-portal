@@ -854,6 +854,40 @@
     return false;
   }
 
+  function makeWebpThumb(dataUrl, opts = {}) {
+    const src = String(dataUrl || "");
+    if (!src.startsWith("data:image/") || typeof Image !== "function" || typeof document === "undefined") {
+      return Promise.resolve(src);
+    }
+    const maxW = Math.max(32, Number(opts.maxWidth) || 160);
+    const maxH = Math.max(32, Number(opts.maxHeight) || 120);
+    const quality = Math.min(0.95, Math.max(0.4, Number(opts.quality) || 0.82));
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const nw = Math.max(1, Number(img.naturalWidth || img.width) || maxW);
+          const nh = Math.max(1, Number(img.naturalHeight || img.height) || maxH);
+          const scale = Math.min(1, maxW / nw, maxH / nh);
+          const tw = Math.max(1, Math.round(nw * scale));
+          const th = Math.max(1, Math.round(nh * scale));
+          const cv = document.createElement("canvas");
+          cv.width = tw;
+          cv.height = th;
+          const ctx = cv.getContext("2d");
+          if (!ctx) return resolve(src);
+          ctx.drawImage(img, 0, 0, tw, th);
+          const webp = cv.toDataURL("image/webp", quality);
+          resolve(webp && webp.startsWith("data:image/webp") ? webp : src);
+        } catch {
+          resolve(src);
+        }
+      };
+      img.onerror = () => resolve(src);
+      img.src = src;
+    });
+  }
+
   function handleImgError(img, optsOrMsg = "फोटो लोड झाला नाही") {
     if (!img) return;
     const opts = (optsOrMsg && typeof optsOrMsg === "object") ? optsOrMsg : { fallbackText: String(optsOrMsg || "फोटो लोड झाला नाही") };
@@ -2421,6 +2455,7 @@
     setBtnIcon,
     hydrateIcons,
     handleImgError,
+    makeWebpThumb,
     refreshSignedMediaUrl,
     handleSignedMediaClick,
     http: {

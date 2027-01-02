@@ -4438,8 +4438,21 @@ const server = http.createServer((req, res) => {
       }
       return sendStaticFile(req, res, path.join(__dirname, "public", "index.html"), "text/html; charset=utf-8", "public, max-age=60, must-revalidate", { "Vary": "User-Agent, Accept-Encoding" });
     }
-    if (isGetOrHead && u.pathname === "/og-banner.png") {
-      if (!sendStaticFile(req, res, path.join(__dirname, "public", "og-banner.png"), "image/png", "public, max-age=86400")) {
+    if (isGetOrHead && (u.pathname === "/og-banner.png" || u.pathname === "/og-banner.webp")) {
+      const reqW = Number(u.searchParams.get("w") || 0);
+      const wantOrig = u.searchParams.get("original") === "1";
+      const acceptHdr = String(req.headers.accept || "").toLowerCase();
+      const supportsWebp = u.pathname === "/og-banner.webp" || (!wantOrig && /\bimage\/webp\b/.test(acceptHdr));
+      const webpFile = (reqW > 0 && reqW <= 640 && fs.existsSync(path.join(__dirname, "public", "og-banner-640.webp")))
+        ? "og-banner-640.webp"
+        : "og-banner.webp";
+      if (supportsWebp && fs.existsSync(path.join(__dirname, "public", webpFile))) {
+        if (!sendStaticFile(req, res, path.join(__dirname, "public", webpFile), "image/webp", "public, max-age=86400", { "Vary": "Accept, Accept-Encoding" })) {
+          return sendJson(res, 404, { ok: false });
+        }
+        return;
+      }
+      if (!sendStaticFile(req, res, path.join(__dirname, "public", "og-banner.png"), "image/png", "public, max-age=86400", { "Vary": "Accept, Accept-Encoding" })) {
         return sendJson(res, 404, { ok: false });
       }
       return;
