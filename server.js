@@ -3785,7 +3785,32 @@ const server = http.createServer(async (req, res) => {
 
     const isGetOrHead = req.method === "GET" || req.method === "HEAD";
     if (isGetOrHead && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
-      return sendStaticFile(req, res, path.join(__dirname, "public", "index.html"), "text/html; charset=utf-8", "public, max-age=60, must-revalidate");
+      const ua = String(req.headers["user-agent"] || "");
+      if (/whatsapp|facebookexternalhit|facebot|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|pinterest|skypeuripreview/i.test(ua)) {
+        const baseUrl = getPortalBaseUrl(req) || "https://parth-online-seva-portal.onrender.com";
+        const svcId = String(u.searchParams.get("svc") || "").trim();
+        const cards = getEffectiveCards();
+        const svcObj = svcId ? cards.find((c) => c.id === svcId) : null;
+        const sh = String(DB.meta.shop || SHOP_NAME || "Parth Online Seva").trim();
+        const title = svcObj
+          ? `${svcObj.ic || "📄"} ${svcObj.lbl} (₹${svcObj.rate}) • ${sh}`
+          : `${sh} • महा-ई-सेवा व CSC डिजिटल सेवा पोर्टल`;
+        const desc = svcObj
+          ? `${svcObj.feeNote || "घरबसल्या ऑनलाईन अर्ज व सेवा"} — थेट मोबाईलवरून अर्ज करा आणि WhatsApp वर PDF मिळवा!`
+          : "घरबसल्या मोबाईलवरून PAN, ७/१२, दाखले, पशुधन योजना व स्मार्ट कार्ड अर्ज करा आणि थेट WhatsApp वर PDF मिळवा!";
+        const pageUrl = `${baseUrl}${u.pathname === "/" ? "/" : u.pathname}${svcObj ? `?svc=${encodeURIComponent(svcObj.id)}` : ""}`;
+        const ogImg = `${baseUrl}/og-banner.png?v=2`;
+        const botHtml = `<!doctype html><html lang="mr"><head><meta charset="utf-8"/><title>${escHtml(title)}</title><meta name="description" content="${escHtml(desc)}"/><meta property="og:type" content="website"/><meta property="og:url" content="${escHtml(pageUrl)}"/><meta property="og:site_name" content="${escHtml(sh)}"/><meta property="og:title" content="${escHtml(title)}"/><meta property="og:description" content="${escHtml(desc)}"/><meta property="og:image" content="${escHtml(ogImg)}"/><meta property="og:image:secure_url" content="${escHtml(ogImg)}"/><meta property="og:image:type" content="image/png"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta name="twitter:card" content="summary_large_image"/></head><body><h1>${escHtml(title)}</h1><p>${escHtml(desc)}</p></body></html>`;
+        res.writeHead(200, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Length": Buffer.byteLength(botHtml),
+          "Cache-Control": "no-store, must-revalidate",
+          "Vary": "User-Agent, Accept-Encoding",
+          "X-Content-Type-Options": "nosniff"
+        });
+        return res.end(req.method === "HEAD" ? undefined : botHtml);
+      }
+      return sendStaticFile(req, res, path.join(__dirname, "public", "index.html"), "text/html; charset=utf-8", "public, max-age=60, must-revalidate", { "Vary": "User-Agent, Accept-Encoding" });
     }
     if (isGetOrHead && u.pathname === "/og-banner.png") {
       if (!sendStaticFile(req, res, path.join(__dirname, "public", "og-banner.png"), "image/png", "public, max-age=86400")) {
