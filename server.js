@@ -2574,7 +2574,7 @@ function getEffectiveCards() {
         rate: resolveCardRate(DB.rates[`${c.id}__${s.sid}`], s.rate)
       };
     });
-    return {
+    const mainEffective = {
       ...c,
       ...(ov.lbl ? { lbl: ov.lbl } : {}),
       ...(ov.ic ? { ic: ov.ic } : {}),
@@ -2589,8 +2589,28 @@ function getEffectiveCards() {
       ...(Array.isArray(ov.customFields) ? { customFields: ov.customFields } : {}),
       ...(Array.isArray(ov.customQuestions) ? { customQuestions: ov.customQuestions } : {}),
       ...(typeof ov.popular === "boolean" ? { popular: ov.popular } : {}),
-      rate: resolveCardRate(DB.rates[c.id], c.rate),
-      subOpts: visSubs.length ? visSubs : undefined
+      rate: resolveCardRate(DB.rates[c.id], c.rate)
+    };
+    let finalSubs = visSubs;
+    if (baseSubs.length === 0 && visSubs.length > 0 && !visSubs.some((s) => s.sid === "__main__")) {
+      finalSubs = [{
+        sid: "__main__",
+        lbl: mainEffective.lbl,
+        rate: mainEffective.rate,
+        mode: mainEffective.defMode || "no_pdf",
+        feeNote: mainEffective.feeNote || "",
+        ...(mainEffective.eta ? { eta: mainEffective.eta } : {}),
+        ...(mainEffective.customerBanner ? { customerBanner: mainEffective.customerBanner } : {}),
+        ...(typeof mainEffective.showDecl === "boolean" ? { showDecl: mainEffective.showDecl } : {}),
+        docs: Array.isArray(mainEffective.docs) ? mainEffective.docs : [],
+        docSlots: Array.isArray(mainEffective.docSlots) ? mainEffective.docSlots : [],
+        ...(Array.isArray(mainEffective.customFields) ? { customFields: mainEffective.customFields } : {}),
+        ...(Array.isArray(mainEffective.customQuestions) ? { customQuestions: mainEffective.customQuestions } : {})
+      }, ...visSubs];
+    }
+    return {
+      ...mainEffective,
+      subOpts: finalSubs.length ? finalSubs : undefined
     };
   });
 }

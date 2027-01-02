@@ -638,7 +638,7 @@ function getActiveCard() {
   if (!SUB) return SEL;
   return {
     ...SEL,
-    lbl: `${SEL.lbl} — ${SUB.lbl}`,
+    lbl: (SUB.sid === "__main__" || SUB.lbl === SEL.lbl) ? SEL.lbl : `${SEL.lbl} — ${SUB.lbl}`,
     rate: SUB.rate != null ? SUB.rate : SEL.rate,
     defMode: SUB.mode || SEL.defMode,
     feeNote: SUB.feeNote || SEL.feeNote,
