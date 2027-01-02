@@ -3091,6 +3091,9 @@ function computeWeakEtag(buf) {
   const hash = crypto.createHash("sha1").update(buf).digest("base64url").slice(0, 14);
   return `W/"${buf.length}-${hash}"`;
 }
+function acceptsBrotli(req) {
+  return !!(req && typeof zlib.brotliCompressSync === "function" && /\bbr\b/i.test(String(req.headers["accept-encoding"] || "")));
+}
 function acceptsGzip(req) {
   return !!(req && /\bgzip\b/i.test(String(req.headers["accept-encoding"] || "")));
 }
@@ -3107,8 +3110,12 @@ function sendCompressed(req, res, status, contentType, bodyBuf, extraHeaders = {
     res.writeHead(304, { "ETag": etag, "Cache-Control": cc, "Vary": "Accept-Encoding" });
     return res.end();
   }
-  const canGzip = !extraHeaders["Content-Encoding"] && buf.length >= 1024 && isCompressibleMime(contentType) && acceptsGzip(req);
-  const out = canGzip ? (extraHeaders._preGzip || zlib.gzipSync(buf, { level: 6 })) : buf;
+  const eligible = !extraHeaders["Content-Encoding"] && buf.length >= 1024 && isCompressibleMime(contentType);
+  const useBr = eligible && acceptsBrotli(req);
+  const useGz = eligible && !useBr && acceptsGzip(req);
+  const out = useBr
+    ? (extraHeaders._preBr || zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }))
+    : (useGz ? (extraHeaders._preGzip || zlib.gzipSync(buf, { level: 6 })) : buf);
   const headers = {
     "Content-Type": contentType,
     "Content-Length": out.length,
@@ -3119,8 +3126,10 @@ function sendCompressed(req, res, status, contentType, bodyBuf, extraHeaders = {
     ...extraHeaders
   };
   delete headers._preGzip;
+  delete headers._preBr;
   if (etag) headers.ETag = etag;
-  if (canGzip) headers["Content-Encoding"] = "gzip";
+  if (useBr) headers["Content-Encoding"] = "br";
+  else if (useGz) headers["Content-Encoding"] = "gzip";
   res.writeHead(status, headers);
   res.end(req && req.method === "HEAD" ? undefined : out);
 }
@@ -3131,14 +3140,19 @@ function sendStaticFile(req, res, filePath, contentType, cacheControl = "public,
   let entry = STATIC_ASSET_CACHE.get(cacheKey);
   if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
     const raw = fs.readFileSync(filePath);
-    const gz = (raw.length >= 1024 && isCompressibleMime(contentType)) ? zlib.gzipSync(raw, { level: 6 }) : null;
-    entry = { mtimeMs: st.mtimeMs, size: st.size, raw, gz, etag: computeWeakEtag(raw) };
+    const comp = raw.length >= 1024 && isCompressibleMime(contentType);
+    const gz = comp ? zlib.gzipSync(raw, { level: 6 }) : null;
+    const br = (comp && typeof zlib.brotliCompressSync === "function")
+      ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
+      : null;
+    entry = { mtimeMs: st.mtimeMs, size: st.size, raw, gz, br, etag: computeWeakEtag(raw) };
     STATIC_ASSET_CACHE.set(cacheKey, entry);
   }
   sendCompressed(req, res, 200, contentType, entry.raw, {
     "Cache-Control": cacheControl,
     "ETag": entry.etag,
     _preGzip: entry.gz,
+    _preBr: entry.br,
     ...extraHeaders
   });
   return true;
