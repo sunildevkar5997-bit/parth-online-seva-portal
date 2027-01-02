@@ -936,7 +936,7 @@ async function loadAgentsList() {
   if (!j.ok || typeof agListOut === "undefined") return;
   const list = Array.isArray(j.agents) ? j.agents : [];
   agListOut.innerHTML = list.length ? list.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#FFF;border:1px solid #DDD6FE;border-radius:8px;padding:6px 8px;margin-top:4px;font-size:12px;">
-    <span><b>${esc(a.code)}</b> • ${esc(a.name)} (${esc(a.mobile || "-")}) • PIN: ${esc(a.pin)} • ${a.commissionPct || 10}%</span>
+    <span><b>${esc(a.code)}</b> • ${esc(a.name)} (${esc(a.mobile || "-")}) • PIN: ${a.pinSet ? "🔐 सुरक्षित (Hashed)" : (a.pin ? esc(a.pin) : "नाही")} • ${a.commissionPct || 10}%</span>
     <span style="display:flex;gap:4px;"><button type="button" class="btn" onclick='cp(${JSON.stringify(location.origin + "/?agent=" + a.code)})'>🔗</button><button type="button" class="btn" style="background:#FEE2E2;color:#DC2626;" onclick="delSubAgent('${esc(a.code)}')">✕</button></span>
   </div>`).join("") : `<div style="font-size:11.5px;color:#64748B;">अद्याप कोणताही सब-एजंट जोडलेला नाही.</div>`;
 }

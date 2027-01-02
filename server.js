@@ -15,6 +15,8 @@ const SHOP_ADDR = process.env.SHOP_ADDRESS || "महा-ई-सेवा के
 const SHOP_MAP_URL = process.env.SHOP_MAP_URL || "";
 const SHOP_BANNER = process.env.SHOP_BANNER || "📢 ताज्या सेवा: नवीन/दुरुस्ती PAN • Voter मो. बदल • ७/१२ गाव यादी • आधार पत्ता बदल • दाखले";
 const SHOP_PIN = process.env.SHOP_PIN || "4321";
+const SHOP_PIN_HASH = String(process.env.SHOP_PIN_HASH || "").trim();
+const SHOP_SECRET_REF = SHOP_PIN_HASH || SHOP_PIN;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const DB_FILE = path.join(DATA_DIR, "portal_db.json");
 const RZP_ID = process.env.RAZORPAY_KEY_ID || "";
@@ -3091,6 +3093,110 @@ function getAccessTtlMs() {
 function getRefreshTtlMs() {
   return Math.max(500, Number(process.env.REFRESH_TOKEN_TTL_MS) || 7 * 24 * 60 * 60 * 1000);
 }
+const ARGON2_M = 19456;
+const ARGON2_T = 2;
+const ARGON2_P = 1;
+const ARGON2_LEN = 32;
+function hashSecretPin(plain) {
+  const msg = String(plain ?? "");
+  const salt = crypto.randomBytes(16);
+  if (typeof crypto.argon2Sync === "function") {
+    const tag = crypto.argon2Sync("argon2id", {
+      message: msg,
+      nonce: salt,
+      parallelism: ARGON2_P,
+      tagLength: ARGON2_LEN,
+      memory: ARGON2_M,
+      passes: ARGON2_T
+    });
+    return `$argon2id$v=19$m=${ARGON2_M},t=${ARGON2_T},p=${ARGON2_P}$${salt.toString("base64")}$${tag.toString("base64")}`;
+  }
+  const derived = crypto.scryptSync(msg, salt, 32, { N: 16384, r: 8, p: 1 });
+  return `$scrypt$N=16384,r=8,p=1$${salt.toString("base64")}$${derived.toString("base64")}`;
+}
+function verifySecretPin(stored, candidate) {
+  const s = String(stored ?? "");
+  const c = String(candidate ?? "");
+  if (!s || !c) return { ok: false, needsUpgrade: false };
+  if (s.startsWith("$argon2id$")) {
+    const parts = s.split("$");
+    if (parts.length !== 6) return { ok: false, needsUpgrade: false };
+    const params = {};
+    parts[3].split(",").forEach((kv) => {
+      const [k, v] = kv.split("=");
+      if (k && v) params[k] = Number(v);
+    });
+    const mem = Number(params.m);
+    const passes = Number(params.t);
+    const par = Number(params.p);
+    if (!Number.isFinite(mem) || !Number.isFinite(passes) || !Number.isFinite(par) || typeof crypto.argon2Sync !== "function") {
+      return { ok: false, needsUpgrade: false };
+    }
+    const salt = Buffer.from(parts[4], "base64");
+    const expected = Buffer.from(parts[5], "base64");
+    if (!salt.length || !expected.length) return { ok: false, needsUpgrade: false };
+    const actual = crypto.argon2Sync("argon2id", {
+      message: c,
+      nonce: salt,
+      parallelism: par,
+      tagLength: expected.length,
+      memory: mem,
+      passes
+    });
+    const ok = actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+    return { ok, needsUpgrade: ok && (mem < ARGON2_M || passes < ARGON2_T) };
+  }
+  if (s.startsWith("$scrypt$")) {
+    const parts = s.split("$");
+    if (parts.length !== 5) return { ok: false, needsUpgrade: false };
+    const salt = Buffer.from(parts[3], "base64");
+    const expected = Buffer.from(parts[4], "base64");
+    if (!salt.length || !expected.length) return { ok: false, needsUpgrade: false };
+    const actual = crypto.scryptSync(c, salt, expected.length, { N: 16384, r: 8, p: 1 });
+    const ok = actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+    return { ok, needsUpgrade: ok && typeof crypto.argon2Sync === "function" };
+  }
+  const ok = safeEqualStr(s, c);
+  return { ok, needsUpgrade: ok };
+}
+function getAgentSecret(ag) {
+  return ag ? String(ag.pinHash || ag.pin || "") : "";
+}
+function sanitizeAgentPublic(ag) {
+  if (!ag || typeof ag !== "object") return null;
+  return {
+    code: ag.code,
+    name: ag.name,
+    mobile: ag.mobile || "",
+    commissionPct: Number(ag.commissionPct) || 10,
+    pinSet: !!(ag.pinHash || ag.pin)
+  };
+}
+function verifyAgentPinAndUpgrade(ag, candidate) {
+  if (!ag) return { ok: false, upgraded: false };
+  const vr = verifySecretPin(getAgentSecret(ag), candidate);
+  if (!vr.ok) return { ok: false, upgraded: false };
+  if (vr.needsUpgrade || ag.pin) {
+    ag.pinHash = hashSecretPin(candidate);
+    delete ag.pin;
+    return { ok: true, upgraded: true };
+  }
+  return { ok: true, upgraded: false };
+}
+function verifyTrackPinAndUpgrade(mob10, candidate) {
+  const saved = (mob10 && mob10.length === 10 && DB.trackPins) ? String(DB.trackPins[mob10] || "") : "";
+  if (!saved) return { ok: true, hasPin: false, upgraded: false };
+  const vr = verifySecretPin(saved, candidate);
+  if (!vr.ok) return { ok: false, hasPin: true, upgraded: false };
+  if (vr.needsUpgrade) {
+    DB.trackPins[mob10] = hashSecretPin(candidate);
+    return { ok: true, hasPin: true, upgraded: true };
+  }
+  return { ok: true, hasPin: true, upgraded: false };
+}
+function verifyShopSecret(candidate) {
+  return verifySecretPin(SHOP_SECRET_REF, candidate).ok;
+}
 function pinDigest(pin) {
   return crypto.createHash("sha256").update(String(pin ?? "")).digest("hex").slice(0, 16);
 }
@@ -3118,10 +3224,10 @@ function verifyAuthAccessToken(rawTok) {
   if (!payload || payload.typ !== "access" || !payload.role || !payload.sub) return { ok: false, code: "UNAUTHENTICATED" };
   if (Date.now() > Number(payload.exp || 0)) return { ok: false, expired: true, code: "TOKEN_EXPIRED", payload };
   const liveVer = payload.role === "admin"
-    ? pinDigest(SHOP_PIN)
+    ? pinDigest(SHOP_SECRET_REF)
     : (() => {
         const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === String(payload.sub || "").toUpperCase());
-        return ag ? pinDigest(ag.pin || "") : "";
+        return ag ? pinDigest(getAgentSecret(ag)) : "";
       })();
   if (!liveVer || !safeEqualStr(liveVer, payload.pinVer || "")) return { ok: false, code: "SESSION_REVOKED" };
   return { ok: true, payload };
@@ -3168,10 +3274,10 @@ function rotateRefreshSession(rawCookieVal, expectedRole) {
     return { ok: false, code: rec.revoked ? "REFRESH_REVOKED" : "SESSION_EXPIRED" };
   }
   const liveVer = rec.role === "admin"
-    ? pinDigest(SHOP_PIN)
+    ? pinDigest(SHOP_SECRET_REF)
     : (() => {
         const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === String(rec.sub || "").toUpperCase());
-        return ag ? pinDigest(ag.pin || "") : "";
+        return ag ? pinDigest(getAgentSecret(ag)) : "";
       })();
   if (!liveVer || !safeEqualStr(liveVer, rec.pinVer || "")) {
     rec.revoked = true;
@@ -3253,7 +3359,7 @@ function requireShopPin(req, res) {
     return false;
   }
   const given = String(req.headers["x-shop-pin"] || "");
-  if (!given || !safeEqualStr(given, SHOP_PIN)) {
+  if (!given || !verifyShopSecret(given)) {
     if (given) recordAuthFail(rlKey);
     sendJson(res, 401, { ok: false, code: given ? "INVALID_PIN" : "UNAUTHENTICATED", error: "अवैध Shop Sync PIN!" });
     return false;
@@ -4220,7 +4326,9 @@ const server = http.createServer(async (req, res) => {
         const agRl = checkAuthRateLimit(agRlKey, 8);
         if (!agRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा एजंट PIN! ${agRl.mins} मिनिटांनी प्रयत्न करा.` });
         const agObj = Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCodeArg) : null;
-        if (agObj && safeEqualStr(String(agObj.pin || ""), agPinArg)) {
+        const agCheck = verifyAgentPinAndUpgrade(agObj, agPinArg);
+        if (agCheck.ok) {
+          if (agCheck.upgraded) await saveDb();
           clearAuthFail(agRlKey);
           if (String(ord.agentCode || "").toUpperCase() !== agCodeArg) {
             return sendJson(res, 403, { ok: false, code: "FORBIDDEN", error: "ही ऑर्डर दुसऱ्या एजंट/खात्याची आहे (Forbidden)." });
@@ -4240,10 +4348,12 @@ const server = http.createServer(async (req, res) => {
           const pinRlKey = `resub:${getClientIp(req)}:${ordMob}`;
           const pinRl = checkAuthRateLimit(pinRlKey, 8);
           if (!pinRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! ${pinRl.mins} मिनिटांनी प्रयत्न करा.` });
-          if (!safeEqualStr(savedPin, String(body.pin || "").trim())) {
+          const tpCheck = verifyTrackPinAndUpgrade(ordMob, String(body.pin || "").trim());
+          if (!tpCheck.ok) {
             recordAuthFail(pinRlKey);
             return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
           }
+          if (tpCheck.upgraded) await saveDb();
           clearAuthFail(pinRlKey);
         }
       }
@@ -4366,10 +4476,11 @@ const server = http.createServer(async (req, res) => {
         );
         if (!ord) return unavail();
         const m10 = String(ord.mobile || "").replace(/\D/g, "").slice(-10);
-        const savedPin = (m10.length === 10 && DB.trackPins) ? String(DB.trackPins[m10] || "") : "";
-        if (savedPin && (!pinParam || !safeEqualStr(savedPin, pinParam))) {
+        const tpCheck = verifyTrackPinAndUpgrade(m10, pinParam);
+        if (!tpCheck.ok) {
           return sendJson(res, 200, { ok: true, kind: "track", pinRequired: true, target: ord.token });
         }
+        if (tpCheck.upgraded) await saveDb();
         return sendJson(res, 200, { ok: true, kind: "track", id: ord.id, token: ord.token, status: ord.status });
       }
 
@@ -4397,7 +4508,8 @@ const server = http.createServer(async (req, res) => {
         if (!rl.ok) {
           return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
         }
-        if (!pinParam || !safeEqualStr(savedPin, pinParam)) {
+        const tpCheck = verifyTrackPinAndUpgrade(mobForLoy, pinParam);
+        if (!tpCheck.ok) {
           if (pinParam) recordAuthFail(trkRlKey);
           return sendJson(res, 200, {
             ok: true,
@@ -4407,6 +4519,7 @@ const server = http.createServer(async (req, res) => {
             orders: []
           });
         }
+        if (tpCheck.upgraded) await saveDb();
         clearAuthFail(trkRlKey);
       }
       const matches = rawMatches.map((o) => ({
@@ -4484,14 +4597,14 @@ const server = http.createServer(async (req, res) => {
         recordAuthFail(setPinRlKey);
         return sendJson(res, 403, { ok: false, error: "अर्ज पडताळणी जुळली नाही." });
       }
-      if (curPin && !safeEqualStr(curPin, oldPin)) {
+      if (curPin && !verifySecretPin(curPin, oldPin).ok) {
         recordAuthFail(setPinRlKey);
         return sendJson(res, 403, { ok: false, error: "सध्याचा PIN चुकीचा आहे." });
       }
       clearAuthFail(setPinRlKey);
       if (!newPin) delete DB.trackPins[mob];
       else if (newPin.length !== 4) return sendJson(res, 400, { ok: false, error: "कृपया नेमका ४ अंकी PIN टाका." });
-      else DB.trackPins[mob] = newPin;
+      else DB.trackPins[mob] = hashSecretPin(newPin);
       await saveDb();
       return sendJson(res, 200, { ok: true, pinEnabled: !!DB.trackPins[mob] });
     }
@@ -4509,7 +4622,7 @@ const server = http.createServer(async (req, res) => {
       const otpRlKey = `otp:${getClientIp(req)}:${tokClean || ordMob}`;
       const otpRl = checkAuthRateLimit(otpRlKey, 10);
       if (!otpRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
-      if (savedPin && !safeEqualStr(savedPin, String(body.pin || "").trim())) {
+      if (savedPin && !verifyTrackPinAndUpgrade(ordMob, String(body.pin || "").trim()).ok) {
         recordAuthFail(otpRlKey);
         return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
       }
@@ -4536,7 +4649,7 @@ const server = http.createServer(async (req, res) => {
       const otpRlKey = `otp:${getClientIp(req)}:${tokClean || ordMob}`;
       const otpRl = checkAuthRateLimit(otpRlKey, 10);
       if (!otpRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
-      if (savedPin && !safeEqualStr(savedPin, String(body.pin || "").trim())) {
+      if (savedPin && !verifyTrackPinAndUpgrade(ordMob, String(body.pin || "").trim()).ok) {
         recordAuthFail(otpRlKey);
         return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
       }
@@ -4563,7 +4676,7 @@ const server = http.createServer(async (req, res) => {
       const otpRlKey = `otp:${getClientIp(req)}:${tokClean || ordMob}`;
       const otpRl = checkAuthRateLimit(otpRlKey, 10);
       if (!otpRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
-      if (savedPin && !safeEqualStr(savedPin, String(body.pin || "").trim())) {
+      if (savedPin && !verifyTrackPinAndUpgrade(ordMob, String(body.pin || "").trim()).ok) {
         recordAuthFail(otpRlKey);
         return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
       }
@@ -4622,7 +4735,8 @@ const server = http.createServer(async (req, res) => {
       }
       const allPool = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])];
       const tokMatchesMob = !!(tokParam && allPool.some((o) => String(o.mobile || "").endsWith(mob) && String(o.token || "").toUpperCase() === tokParam));
-      const pinOk = !!(curPin && pinParam && safeEqualStr(curPin, pinParam));
+      const tpCheck = verifyTrackPinAndUpgrade(mob, pinParam);
+      const pinOk = !!(curPin && pinParam && tpCheck.ok);
       const unlocked = curPin ? pinOk : tokMatchesMob;
       if (!unlocked) {
         if (pinParam || tokParam) recordAuthFail(vltRlKey);
@@ -4635,6 +4749,7 @@ const server = http.createServer(async (req, res) => {
           docs: []
         });
       }
+      if (tpCheck.upgraded) await saveDb();
       clearAuthFail(vltRlKey);
       return sendJson(res, 200, { ok: true, pinRequired: false, tokenRequired: false, docs: list });
     }
@@ -4729,10 +4844,12 @@ const server = http.createServer(async (req, res) => {
         }
         const okCust = (q && String(ord.token || "").toUpperCase() === q) || (digits.length === 10 && String(ord.mobile || "").endsWith(digits));
         if (!okCust) return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "पडताळणी आवश्यक आहे — कृपया पुन्हा लॉगिन/ट्रॅक करा." });
-        if (savedPin && (!pinParam || !safeEqualStr(savedPin, pinParam))) {
+        const tpCheck = verifyTrackPinAndUpgrade(m10, pinParam);
+        if (savedPin && (!pinParam || !tpCheck.ok)) {
           if (pinParam) recordAuthFail(dlRlKey);
           return sendJson(res, 403, { ok: false, code: "PIN_REQUIRED", error: "डाउनलोड पडताळणी जुळली नाही." });
         }
+        if (tpCheck.upgraded) await saveDb();
         if (savedPin) clearAuthFail(dlRlKey);
         grantedRole = "customer"; grantedSub = ord.token || m10 || "";
       }
@@ -4795,10 +4912,12 @@ const server = http.createServer(async (req, res) => {
           if (!rl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
         }
         const okAuth = (q && String(ord.token || "").toUpperCase() === q) || (digits.length === 10 && String(ord.mobile || "").endsWith(digits));
-        if (!okAuth || (savedPin && !safeEqualStr(savedPin, pinParam))) {
+        const tpCheck = savedPin ? verifyTrackPinAndUpgrade(m10, pinParam) : { ok: true, upgraded: false };
+        if (!okAuth || (savedPin && !tpCheck.ok)) {
           if (savedPin && pinParam) recordAuthFail(dlRlKey);
           return sendJson(res, 403, { ok: false, error: "डाउनलोड पडताळणी जुळली नाही." });
         }
+        if (tpCheck.upgraded) await saveDb();
         if (savedPin) clearAuthFail(dlRlKey);
       }
       const b64Part = String(targetFile.dataUrl).split(",")[1] || "";
@@ -5332,12 +5451,12 @@ const server = http.createServer(async (req, res) => {
       if (!rl.ok) {
         return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा PIN! कृपया ${rl.mins} मिनिटांनी पुन्हा प्रयत्न करा.` });
       }
-      if (!pin || !safeEqualStr(pin, SHOP_PIN)) {
+      if (!pin || !verifyShopSecret(pin)) {
         recordAuthFail(rlKey);
         return sendJson(res, 401, { ok: false, code: "INVALID_PIN", error: "चुकीचा Shop PIN!" });
       }
       clearAuthFail(rlKey);
-      const pv = pinDigest(SHOP_PIN);
+      const pv = pinDigest(SHOP_SECRET_REF);
       const acc = signAuthAccessToken("admin", "admin", pv);
       const ref = createRefreshSession("admin", "admin", pv);
       await saveDb();
@@ -5348,7 +5467,7 @@ const server = http.createServer(async (req, res) => {
         exp: acc.exp,
         role: "admin",
         subject: "admin",
-        defaultPinWarning: SHOP_PIN === "4321"
+        defaultPinWarning: !SHOP_PIN_HASH && SHOP_PIN === "4321"
       }, { "Set-Cookie": buildRefreshCookie(req, "parth_admin_rt", ref.cookieVal, ref.maxAgeSec) });
     }
 
@@ -5476,13 +5595,14 @@ const server = http.createServer(async (req, res) => {
       const agRlKey = `ag:${getClientIp(req)}:${code}`;
       const rl = checkAuthRateLimit(agRlKey, 6);
       if (!rl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", error: `⏳ खूप वेळा चुकीचा एजंट PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
-      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code && safeEqualStr(String(a.pin || ""), pin));
-      if (!ag) {
+      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code);
+      const agCheck = verifyAgentPinAndUpgrade(ag, pin);
+      if (!agCheck.ok) {
         recordAuthFail(agRlKey);
         return sendJson(res, 401, { ok: false, code: "INVALID_CREDENTIALS", error: "अवैध एजंट कोड किंवा PIN!" });
       }
       clearAuthFail(agRlKey);
-      const pv = pinDigest(ag.pin || "");
+      const pv = pinDigest(getAgentSecret(ag));
       const acc = signAuthAccessToken("agent", ag.code, pv);
       const ref = createRefreshSession("agent", ag.code, pv);
       await saveDb();
@@ -5499,7 +5619,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/admin/agents") {
       if (!requireShopPin(req, res)) return;
-      return sendJson(res, 200, { ok: true, agents: Array.isArray(DB.agents) ? DB.agents : [] });
+      return sendJson(res, 200, { ok: true, agents: (Array.isArray(DB.agents) ? DB.agents : []).map(sanitizeAgentPublic) });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/agents") {
@@ -5512,12 +5632,14 @@ const server = http.createServer(async (req, res) => {
         const code = String(body.code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
         const name = String(body.name || "").trim();
         const pin = String(body.pin || "").trim();
-        if (!code || !name || !pin) return sendJson(res, 400, { ok: false, error: "कोड, नाव व PIN आवश्यक आहे." });
+        const existing = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code);
+        const pinHash = pin ? hashSecretPin(pin) : getAgentSecret(existing);
+        if (!code || !name || !pinHash) return sendJson(res, 400, { ok: false, error: "कोड, नाव व PIN आवश्यक आहे." });
         DB.agents = (Array.isArray(DB.agents) ? DB.agents : []).filter((a) => String(a.code || "").toUpperCase() !== code);
-        DB.agents.push({ code, name, mobile: String(body.mobile || "").trim(), pin, commissionPct: Math.max(1, Math.min(50, Number(body.commissionPct) || 10)) });
+        DB.agents.push({ code, name, mobile: String(body.mobile || "").trim(), pinHash, commissionPct: Math.max(1, Math.min(50, Number(body.commissionPct) || 10)) });
       }
       await saveDb();
-      return sendJson(res, 200, { ok: true, agents: DB.agents });
+      return sendJson(res, 200, { ok: true, agents: DB.agents.map(sanitizeAgentPublic) });
     }
 
     if (req.method === "GET" && u.pathname === "/api/pending-orders") {
@@ -5604,7 +5726,7 @@ const server = http.createServer(async (req, res) => {
       safeMeta.dailyOrderCap = capNum;
       safeMeta.todayOrdersCount = todayCnt;
       safeMeta.archivedCount = Array.isArray(DB.archivedOrders) ? DB.archivedOrders.length : 0;
-      safeMeta.defaultPinWarning = SHOP_PIN === "4321";
+      safeMeta.defaultPinWarning = !SHOP_PIN_HASH && SHOP_PIN === "4321";
       const cursor = out.reduce((m, o) => Math.max(m, Number(o.statusUpdatedAt || 0), Number(o.resubmittedAt || 0), Number(o.ts || 0)), 0);
       const hasMore = offset + out.length < totalCount;
       return sendJson(res, 200, { ok: true, cursor, serverTs: Date.now(), totalCount, offset, limit, hasMore, nextOffset: offset + out.length, compact, meta: safeMeta, orders: out });
@@ -6692,4 +6814,4 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`Parth Online Seva Public Portal running on http://0.0.0.0:${PORT}`));
 }
 
-module.exports = { server, ORDERS };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin };

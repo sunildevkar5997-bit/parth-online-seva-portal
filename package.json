@@ -4,9 +4,10 @@
   "description": "Public Self-Service PVC Card Portal (Razorpay + WhatsApp Sync for Parth Online Seva v51)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=24.7.0"
   }
 }
