@@ -3247,6 +3247,15 @@ function buildCompactVaultForCloud() {
   return out;
 }
 
+const _cloudSavedHashes = { rates: "", meta: "", orders: "", vault: "" };
+function shouldPushCloudKey(slot, obj) {
+  const raw = JSON.stringify(obj);
+  const h = crypto.createHash("sha1").update(raw).digest("hex");
+  if (_cloudSavedHashes[slot] === h) return false;
+  _cloudSavedHashes[slot] = h;
+  return true;
+}
+
 async function saveDb(opts = {}) {
   primaryWriteSeq++;
   redisCacheEpoch++;
@@ -3266,7 +3275,7 @@ async function saveDb(opts = {}) {
       const hasRates = Object.keys(DB.rates).length > 0 || DB.customCards.length > 0 || Object.keys(DB.customSubOpts).length > 0 || DB.hiddenIds.length > 0 || Object.keys(DB.serviceOverrides).length > 0;
       const tasks = [];
       if (hasRates || opts.forceRates) {
-        tasks.push(cloudDbSet("parth_portal_rates_v1", {
+        const ratesPayload = {
           rates: DB.rates,
           customCards: DB.customCards,
           customSubOpts: DB.customSubOpts,
@@ -3279,15 +3288,25 @@ async function saveDb(opts = {}) {
           printLegalRate: DB.meta.printLegalRate,
           printA3Rate: DB.meta.printA3Rate,
           printBindingRate: DB.meta.printBindingRate
-        }));
+        };
+        if (opts.forceRates || shouldPushCloudKey("rates", ratesPayload)) {
+          tasks.push(cloudDbSet("parth_portal_rates_v1", ratesPayload));
+        }
       }
       // Never overwrite cloud meta/orders if startup hydration failed (unless explicit sync-config)
       if (cloudHydratedOk || opts.forceMeta) {
-        tasks.push(
-          cloudDbSet("parth_portal_meta_v1", { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), feedbacks: DB.feedbacks.slice(0, 100) }),
-          cloudDbSet("parth_portal_orders_v1", buildCompactOrdersForCloud()),
-          cloudDbSet("parth_portal_vault_v1", buildCompactVaultForCloud())
-        );
+        const metaPayload = { meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), feedbacks: DB.feedbacks.slice(0, 100) };
+        const ordersPayload = buildCompactOrdersForCloud();
+        const vaultPayload = buildCompactVaultForCloud();
+        if (opts.forceMeta || shouldPushCloudKey("meta", metaPayload)) {
+          tasks.push(cloudDbSet("parth_portal_meta_v1", metaPayload));
+        }
+        if (shouldPushCloudKey("orders", ordersPayload)) {
+          tasks.push(cloudDbSet("parth_portal_orders_v1", ordersPayload));
+        }
+        if (shouldPushCloudKey("vault", vaultPayload)) {
+          tasks.push(cloudDbSet("parth_portal_vault_v1", vaultPayload));
+        }
       }
       if (tasks.length) await Promise.all(tasks);
     } catch (e) {
