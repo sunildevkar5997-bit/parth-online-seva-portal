@@ -5828,7 +5828,12 @@ const server = http.createServer(async (req, res) => {
         if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
         ord.statusUpdatedAt = Number(body.statusUpdatedAt) || Date.now();
       }
-      if (body.status === "Done") creditOrderLoyalty(ord);
+      if (body.status === "Done") {
+        if (!ord.readyFile && ord.cardType !== "scan_print" && body.allowNoPdf !== true) {
+          return sendJson(res, 400, { ok: false, error: "⚠️ या ऑर्डरची फायनल PDF अद्याप अपलोड नाही — PDF येईपर्यंत पूर्ण करता येणार नाही." });
+        }
+        creditOrderLoyalty(ord);
+      }
       appendAudit(ord, body.by || "Admin", `स्टेटस बदल: ${ord.status}${ord.statusNote ? " (" + ord.statusNote + ")" : ""}`);
       await saveDb();
       const base = getPortalBaseUrl(req);
@@ -5876,13 +5881,20 @@ const server = http.createServer(async (req, res) => {
           });
           changed++;
         } else if (it.status && it.status !== "Pending" && Number(it.statusUpdatedAt || it.ts || 0) >= Number(ord.resubmittedAt || 0) && (ord.status === "Pending" || ord.status !== it.status)) {
-          ord.status = String(it.status);
-          if (it.statusNote != null) ord.statusNote = String(it.statusNote).trim();
-          ord.statusUpdatedAt = Number(it.statusUpdatedAt) || Date.now();
-          if (it.details && typeof it.details === "object" && Object.keys(it.details).length && !Object.keys(ord.details || {}).length) {
-            ord.details = it.details;
+          if (it.status === "Done" && !ord.readyFile && ord.cardType !== "scan_print" && !it.allowNoPdf) {
+            if (it.details && typeof it.details === "object" && Object.keys(it.details).length && !Object.keys(ord.details || {}).length) {
+              ord.details = it.details;
+              changed++;
+            }
+          } else {
+            ord.status = String(it.status);
+            if (it.statusNote != null) ord.statusNote = String(it.statusNote).trim();
+            ord.statusUpdatedAt = Number(it.statusUpdatedAt) || Date.now();
+            if (it.details && typeof it.details === "object" && Object.keys(it.details).length && !Object.keys(ord.details || {}).length) {
+              ord.details = it.details;
+            }
+            changed++;
           }
-          changed++;
         } else if (it.details && typeof it.details === "object" && Object.keys(it.details).length && !Object.keys(ord.details || {}).length) {
           ord.details = it.details;
           changed++;
@@ -5956,6 +5968,9 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req, 32 * 1024);
       const ord = ORDERS.find((o) => o.id === body.id);
       if (ord) {
+        if (!ord.readyFile && ord.cardType !== "scan_print" && body.allowNoPdf !== true) {
+          return sendJson(res, 400, { ok: false, error: "⚠️ या ऑर्डरची फायनल PDF अद्याप अपलोड नाही — फायनल PDF येईपर्यंत काम पूर्ण करता येणार नाही." });
+        }
         ord.status = "Done";
         creditOrderLoyalty(ord);
         delete ord.dataUrl;
@@ -6090,9 +6105,31 @@ const server = http.createServer(async (req, res) => {
       if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही" });
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
+      if (typeof body.expectedReadyStr === "string" && body.expectedReadyStr.trim()) {
+        ord.expectedReadyStr = body.expectedReadyStr.trim().slice(0, 60);
+      }
+      if (typeof body.status === "string" && ["Accepted", "Processing"].includes(body.status) && ord.status !== "Done") {
+        ord.status = body.status;
+        ord.statusUpdatedAt = Date.now();
+      }
+      if (typeof body.statusNote === "string" && body.statusNote.trim()) {
+        ord.statusNote = body.statusNote.trim().slice(0, 240);
+      }
       if (typeof body.govtAppNo === "string" && body.govtAppNo.trim()) {
         ord.govtAppNo = body.govtAppNo.trim().slice(0, 60);
-        if (ord.mobile) sendCustomerWa(ord.mobile, `🏛️ नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) चा शासकीय अर्ज क्र.: *${ord.govtAppNo}*\n🔍 स्टेटस पहा:\n${trackUrl}`).catch(() => {});
+        if (ord.status !== "Done") ord.status = "Processing";
+        ord.statusUpdatedAt = Date.now();
+        if (!body.statusNote) {
+          ord.statusNote = `🏛️ सरकारी फॉर्म भरला (अर्ज क्र.: ${ord.govtAppNo})${ord.expectedReadyStr ? ` • ${ord.expectedReadyStr}` : ""} — फायनल PDF येणे बाकी`;
+        }
+        appendAudit(ord, body.by || "Admin", `अर्ज भरला (क्र. ${ord.govtAppNo}) — PDF बाकी`);
+        if (ord.mobile) sendCustomerWa(ord.mobile, `🏛️ नमस्कार ${ord.customerName}, तुमच्या *${ord.cardLabel}* (#${ord.token}) चा शासकीय फॉर्म भरला गेला आहे (अर्ज क्र.: *${ord.govtAppNo}*).${ord.expectedReadyStr ? `\n📅 अंदाजे कालावधी: *${ord.expectedReadyStr}*` : ""}\n⏳ फायनल PDF तयार झाल्यावर तुम्हाला लगेच पाठवली जाईल.\n🔍 स्टेटस पहा:\n${trackUrl}`).catch(() => {});
+      } else if (body.status === "Processing" && ord.status === "Processing") {
+        if (!ord.statusNote) {
+          ord.statusNote = `🏛️ सरकारी फॉर्म भरला${ord.expectedReadyStr ? ` (${ord.expectedReadyStr})` : ""} — फायनल PDF येणे बाकी`;
+        }
+        appendAudit(ord, body.by || "Admin", `अर्ज भरला (${ord.expectedReadyStr || "PDF बाकी"})`);
+        if (ord.mobile) sendCustomerWa(ord.mobile, `🏛️ नमस्कार ${ord.customerName}, तुमचा *${ord.cardLabel}* (#${ord.token}) चा फॉर्म भरला आहे.${ord.expectedReadyStr ? `\n📅 फायनल PDF वेळ: *${ord.expectedReadyStr}*` : ""}\n⏳ PDF आल्यावर येथे मिळेल:\n${trackUrl}`).catch(() => {});
       }
       if (typeof body.deliveryStatus === "string" && body.deliveryStatus.trim()) {
         ord.deliveryStatus = body.deliveryStatus.trim();
@@ -6115,8 +6152,8 @@ const server = http.createServer(async (req, res) => {
           dataUrl: String(body.submissionProof.dataUrl),
           ts: Date.now()
         };
-        if (ord.status === "Pending") ord.status = "Accepted";
-        ord.statusNote = ord.statusNote || "🏛️ शासकीय पोर्टलवर अर्ज दाखल — पावती अपलोड केली आहे ✓";
+        if (ord.status !== "Done") ord.status = "Processing";
+        ord.statusNote = ord.statusNote || "🏛️ सरकारी फॉर्म भरून पावती जोडली — फायनल PDF येणे बाकी ✓";
         if (ord.mobile) sendCustomerWa(ord.mobile, `🏛️ नमस्कार ${ord.customerName}, तुमचा *${ord.cardLabel}* (#${ord.token}) अर्ज शासकीय पोर्टलवर दाखल झाला असून पावती पोर्टलवर जोडली आहे ✓\n🔍 पावती डाउनलोड करा:\n${trackUrl}`).catch(() => {});
       }
       if (Number(body.creditWalletAmt) > 0) {

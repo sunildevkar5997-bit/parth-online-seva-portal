@@ -1643,13 +1643,13 @@ async function runTrackSearch() {
     LAST_TRACK_ORDERS = j.orders;
   const renderTrackResults = () => {
     trackOut.innerHTML = j.orders.map((o, idx) => {
-    const mapCol = { Done: "#15803D", Accepted: "#0284C7", Processing: "#0284C7", Reverted: "#EA580C", Rejected: "#DC2626" };
-    const mapLbl = { Done: "✅ मंजूर / तयार (Ready)", Accepted: "👍 स्वीकारले (Accepted)", Processing: "⚙️ प्रक्रिया सुरू", Reverted: "🔁 दुरुस्ती / कागदपत्र हवे (Reverted)", Rejected: "❌ नाकारले (Rejected)" };
+    const mapCol = { Done: "#15803D", Accepted: "#0284C7", Processing: "#B45309", Reverted: "#EA580C", Rejected: "#DC2626" };
+    const mapLbl = { Done: "✅ पूर्ण / फायनल PDF तयार", Accepted: "👍 स्वीकारले (Accepted)", Processing: "🏛️ अर्ज भरला — फायनल PDF येणे बाकी", Reverted: "🔁 दुरुस्ती / कागदपत्र हवे (Reverted)", Rejected: "❌ नाकारले (Rejected)" };
     const col = mapCol[o.status] || "#D97706";
     const stLbl = mapLbl[o.status] || "⏳ प्रलंबित (Pending)";
     const s1 = "done";
-    const s2 = o.status === "Done" ? "done" : ((o.status === "Accepted" || o.status === "Processing" || o.govtAppNo) ? "cur" : "");
-    const s3 = o.status === "Done" ? "done" : "";
+    const s2 = (o.status === "Done" || o.status === "Processing" || o.govtAppNo || o.hasSubmissionProof) ? "done" : (o.status === "Accepted" ? "cur" : "");
+    const s3 = (o.status === "Done" && o.hasReadyPdf) ? "done" : ((o.status === "Done") ? "done" : ((o.status === "Processing" || o.govtAppNo || o.hasSubmissionProof) ? "cur" : ""));
     const s4 = (o.deliveryStatus === "handed_over" || o.deliveryStatus === "dispatched") ? "done" : (o.deliveryStatus === "ready_shop" ? "cur" : "");
     const curDet = o.details || {};
     const shareWaTxt = encodeURIComponent(`📄 *${CFG.shop || "PARTH ONLINE SEVA"}* — अर्ज स्टेटस\nटोकन: #${o.token}\nसेवा: ${o.cardLabel}\nस्थिती: ${stLbl}\nट्रॅक लिंक: ${location.origin}/track?q=${encodeURIComponent(o.token)}`);
@@ -1661,11 +1661,12 @@ async function runTrackSearch() {
       <div style="font-size:12px;margin-top:3px;">👤 ${escAttr(o.customerName)} • <b style="color:${col};">${stLbl}</b></div>
       <div class="trk-steps">
         <div class="trk-step ${s1}">१. अर्ज जमा ✓</div>
-        <div class="trk-step ${s2}">२. प्रक्रिया ${s2 === "done" ? "✓" : (s2 === "cur" ? "⚙" : "")}</div>
-        <div class="trk-step ${s3}">३. पूर्ण PDF ${s3 === "done" ? "✓" : ""}</div>
+        <div class="trk-step ${s2}">२. फॉर्म भरला ${s2 === "done" ? "✓" : (s2 === "cur" ? "⚙" : "")}</div>
+        <div class="trk-step ${s3}">३. फायनल PDF ${s3 === "done" ? "✓" : (s3 === "cur" ? "⏳" : "")}</div>
         <div class="trk-step ${s4}">४. डिलिव्हरी ${s4 === "done" ? "✓" : ""}</div>
       </div>
-      ${o.statusNote ? `<div style="font-size:12px;color:#1E3A8A;margin-top:3px;">💬 ${escAttr(o.statusNote)}</div>` : ""}
+      ${(o.status === "Processing" && !o.hasReadyPdf) ? `<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;font-size:11.5px;font-weight:800;">⏳ शासकीय फॉर्म भरला आहे — फायनल PDF तयार होण्यासाठी ${escAttr(o.expectedReadyStr || "१-७ दिवस")} लागू शकतात. PDF येताच येथे डाउनलोड बटन येईल व WhatsApp वर पाठवले जाईल.${o.govtAppNo ? `<div style="margin-top:3px;color:#1D4ED8;">🏛️ सरकारी अर्ज क्र.: <b>${escAttr(o.govtAppNo)}</b></div>` : ""}</div>` : ""}
+      ${o.statusNote ? `<div style="font-size:12px;color:#1E3A8A;margin-top:4px;">💬 ${escAttr(o.statusNote)}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="cat" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="downloadPortalReceipt(${idx})">🧾 पावती डाउनलोड</button>
         <button type="button" class="cat" style="background:#ECFDF5;border-color:#6EE7B7;color:#047857;" onclick="downloadTrackBillA4(${idx})">📄 पक्के A4 बिल</button>

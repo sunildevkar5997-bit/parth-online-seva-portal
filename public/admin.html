@@ -121,9 +121,10 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <button class="btn btn-p" data-f="all" onclick="setF('all',this)">सर्व</button>
             <button class="btn" data-f="Pending" onclick="setF('Pending',this)">⏳ Pending</button>
-            <button class="btn" data-f="Accepted" onclick="setF('Accepted',this)">⚙️ Accepted</button>
+            <button class="btn" data-f="Accepted" onclick="setF('Accepted',this)">👍 Accepted</button>
+            <button class="btn" data-f="Processing" onclick="setF('Processing',this)" style="color:#92400E;border-color:#F59E0B;">🏛️ अर्ज भरला (PDF बाकी)</button>
             <button class="btn" data-f="Reverted" onclick="setF('Reverted',this)">🔁 Reverted</button>
-            <button class="btn" data-f="Done" onclick="setF('Done',this)">✅ Approved</button>
+            <button class="btn" data-f="Done" onclick="setF('Done',this)">✅ पूर्ण (PDF पाठवलेली)</button>
             <button class="btn" data-f="Rejected" onclick="setF('Rejected',this)">❌ Rejected</button>
             <label style="font-size:12px;font-weight:800;margin-inline-start:auto;display:flex;align-items:center;gap:4px;"><input id="chkIncArchived" type="checkbox" style="width:auto;" onchange="loadOrders()" /> Archive पहा</label>
             <button type="button" class="btn" onclick="openBookmarkletModal()" style="font-size:11px;background:#EEF2FF;color:#3730A3;border-color:#C7D2FE;">🔖 PC Auto-Fill</button>
@@ -864,9 +865,23 @@ function dlUrl(dataUrl, name) {
 }
 
 async function setStatus(id, st) {
-  const note = prompt("ग्राहकासाठी स्टेटस संदेश (उदा. फॉर्म सबमिट झाला / उद्या तयार होईल):", st === "Processing" ? "पोर्टलवर प्रक्रिया सुरू आहे" : "काम पूर्ण झाले आहे");
+  const note = prompt("ग्राहकासाठी स्टेटस संदेश (उदा. फॉर्म सबमिट झाला / उद्या तयार होईल):", st === "Processing" ? "सरकारी फॉर्म भरला आहे — फायनल PDF येणे बाकी" : (st === "Accepted" ? "अर्ज स्वीकारला — फॉर्म भरणे सुरू आहे" : "काम पूर्ण झाले आहे"));
   if (note === null) return;
   await api("POST", "/api/admin/update-status", { id, status: st, statusNote: note });
+  loadOrders();
+}
+async function markOrderApplied(id, curAppNo, curEta) {
+  const appNo = prompt("🏛️ सरकारी Application / Token No. टाका (ऐच्छिक पण उपयुक्त):", curAppNo || "");
+  if (appNo === null) return;
+  const eta = prompt("📅 फायनल PDF यायला किती दिवस लागतील? (उदा. १-२ दिवस किंवा ३-७ दिवस):", curEta || "३-७ दिवस");
+  if (eta === null) return;
+  const payload = {
+    id,
+    status: "Processing",
+    expectedReadyStr: eta.trim() || "१-७ दिवस",
+    ...(appNo.trim() ? { govtAppNo: appNo.trim() } : {})
+  };
+  await api("POST", "/api/admin/order-extra-meta", payload);
   loadOrders();
 }
 
@@ -946,7 +961,7 @@ function renderOrders() {
   const q = (qSearch.value || "").trim().toLowerCase();
   const vf = (document.getElementById("vilFilterSel")?.value || "").trim();
   const vis = ORDERS.filter(o => {
-    if (!(FILTER === "all" || o.status === FILTER || (FILTER === "Accepted" && o.status === "Processing"))) return false;
+    if (!(FILTER === "all" || o.status === FILTER || (FILTER === "Processing" && o.status !== "Done" && (o.govtAppNo || o.hasSubmissionProof)))) return false;
     if (vf && String(o.details?.village || "").trim() !== vf) return false;
     if (!q) return true;
     const d = o.details || {};
@@ -987,11 +1002,12 @@ function renderOrders() {
       }).join("")}</div>` : ""}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
         ${(atts.length || o.hasDataUrl || o.dataUrl) ? `<button class="btn" onclick="oneClickPrintOrder('${esc(o.id)}')" style="background:#0B2543;color:#FFF;">🖨️ 1-Click Print</button>` : ""}
-        <button class="btn btn-p" onclick="setStatus('${esc(o.id)}','Accepted')">⚙️ Accept</button>
+        <button class="btn btn-p" onclick="setStatus('${esc(o.id)}','Accepted')">👍 Accept</button>
+        <button class="btn" onclick="markOrderApplied('${esc(o.id)}',${JSON.stringify(o.govtAppNo||"")},${JSON.stringify(o.expectedReadyStr||"")})" style="background:#FEF3C7;color:#92400E;border-color:#F59E0B;">🏛️ अर्ज भरला (PDF बाकी)</button>
         <button class="btn" onclick="claimOrderToggle('${esc(o.id)}',${!!o.claimedBy})" style="background:#EFF6FF;color:#1D4ED8;">${o.claimedBy ? "🔓 सोडा" : "🙋 काम घ्या"}</button>
         <button class="btn btn-w" onclick="setStatus('${esc(o.id)}','Reverted')">🔁 Revert</button>
         <button class="btn" style="background:#FEE2E2;color:#DC2626;border-color:#FCA5A5;" onclick="setStatus('${esc(o.id)}','Rejected')">❌ Reject</button>
-        <button class="btn btn-g" onclick="pickFulfill('${esc(o.id)}')">📤 PDF अपलोड → Approve</button>
+        <button class="btn btn-g" onclick="pickFulfill('${esc(o.id)}')">📤 फायनल PDF अपलोड → पूर्ण</button>
         <button class="btn" onclick="reqLiveOtp('${esc(o.id)}','${esc(o.token)}')" style="background:#EEF2FF;color:#1D4ED8;">🔐 Live OTP</button>
         <button class="btn" onclick="cloneOrder('${esc(o.id)}')">📋 Clone</button>
         <button class="btn" onclick="setPostTrack('${esc(o.id)}','${esc(o.token)}')">🚚 पोस्ट ट्रॅक</button>
