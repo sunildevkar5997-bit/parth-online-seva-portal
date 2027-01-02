@@ -659,3 +659,29 @@ html.pm-kb-open body {
   font-weight: 900;
   cursor: pointer;
 }
+/* Below-the-fold paint & layout skipping (kept off above-the-fold hero & top grid) */
+#cardsGrid .tile:nth-child(n+16) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 128px;
+}
+#portalFaqCard {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+  scroll-margin-top: 16px;
+}
+#shopFooter {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+  scroll-margin-top: 16px;
+}
+#shopReviewsList {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+#ordList .card.ord:nth-child(n+8),
+#agOrdersOut .ord:nth-child(n+7),
+#paneCfg .card:nth-child(n+3) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+  scroll-margin-top: 16px;
+}
