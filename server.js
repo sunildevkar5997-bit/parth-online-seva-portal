@@ -3888,6 +3888,59 @@ const QUEUE_LIMITS = Object.freeze({
   scaleDownDelayMs: Math.max(20, Number(process.env.QUEUE_SCALE_DOWN_MS) || 30000)
 });
 
+const DEFAULT_DB_BATCH_SIZE = 20;
+async function executeBatchWrites(rows, applyRowFn, opts = {}) {
+  const list = Array.isArray(rows) ? rows : [];
+  const batchSize = Math.min(50, Math.max(1, Math.floor(Number(opts.batchSize) || DEFAULT_DB_BATCH_SIZE)));
+  const allowPartial = opts.allowPartial !== false;
+  const commitChunkFn = typeof opts.commitChunkFn === "function" ? opts.commitChunkFn : null;
+  const stopIfFn = typeof opts.stopIfFn === "function" ? opts.stopIfFn : null;
+
+  const succeeded = [];
+  const failedRows = [];
+  let batchesExecuted = 0;
+
+  for (let start = 0; start < list.length; start += batchSize) {
+    if (stopIfFn && stopIfFn()) break;
+    const chunk = list.slice(start, start + batchSize);
+    const chunkSucceeded = [];
+    for (let offset = 0; offset < chunk.length; offset++) {
+      if (stopIfFn && stopIfFn()) break;
+      const rowIndex = start + offset;
+      try {
+        const res = await applyRowFn(chunk[offset], rowIndex);
+        if (res && res.ok === false) {
+          if (!allowPartial) {
+            throw Object.assign(new Error(res.error || `Row ${rowIndex + 1} failed`), { rowIndex });
+          }
+          failedRows.push({ rowIndex, error: String(res.error || "Invalid row"), ref: String(res.ref || "") });
+        } else if (res !== null && res !== undefined) {
+          chunkSucceeded.push(res.item !== undefined ? res.item : res);
+        }
+      } catch (e) {
+        if (!allowPartial) throw e;
+        failedRows.push({ rowIndex, error: sanitizeDiagStr(e?.message || "Row write failed") });
+      }
+    }
+    if (chunkSucceeded.length > 0 && commitChunkFn) {
+      await commitChunkFn(chunkSucceeded, batchesExecuted);
+    }
+    succeeded.push(...chunkSucceeded);
+    batchesExecuted++;
+  }
+  return {
+    ok: failedRows.length === 0,
+    partialSuccess: succeeded.length > 0 && failedRows.length > 0,
+    batchSize,
+    batchesExecuted,
+    totalRows: list.length,
+    succeededCount: succeeded.length,
+    failedCount: failedRows.length,
+    succeeded,
+    failedRows
+  };
+}
+
 function createDurableJob(type, total = 0, opts = {}) {
   if (!Array.isArray(DB.jobs)) DB.jobs = [];
   const idemKey = String(opts.idempotencyKey || "").trim().slice(0, 120);
@@ -8522,45 +8575,60 @@ const server = http.createServer((req, res) => {
       const rows = Array.isArray(body.rows) ? body.rows.slice(0, 100) : [];
       if (!rows.length) return sendJson(res, 400, { ok: false, error: "बल्क यादी रिकामी आहे." });
       const cardsNow = getEffectiveCards();
-      for (const [idx, r] of rows.entries()) {
-        const rawRate = r.rate != null && r.rate !== "" ? Number(r.rate) : Number(cardsNow[0]?.rate ?? 50);
-        if (!Number.isFinite(rawRate) || rawRate < 0) {
-          return sendJson(res, 400, { ok: false, error: `ओळ ${idx + 1}: दर अवैध किंवा ऋण आहे.` });
+      const allowPartial = body.allowPartial === true;
+      const batchSize = Math.min(25, Math.max(1, Math.floor(Number(body.batchSize) || DEFAULT_DB_BATCH_SIZE)));
+      const validateRow = (r, idx) => {
+        const name = String(r?.customerName || r?.name || "").trim();
+        if (!name) return { ok: false, error: `ओळ ${idx + 1}: ग्राहकाचे नाव रिकामे आहे.` };
+        const rawRate = r?.rate != null && r?.rate !== "" ? Number(r.rate) : Number(cardsNow[0]?.rate ?? 50);
+        if (!Number.isFinite(rawRate) || rawRate < 0) return { ok: false, error: `ओळ ${idx + 1}: दर अवैध किंवा ऋण आहे.` };
+        return { ok: true, name, rawRate };
+      };
+      if (!allowPartial) {
+        for (const [idx, r] of rows.entries()) {
+          const chk = validateRow(r, idx);
+          if (!chk.ok && chk.error.includes("दर अवैध")) {
+            return sendJson(res, 400, { ok: false, error: chk.error });
+          }
         }
       }
       const makeOrderFromRow = (r, idx) => {
-        const name = String(r.customerName || r.name || "").trim();
-        if (!name) return null;
+        const chk = validateRow(r, idx);
+        if (!chk.ok) return { ok: false, error: chk.error, ref: String(r?.mobile || r?.name || "") };
+        const name = chk.name;
         const card = cardsNow.find((c) => c.id === r.cardType || c.lbl === r.cardType) || cardsNow.find((c) => c.id === body.defaultCardType) || cardsNow[0];
         const rawRate = r.rate != null && r.rate !== "" ? Number(r.rate) : Number(card?.rate ?? 50);
         const mob = String(r.mobile || "").replace(/\D/g, "").slice(-10);
         const token = genWebToken();
         return {
-          id: "web_" + Date.now() + "_b" + idx,
-          token,
-          requestMode: "no_pdf",
-          cardType: card?.id || "income",
-          subOptId: "",
-          cardLabel: String(r.cardLabel || card?.lbl || "ऑनलाईन सेवा"),
-          rate: rawRate,
-          customerName: name,
-          mobile: mob,
-          payMethod: "CAMP_BULK",
-          utr: "CAMP",
-          razorpayVerified: true,
-          fileName: "Bulk Camp Import",
-          expectedReadyStr: computeExpectedReadyStr(card?.id || "income", "no_pdf"),
-          details: {
-            aadhaarNo: String(r.aadhaarNo || "").replace(/\D/g, ""),
-            district: String(r.district || "").trim(),
-            taluka: String(r.taluka || "").trim(),
-            village: String(r.village || "").trim(),
-            gatNo: String(r.gatNo || "").trim(),
-            docNo: String(r.gatNo || "").trim()
-          },
-          status: "Pending",
-          statusNote: "कॅम्प / शाळा बल्क यादीतून नोंदवली आहे",
-          ts: Date.now()
+          ok: true,
+          order: {
+            id: "web_" + Date.now() + "_b" + idx,
+            token,
+            requestMode: "no_pdf",
+            cardType: card?.id || "income",
+            subOptId: "",
+            cardLabel: String(r.cardLabel || card?.lbl || "ऑनलाईन सेवा"),
+            rate: rawRate,
+            customerName: name,
+            mobile: mob,
+            payMethod: "CAMP_BULK",
+            utr: "CAMP",
+            razorpayVerified: true,
+            fileName: "Bulk Camp Import",
+            expectedReadyStr: computeExpectedReadyStr(card?.id || "income", "no_pdf"),
+            details: {
+              aadhaarNo: String(r.aadhaarNo || "").replace(/\D/g, ""),
+              district: String(r.district || "").trim(),
+              taluka: String(r.taluka || "").trim(),
+              village: String(r.village || "").trim(),
+              gatNo: String(r.gatNo || "").trim(),
+              docNo: String(r.gatNo || "").trim()
+            },
+            status: "Pending",
+            statusNote: "कॅम्प / शाळा बल्क यादीतून नोंदवली आहे",
+            ts: Date.now()
+          }
         };
       };
 
@@ -8572,38 +8640,53 @@ const server = http.createServer((req, res) => {
         }
         const bulkIdemKey = String(req.headers["x-idempotency-key"] || body.idempotencyKey || "").trim() || ("bulk_" + crypto.createHash("sha256").update(JSON.stringify(rows)).digest("hex").slice(0, 24));
         const { job, deduplicated } = defaultQueueManager.enqueue("bulk_orders", rows.length, async (activeJob, flags) => {
-          const created = [];
-          for (let i = 0; i < rows.length; i++) {
-            if (flags?.cancelled) break;
-            const ord = makeOrderFromRow(rows[i], i);
-            if (ord) {
-              ord.id = `web_bulk_${activeJob.id}_${i}`;
-              if (!ORDERS.some((x) => x.id === ord.id)) {
-                ORDERS.unshift(ord);
-              }
-              created.push({ id: ord.id, token: ord.token, customerName: ord.customerName });
+          const batchRes = await executeBatchWrites(rows, (r, i) => {
+            const built = makeOrderFromRow(r, i);
+            if (!built.ok) return built;
+            const ord = built.order;
+            ord.id = `web_bulk_${activeJob.id}_${i}`;
+            if (!ORDERS.some((x) => x.id === ord.id)) {
+              ORDERS.unshift(ord);
             }
             activeJob.processed = i + 1;
-            activeJob.count = created.length;
+            activeJob.count = (activeJob.count || 0) + 1;
             activeJob.updatedAt = Date.now();
-            if (i % 10 === 9) await new Promise((r) => setTimeout(r, 15));
-          }
-          return { count: created.length };
+            return { ok: true, item: { id: ord.id, token: ord.token, customerName: ord.customerName } };
+          }, {
+            batchSize,
+            allowPartial: true,
+            stopIfFn: () => !!flags?.cancelled,
+            commitChunkFn: async () => { await saveDb(); }
+          });
+          return { count: batchRes.succeededCount, failedCount: batchRes.failedCount, failedRows: batchRes.failedRows, batchesExecuted: batchRes.batchesExecuted };
         }, { idempotencyKey: bulkIdemKey });
         await saveDb();
         return sendJson(res, 202, { ok: true, async: true, deduplicated, jobId: job.id, job: serializeJob(job), workerPool: defaultQueueManager.getStats() });
       }
 
-      const created = [];
-      for (const [idx, r] of rows.entries()) {
-        const ord = makeOrderFromRow(r, idx);
-        if (ord) {
-          ORDERS.unshift(ord);
-          created.push({ id: ord.id, token: ord.token, customerName: ord.customerName });
-        }
+      const batchRes = await executeBatchWrites(rows, (r, idx) => {
+        const built = makeOrderFromRow(r, idx);
+        if (!built.ok) return built;
+        const ord = built.order;
+        ORDERS.unshift(ord);
+        return { ok: true, item: { id: ord.id, token: ord.token, customerName: ord.customerName } };
+      }, {
+        batchSize,
+        allowPartial,
+        commitChunkFn: async () => { await saveDb(); }
+      });
+      if (batchRes.succeededCount === 0 && batchRes.failedCount > 0) {
+        return sendJson(res, 400, { ok: false, error: batchRes.failedRows[0]?.error || "बल्क यादीत वैध नोंदी नाहीत.", failedRows: batchRes.failedRows });
       }
-      await saveDb();
-      return sendJson(res, 200, { ok: true, count: created.length, created });
+      return sendJson(res, 200, {
+        ok: true,
+        count: batchRes.succeededCount,
+        created: batchRes.succeeded,
+        failedCount: batchRes.failedCount,
+        failedRows: batchRes.failedRows,
+        batchSize: batchRes.batchSize,
+        batchesExecuted: batchRes.batchesExecuted
+      });
     }
 
     if (req.method === "GET" && u.pathname === "/api/admin/metrics") {
@@ -9028,4 +9111,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus, scanUploadBuffer, quarantineUploadFile, scanQuarantinedUpload, issueBotPuzzle, verifyBotPuzzle, SLO_POLICY, recordSloOutcome, getSloStatus, resetSloWindow };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus, scanUploadBuffer, quarantineUploadFile, scanQuarantinedUpload, issueBotPuzzle, verifyBotPuzzle, SLO_POLICY, recordSloOutcome, getSloStatus, resetSloWindow, DEFAULT_DB_BATCH_SIZE, executeBatchWrites };
