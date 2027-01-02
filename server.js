@@ -2896,6 +2896,7 @@ async function saveDb(opts = {}) {
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+      if (!opts.skipPitr) recordPitrChange({ pitrDir: opts.pitrDir, ts: opts.pitrTs });
     } catch (e) {
       logStructured("warn", "db.save_local_failed", { error: e?.message || "save_error" });
     }
@@ -7562,6 +7563,133 @@ function restoreBackupToTestDb(rawOrGzBuf, targetDbFile, expectedChecksum = "") 
   };
 }
 
+const PITR_RETENTION_DAYS = Math.max(7, Number(process.env.PITR_RETENTION_DAYS) || 7);
+let pitrSeq = 0;
+function getDefaultPitrDir() {
+  const custom = String(process.env.PITR_DIR || "").trim();
+  if (custom) return custom;
+  const bkp = String(process.env.BACKUP_DIR || "").trim();
+  return bkp ? path.join(bkp, "pitr") : path.join(DATA_DIR, "pitr");
+}
+function pruneOldPitrFiles(dir, nowTs) {
+  try {
+    const cutoffMs = nowTs - (PITR_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    const cutoffDay = new Date(cutoffMs).toISOString().slice(0, 10);
+    for (const f of fs.readdirSync(dir)) {
+      const bm = f.match(/^base-(\d+)\.json\.gz$/);
+      if (bm && Number(bm[1]) < cutoffMs) {
+        try { fs.unlinkSync(path.join(dir, f)); } catch {}
+        continue;
+      }
+      const wm = f.match(/^wal-(\d{4}-\d{2}-\d{2})\.ndjson$/);
+      if (wm && wm[1] < cutoffDay) {
+        try { fs.unlinkSync(path.join(dir, f)); } catch {}
+      }
+    }
+  } catch {}
+}
+function recordPitrChange(opts = {}) {
+  try {
+    const dir = path.resolve(opts.pitrDir || getDefaultPitrDir());
+    const nowTs = Math.max(1, Math.floor(Number(opts.ts) || Date.now()));
+    fs.mkdirSync(dir, { recursive: true });
+    const { gzBuf, checksum } = buildFullBackupPayload();
+    const existingBases = fs.readdirSync(dir)
+      .map((f) => { const m = f.match(/^base-(\d+)\.json\.gz$/); return m ? { file: f, ts: Number(m[1]) } : null; })
+      .filter(Boolean)
+      .sort((a, b) => a.ts - b.ts);
+    const latestBase = existingBases[existingBases.length - 1];
+    if (opts.forceBaseSnapshot || !latestBase || (nowTs - latestBase.ts) >= 24 * 60 * 60 * 1000) {
+      fs.writeFileSync(path.join(dir, `base-${nowTs}.json.gz`), gzBuf);
+    }
+    const dayKey = new Date(nowTs).toISOString().slice(0, 10);
+    const walEntry = {
+      ts: nowTs,
+      iso: new Date(nowTs).toISOString(),
+      seq: ++pitrSeq,
+      sha256: checksum,
+      stateGzB64: gzBuf.toString("base64")
+    };
+    fs.appendFileSync(path.join(dir, `wal-${dayKey}.ndjson`), JSON.stringify(walEntry) + "\n", "utf8");
+    pruneOldPitrFiles(dir, nowTs);
+    return { ok: true, dir, ts: nowTs, seq: walEntry.seq, sha256: checksum };
+  } catch (e) {
+    return { ok: false, error: sanitizeDiagStr(e?.message || "pitr_write_err") };
+  }
+}
+function restoreToPointInTime(pitrDir, targetTimeInput, targetDbFile) {
+  const startHr = process.hrtime.bigint();
+  const absDir = path.resolve(pitrDir || getDefaultPitrDir());
+  const absTarget = path.resolve(targetDbFile);
+  if (absTarget === path.resolve(DB_FILE)) {
+    throw new Error("Refusing to overwrite live DB_FILE during point-in-time recovery");
+  }
+  const parsedTs = typeof targetTimeInput === "number" ? targetTimeInput : Date.parse(String(targetTimeInput || ""));
+  if (!Number.isFinite(parsedTs) || parsedTs <= 0) {
+    throw new Error("Invalid target timestamp for point-in-time recovery");
+  }
+  if (!fs.existsSync(absDir)) {
+    throw new Error(`PITR directory not found: ${absDir}`);
+  }
+  const allFiles = fs.readdirSync(absDir);
+  const bases = allFiles
+    .map((f) => { const m = f.match(/^base-(\d+)\.json\.gz$/); return m ? { file: f, ts: Number(m[1]) } : null; })
+    .filter((b) => b && b.ts <= parsedTs)
+    .sort((a, b) => a.ts - b.ts);
+  const chosenBase = bases[bases.length - 1] || null;
+  let stateData = null;
+  let baseTs = 0;
+  if (chosenBase) {
+    const rawGz = fs.readFileSync(path.join(absDir, chosenBase.file));
+    const snap = JSON.parse(zlib.gunzipSync(rawGz).toString("utf8"));
+    if (!snap || snap.version !== 1 || !snap.data) throw new Error("Corrupt PITR base snapshot");
+    stateData = snap.data;
+    baseTs = chosenBase.ts;
+  }
+
+  const walFiles = allFiles.filter((f) => /^wal-\d{4}-\d{2}-\d{2}\.ndjson$/.test(f)).sort();
+  const entries = [];
+  for (const wf of walFiles) {
+    const lines = fs.readFileSync(path.join(absDir, wf), "utf8").split(/\r?\n/).filter(Boolean);
+    for (const ln of lines) {
+      try {
+        const rec = JSON.parse(ln);
+        if (rec && Number(rec.ts) >= baseTs && Number(rec.ts) <= parsedTs && rec.stateGzB64) {
+          entries.push(rec);
+        }
+      } catch {}
+    }
+  }
+  entries.sort((a, b) => (Number(a.ts) - Number(b.ts)) || (Number(a.seq) - Number(b.seq)));
+  for (const rec of entries) {
+    const gz = Buffer.from(rec.stateGzB64, "base64");
+    const actualSha = crypto.createHash("sha256").update(gz).digest("hex");
+    if (rec.sha256 && !safeEqualStr(actualSha, rec.sha256)) {
+      throw new Error(`WAL entry checksum mismatch at seq ${rec.seq}`);
+    }
+    const snap = JSON.parse(zlib.gunzipSync(gz).toString("utf8"));
+    if (snap && snap.version === 1 && snap.data) stateData = snap.data;
+  }
+  if (!stateData) {
+    throw new Error(`No base snapshot or WAL history available at or before ${new Date(parsedTs).toISOString()}`);
+  }
+  fs.mkdirSync(path.dirname(absTarget), { recursive: true });
+  fs.writeFileSync(absTarget, JSON.stringify(stateData, null, 2), "utf8");
+  const durationMs = Number(((Number(process.hrtime.bigint() - startHr)) / 1e6).toFixed(2));
+  return {
+    ok: true,
+    targetDbFile: absTarget,
+    restoredTs: parsedTs,
+    restoredToIso: new Date(parsedTs).toISOString(),
+    baseSnapshotFile: chosenBase ? chosenBase.file : null,
+    replayedWalCount: entries.length,
+    durationMs,
+    ordersCount: Array.isArray(stateData.orders) ? stateData.orders.length : 0,
+    ratesCount: Object.keys(stateData.rates || {}).length,
+    agentsCount: Array.isArray(stateData.agents) ? stateData.agents.length : 0
+  };
+}
+
 function scheduleDailyBackup() {
   const t1 = setTimeout(() => { runDailyBackupOnce().catch(() => {}); }, 30000);
   if (typeof t1.unref === "function") t1.unref();
@@ -7574,4 +7702,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole };
