@@ -4406,6 +4406,7 @@ function renderPortalUploadProgress(pct, phaseLabel) {
 window.__cancelPortalUpload = () => {
   try { __activeUploadCtrl?.abort(); } catch {}
 };
+const __PORTAL_LOADED_AT = Date.now();
 async function sendFinalOrder(extra = {}) {
   const act = getActiveCard();
   const reqEpoch = __portalViewEpoch;
@@ -4424,6 +4425,7 @@ async function sendFinalOrder(extra = {}) {
   } : (sch && sch.customForm ? collectDynServiceFields(act, allProofs) : collectStaticFallbackDetails(act, mob, allProofs));
   details.partialDocs = !!PORTAL_PARTIAL_DOCS;
   const clientOrderId = ensureSingleClientOrderId(act, mob);
+  const botQuiet = window.PortalMotion?.botShield?.getQuietFields ? window.PortalMotion.botShield.getQuietFields(__PORTAL_LOADED_AT) : { _hp: "", _formLoadedAt: __PORTAL_LOADED_AT };
   const payload = {
     clientOrderId,
     requestMode: MODE, cardType: act.id, subOptId: SUB ? SUB.sid : "", cardLabel: act.lbl, rate: getPayableRate(act), couponCode: COUPON.code || "",
@@ -4433,7 +4435,7 @@ async function sendFinalOrder(extra = {}) {
     fileName: atts.map((a) => a.name).join(", "),
     mime: first.mime || "", dataUrl: first.dataUrl || "",
     payProofUrl: PAY_PROOF ? PAY_PROOF.dataUrl : "",
-    attachments: atts, details, ...extra
+    attachments: atts, details, ...botQuiet, ...extra
   };
   __activeUploadCtrl = typeof AbortController === "function" ? new AbortController() : null;
   const doSubmit = async () => {
@@ -4507,6 +4509,11 @@ async function sendFinalOrder(extra = {}) {
       }
       updateStickyBar();
     }, window.PortalMotion?.reduced?.() ? 100 : 420);
+  } else if (j.code === "BOT_CHALLENGE_REQUIRED" && j.challenge && window.PortalMotion?.botShield?.promptPuzzle && !extra.botChallengeToken) {
+    const solved = await window.PortalMotion.botShield.promptPuzzle(j.challenge);
+    if (solved) return sendFinalOrder({ ...extra, ...solved });
+    errBox.textContent = j.error || "मानव पडताळणी रद्द केली.";
+    paySubmitBtn.disabled = false;
   } else {
     if (j.conflict || !j.duplicate) { __activeClientOrderId = ""; __activeClientOrderSig = ""; }
     errBox.textContent = `${j.error || "सबमिट करताना त्रुटी"}${j.correlationId ? ` (Ref: ${j.correlationId})` : ""}`;

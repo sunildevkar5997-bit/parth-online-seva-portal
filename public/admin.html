@@ -246,6 +246,41 @@
             <button type="button" class="btn btn-p" onclick="setupAdminPasskey()">➕ या डिव्हाइसवर Passkey जोडा</button>
             <div id="admPasskeyOut" style="font-size:12px;margin-top:6px;"></div>
           </div>
+          <div style="margin-top:12px;padding:10px;border:1.5px solid #F59E0B;border-radius:10px;background:#FFFBEB;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <div style="font-size:13px;font-weight:900;color:#92400E;">🛡️ सुरक्षा / WAF, Bot Shield व CrowdSec</div>
+              <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="loadSecurityPanel()">🔄 रिफ्रेश</button>
+            </div>
+            <div id="secStatusBadge" style="font-size:11.5px;font-weight:800;color:#78350F;margin-bottom:6px;">लोड होत आहे...</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+              <div>
+                <label style="font-size:11.5px;font-weight:800;display:block;">WAF संरक्षण मोड</label>
+                <select id="mWafMode" class="inp">
+                  <option value="enforce">🛡️ Enforce (हल्ले थेट ब्लॉक करा)</option>
+                  <option value="challenge">🧩 Challenge (पडताळणी कोडे दाखवा)</option>
+                  <option value="monitor">👁️ Monitor (फक्त नोंद ठेवा)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:11.5px;font-weight:800;display:block;">Allowlist IPs (कॉमाseparated)</label>
+                <input id="mAllowIps" class="inp" placeholder="उदा. 103.x.x.x" />
+              </div>
+            </div>
+            <label style="font-size:11.5px;font-weight:800;display:block;">कस्टम पडताळणी पेज शीर्षक (Challenge Title)</label>
+            <input id="mSecChalTitle" class="inp" placeholder="🛡️ सुरक्षा तपासणी — मानव पडताळणी" />
+            <label style="font-size:11.5px;font-weight:800;display:block;margin-top:5px;">कस्टम पडताळणी संदेश (Challenge Subtitle)</label>
+            <input id="mSecChalSub" class="inp" placeholder="असामान्य रहदारी आढळल्यामुळे कृपया पडताळणी पूर्ण करा." />
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
+              <button type="button" class="btn btn-p" onclick="saveSecurityCfg()">💾 सुरक्षा सेटिंग सेव्ह</button>
+              <button type="button" class="btn" style="background:#FEE2E2;color:#B91C1C;" onclick="clearAutoSecurityBans()">🧹 Auto-Bans काढा</button>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+              <input id="secBanIpIn" class="inp" placeholder="IP ब्लॉक करा (उदा. 203.0.113.10)" style="flex:1 1 150px;" />
+              <input id="secBanReasonIn" class="inp" placeholder="कारण (ऐच्छिक)" style="flex:1 1 120px;" />
+              <button type="button" class="btn" style="background:#DC2626;color:#FFF;" onclick="manualBanIp()">⛔ IP ब्लॉक</button>
+            </div>
+            <div id="secEventsOut" style="margin-top:8px;font-size:11px;color:#334155;"></div>
+          </div>
           <button class="btn btn-g pm-ico-inline" style="width:100%;justify-content:center;margin-top:12px;padding:11px;" onclick="saveMeta()"><span data-ico="save" data-ico-size="sm"></span><span>वेबसाइट सेटिंग सेव्ह करा</span></button>
           <div id="cfgMsg" style="font-size:12px;font-weight:800;color:#15803D;margin-top:6px;"></div>
         </div>
@@ -458,7 +493,7 @@ async function applyVerifiedAdminDeepLink() {
     }
   }
 }
-async function login() {
+async function login(extraBot = {}) {
   const enteredPin = pinIn.value.trim();
   const btn = document.querySelector("#loginBox button.btn-p");
   if (!enteredPin) { loginErr.textContent = "कृपया Shop PIN टाका"; return; }
@@ -467,7 +502,7 @@ async function login() {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: enteredPin })
+      body: JSON.stringify({ pin: enteredPin, ...extraBot })
     });
     const data = await r.json().catch(() => ({ ok: false }));
     if (!r.ok && !data.error) data.error = "चुकीचा पिन";
@@ -477,6 +512,10 @@ async function login() {
     ? await window.PortalMotion.runButtonProgress(btn, doSess, { pendingText: "तपासत आहे..." })
     : await doSess();
   if (!s || s.skipped) return;
+  if (s.code === "BOT_CHALLENGE_REQUIRED" && s.challenge && window.PortalMotion?.botShield?.promptPuzzle && !extraBot.botChallengeToken) {
+    const solved = await window.PortalMotion.botShield.promptPuzzle(s.challenge);
+    if (solved) return login(solved);
+  }
   if (!s.ok || !s.accessToken) { loginErr.textContent = s.error || "चुकीचा पिन"; return; }
   pinIn.value = "";
   const auth = getAdminAuth();
@@ -660,6 +699,61 @@ function showTab(t) {
   if (typeof tRep !== "undefined") tRep.classList.toggle("act", t === "rep");
   tCfg.classList.toggle("act", t === "cfg");
   if (t === "rep") loadReportsSummary();
+  if (t === "cfg") loadSecurityPanel();
+}
+
+async function loadSecurityPanel() {
+  if (!isAdminAuthed()) return;
+  const j = await api("GET", "/api/admin/security", undefined, { deadlineKey: "read", cancelKey: "admSec" }).catch(() => null);
+  if (!j || !j.ok) return;
+  if (typeof mWafMode !== "undefined") mWafMode.value = j.wafMode || "enforce";
+  if (typeof mAllowIps !== "undefined") mAllowIps.value = (j.allowIps || []).join(", ");
+  if (typeof mSecChalTitle !== "undefined") mSecChalTitle.value = j.challengeTitle || "";
+  if (typeof mSecChalSub !== "undefined") mSecChalSub.value = j.challengeSubtitle || "";
+  const cs = j.crowdsec || {};
+  if (typeof secStatusBadge !== "undefined") {
+    secStatusBadge.textContent = `WAF: ${String(j.wafMode || "enforce").toUpperCase()} • CrowdSec LAPI: ${cs.enabled ? ("CONNECTED (" + cs.mode + ")") : "BUILTIN WAF+SHIELD ACTIVE"} • सक्रिय Bans: ${(j.activeBans || []).length} • संशयास्पद IPs: ${j.suspiciousCount || 0}`;
+  }
+  if (typeof secEventsOut !== "undefined") {
+    const bansHtml = (j.activeBans || []).length
+      ? `<div style="margin-bottom:6px;"><b>⛔ ब्लॉक केलेले IPs (${j.activeBans.length}):</b>` + j.activeBans.map((b) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#FFF;border:1px solid #FECACA;border-radius:6px;padding:4px 7px;margin-top:3px;"><span><code>${esc(b.ip)}</code> — ${esc(b.reason || "")} (${esc(b.source || "")})</span><button type="button" class="btn" style="padding:2px 7px;font-size:10.5px;background:#DCFCE7;color:#15803D;" onclick="unbanSecurityIp('${esc(b.ip)}')">✓ Unban</button></div>`).join("") + `</div>`
+      : "";
+    const evs = Array.isArray(j.events) ? j.events.slice(0, 8) : [];
+    const evHtml = evs.length
+      ? `<div><b>📋 अलीकडील सुरक्षा नोंदी (${evs.length}):</b>` + evs.map((e) => `<div style="border-bottom:1px dashed #E2E8F0;padding:3px 0;">[${esc(e.action)}] <code>${esc(e.ip)}</code> • <b>${esc(e.kind)}</b> • ${esc(e.path)} ${e.detail ? `— ${esc(e.detail)}` : ""}</div>`).join("") + `</div>`
+      : `<div style="color:#15803D;font-weight:800;">✅ सध्या कोणतीही संशयास्पद हालचाल नोंदलेली नाही.</div>`;
+    secEventsOut.innerHTML = bansHtml + evHtml;
+  }
+}
+async function saveSecurityCfg() {
+  const j = await api("POST", "/api/admin/security/config", {
+    wafMode: mWafMode?.value || "enforce",
+    allowIps: mAllowIps?.value || "",
+    challengeTitle: mSecChalTitle?.value || "",
+    challengeSubtitle: mSecChalSub?.value || ""
+  });
+  if (typeof cfgMsg !== "undefined") {
+    cfgMsg.style.color = j.ok ? "#15803D" : "#DC2626";
+    cfgMsg.textContent = j.ok ? "✅ सुरक्षा व WAF सेटिंग्ज सेव्ह झाल्या!" : (j.error || "त्रुटी");
+  }
+  if (j.ok) loadSecurityPanel();
+}
+async function manualBanIp() {
+  const ip = (secBanIpIn?.value || "").trim();
+  const reason = (secBanReasonIn?.value || "").trim();
+  const j = await api("POST", "/api/admin/security/ban", { action: "ban", ip, reason });
+  if (!j.ok) return alert(j.error || "IP ब्लॉक त्रुटी");
+  if (secBanIpIn) secBanIpIn.value = "";
+  if (secBanReasonIn) secBanReasonIn.value = "";
+  loadSecurityPanel();
+}
+async function unbanSecurityIp(ip) {
+  await api("POST", "/api/admin/security/ban", { action: "unban", ip });
+  loadSecurityPanel();
+}
+async function clearAutoSecurityBans() {
+  await api("POST", "/api/admin/security/ban", { action: "clear_auto" });
+  loadSecurityPanel();
 }
 
 async function loadReportsSummary() {

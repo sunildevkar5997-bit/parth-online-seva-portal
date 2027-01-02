@@ -4409,6 +4409,276 @@ function finishIdempotencyKey(key, ok, token = "", extra = {}) {
 }
 const AUTH_FAIL_MAP = new Map();
 const BOT_SUSPICION_MAP = new Map();
+const WAF_AUTOBAN_MAP = new Map();
+const CROWDSEC_DECISION_CACHE = new Map();
+const SECURITY_EVENTS = [];
+let _lastCrowdSecWarnAt = 0;
+
+function getSecurityConfig() {
+  const raw = (DB.meta.securityCfg && typeof DB.meta.securityCfg === "object") ? DB.meta.securityCfg : {};
+  return {
+    wafMode: ["enforce", "challenge", "monitor"].includes(raw.wafMode) ? raw.wafMode : "enforce",
+    challengeTitle: String(raw.challengeTitle || "🛡️ सुरक्षा तपासणी — मानव पडताळणी").slice(0, 120),
+    challengeSubtitle: String(raw.challengeSubtitle || "असामान्य रहदारी किंवा स्वयंचलित विनंती आढळल्यामुळे पुढे जाण्यापूर्वी कृपया ही झटपट पडताळणी पूर्ण करा.").slice(0, 260),
+    blockedIps: (raw.blockedIps && typeof raw.blockedIps === "object") ? raw.blockedIps : {},
+    allowIps: Array.isArray(raw.allowIps) ? raw.allowIps.map(String).filter(Boolean).slice(0, 50) : []
+  };
+}
+
+function recordSecurityEvent(kind, ip, detail = "", pathStr = "", action = "blocked") {
+  const row = {
+    ts: Date.now(),
+    kind: String(kind || "waf").slice(0, 32),
+    ip: String(ip || "unknown").slice(0, 64),
+    action: String(action || "blocked").slice(0, 24),
+    path: String(pathStr || "").slice(0, 120),
+    detail: String(detail || "").slice(0, 160)
+  };
+  SECURITY_EVENTS.unshift(row);
+  if (SECURITY_EVENTS.length > 80) SECURITY_EVENTS.length = 80;
+  return row;
+}
+
+function isLocalLoopbackNoFwd(req, ip) {
+  const hasFwd = !!String(req.headers?.["x-forwarded-for"] || "").trim();
+  if (hasFwd) return false;
+  return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1" || ip === "unknown";
+}
+
+function issueBotClearanceCookie(req, ip, ttlSec = 1800) {
+  const exp = Date.now() + ttlSec * 1000;
+  const sig = crypto.createHmac("sha256", getAuthSecret()).update(`botok:${ip}.${exp}`).digest("base64url").slice(0, 24);
+  const val = `${exp}.${sig}`;
+  const isHttps = req.headers?.["x-forwarded-proto"] === "https" || !!req.socket?.encrypted;
+  return `__ps_bot_ok=${encodeURIComponent(val)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ttlSec}${isHttps ? "; Secure" : ""}`;
+}
+
+function hasValidBotClearance(req, ip) {
+  const cookies = parseCookies(req);
+  const raw = String(cookies.__ps_bot_ok || "").trim();
+  const parts = raw.split(".");
+  if (parts.length !== 2) return false;
+  const exp = Number(parts[0]);
+  const sig = parts[1];
+  if (!Number.isFinite(exp) || Date.now() > exp || !sig) return false;
+  const expSig = crypto.createHmac("sha256", getAuthSecret()).update(`botok:${ip}.${Math.floor(exp)}`).digest("base64url").slice(0, 24);
+  return safeEqualStr(sig, expSig);
+}
+
+const WAF_PATH_PROBE_RE = /(\.\.[\\/]|%2e%2e[%2f%5c]|%00|\x00|\/(?:\.env|\.git(?:\/|$)|\.htaccess|\.htpasswd|\.aws\/|\.ssh\/|wp-login\.php|wp-admin(?:\/|$)|xmlrpc\.php|phpmyadmin|adminer|actuator\/env|etc\/passwd))/i;
+const WAF_SCANNER_UA_RE = /\b(sqlmap|nikto|nessus|masscan|zgrab|dirbuster|gobuster|wpscan|acunetix|nuclei|hydra|wfuzz|havij)\b/i;
+const WAF_SQLI_RE = /(\bunion\s+(?:all\s+)?select\b|\bselect\b.{1,40}\bfrom\s+information_schema\b|\bsleep\(\s*\d+\s*\)|'\s*or\s+['"]?\d+['"]?\s*=\s*['"]?\d+|\bwaitfor\s+delay\b|;\s*drop\s+table\b)/i;
+const WAF_XSS_RE = /(<script\b[^>]*>|javascript:\s*[a-z_$]|on(?:error|load|click|mouseover)\s*=\s*['"]?(?:alert|confirm|prompt|eval|fetch)\s*\()/i;
+const WAF_RCE_SSRF_RE = /(\$\(\s*(?:curl|wget|bash|sh|nc|python)\b|;\s*(?:cat|ls|id|uname|whoami)\s+\/|169\.254\.169\.254\/latest\/meta-data)/i;
+
+function matchWafRulesText(txt) {
+  const s = String(txt || "");
+  if (!s) return null;
+  if (WAF_SQLI_RE.test(s)) return { rule: "waf_sqli", detail: "SQL injection pattern" };
+  if (WAF_XSS_RE.test(s)) return { rule: "waf_xss", detail: "XSS script injection pattern" };
+  if (WAF_RCE_SSRF_RE.test(s)) return { rule: "waf_rce_ssrf", detail: "Command/SSRF injection pattern" };
+  return null;
+}
+
+function inspectWafRequestHead(req, u) {
+  const ua = String(req.headers?.["user-agent"] || "");
+  if (WAF_SCANNER_UA_RE.test(ua)) {
+    return { rule: "waf_scanner_ua", detail: `Scanner UA: ${ua.slice(0, 60)}` };
+  }
+  let decodedUrl = String(req.url || "");
+  try { decodedUrl = decodeURIComponent(decodedUrl); } catch {}
+  if (WAF_PATH_PROBE_RE.test(String(req.url || "")) || WAF_PATH_PROBE_RE.test(decodedUrl)) {
+    return { rule: "waf_path_probe", detail: `Path probe: ${u.pathname.slice(0, 80)}` };
+  }
+  const qsMatch = matchWafRulesText(decodedUrl);
+  if (qsMatch) return qsMatch;
+  return null;
+}
+
+const WAF_SKIP_KEYS = new Set(["dataUrl", "payProofUrl", "publicKeySpki", "clientDataJSON", "authenticatorData", "password", "pin", "currentPin", "newPin", "recoveryCode", "signature"]);
+function inspectWafPayload(obj, depth = 0) {
+  if (!obj || depth > 4) return null;
+  if (typeof obj === "string") {
+    if (obj.length > 4096 || /^data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,/i.test(obj)) return null;
+    return matchWafRulesText(obj);
+  }
+  if (Array.isArray(obj)) {
+    for (let i = 0; i < Math.min(obj.length, 40); i++) {
+      const m = inspectWafPayload(obj[i], depth + 1);
+      if (m) return m;
+    }
+    return null;
+  }
+  if (typeof obj === "object") {
+    for (const [k, v] of Object.entries(obj)) {
+      if (WAF_SKIP_KEYS.has(k)) continue;
+      const m = inspectWafPayload(v, depth + 1);
+      if (m) return m;
+    }
+  }
+  return null;
+}
+
+function getCrowdSecLapiConfig() {
+  const url = cleanEnvUrl(process.env.CROWDSEC_LAPI_URL || "").replace(/\/+$/, "");
+  const key = String(process.env.CROWDSEC_LAPI_KEY || "").trim();
+  const mode = String(process.env.CROWDSEC_MODE || "enforce").trim().toLowerCase();
+  const timeoutMs = Math.max(150, Math.min(3000, Number(process.env.CROWDSEC_TIMEOUT_MS) || 600));
+  const cacheTtlMs = Math.max(5000, Math.min(300000, Number(process.env.CROWDSEC_CACHE_TTL_MS) || 60000));
+  return { enabled: !!(url && key), url, key, mode, timeoutMs, cacheTtlMs };
+}
+
+async function queryCrowdSecLapi(ip) {
+  const cfg = getCrowdSecLapiConfig();
+  if (!cfg.enabled || !ip || ip === "unknown") return null;
+  const now = Date.now();
+  const cached = CROWDSEC_DECISION_CACHE.get(ip);
+  if (cached && now < cached.exp) return cached.decision;
+  if (CROWDSEC_DECISION_CACHE.size > 1500) {
+    for (const [k, v] of CROWDSEC_DECISION_CACHE.entries()) {
+      if (now >= v.exp) CROWDSEC_DECISION_CACHE.delete(k);
+    }
+  }
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), cfg.timeoutMs);
+  if (typeof timer.unref === "function") timer.unref();
+  try {
+    const res = await fetch(`${cfg.url}/v1/decisions?ip=${encodeURIComponent(ip)}`, {
+      method: "GET",
+      headers: { "X-Api-Key": cfg.key, "Accept": "application/json" },
+      signal: ac.signal
+    });
+    if (!res.ok) return null;
+    const arr = await res.json().catch(() => null);
+    const list = Array.isArray(arr) ? arr : [];
+    const ban = list.find((d) => String(d?.type || "").toLowerCase() === "ban");
+    const cap = list.find((d) => String(d?.type || "").toLowerCase() === "captcha");
+    const picked = ban || cap || null;
+    const decision = picked ? {
+      type: String(picked.type).toLowerCase(),
+      scenario: String(picked.scenario || "crowdsec"),
+      origin: String(picked.origin || "crowdsec"),
+      duration: String(picked.duration || "")
+    } : null;
+    CROWDSEC_DECISION_CACHE.set(ip, { exp: now + cfg.cacheTtlMs, decision });
+    return decision;
+  } catch (e) {
+    if (now - _lastCrowdSecWarnAt > 60000) {
+      _lastCrowdSecWarnAt = now;
+      logStructured("warn", "security.crowdsec_lapi_unreachable", { error: sanitizeDiagStr(e?.message || "timeout") });
+    }
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function renderCustomBotChallengeHtml(req, challenge, secCfg) {
+  const shop = escHtml(DB.meta.shop || SHOP_NAME || "Parth Online Seva");
+  const title = escHtml(secCfg?.challengeTitle || "🛡️ सुरक्षा तपासणी — मानव पडताळणी");
+  const sub = escHtml(secCfg?.challengeSubtitle || "असामान्य रहदारी आढळल्यामुळे पुढे जाण्यापूर्वी कृपया ही झटपट पडताळणी पूर्ण करा.");
+  const prompt = escHtml(challenge?.prompt || "");
+  const token = escHtml(challenge?.token || "");
+  const nextPath = escHtml(String(req.url || "/").slice(0, 180));
+  return `<!doctype html><html lang="mr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${shop} — सुरक्षा पडताळणी</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#F1F5F9;color:#0F172A;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}.card{background:#FFF;border:2px solid #1D4ED8;border-radius:16px;max-width:420px;width:100%;padding:22px;box-shadow:0 16px 36px rgba(15,23,42,.12)}.brand{font-size:12px;font-weight:900;color:#1D4ED8;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px}h1{font-size:19px;margin:0 0 8px;color:#0B2543}p{font-size:13px;color:#475569;margin:0 0 14px;line-height:1.45}.puz{background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:12px;font-size:15px;font-weight:900;color:#1E3A8A;margin-bottom:12px}input{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:1.5px solid #94A3B8;border-radius:10px;font-size:16px;margin-bottom:10px}button{width:100%;min-height:44px;border:none;border-radius:10px;background:#15803D;color:#FFF;font-size:15px;font-weight:900;cursor:pointer}.err{color:#DC2626;font-size:12.5px;font-weight:800;margin-top:8px;min-height:18px}</style></head><body><div class="card"><div class="brand">${shop}</div><h1>${title}</h1><p>${sub}</p><div class="puz">${prompt}</div><form id="f"><input type="hidden" id="tok" value="${token}"/><input type="number" inputmode="numeric" id="ans" required placeholder="उत्तर टाका..." autofocus/><button type="submit">तपासा व पुढे जा ✓</button><div id="err" class="err"></div></form></div><script>document.getElementById("f").addEventListener("submit",async function(e){e.preventDefault();var err=document.getElementById("err");err.textContent="";try{var r=await fetch("/api/bot-challenge/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({botChallengeToken:document.getElementById("tok").value,botChallengeAnswer:document.getElementById("ans").value,next:${JSON.stringify(nextPath)}})});var j=await r.json();if(j.ok){location.reload();return;}if(j.challenge){document.getElementById("tok").value=j.challenge.token;document.querySelector(".puz").textContent=j.challenge.prompt;}err.textContent=j.error||"उत्तर चुकीचे आहे — पुन्हा प्रयत्न करा.";}catch(ex){err.textContent="नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा.";}});</script></body></html>`;
+}
+
+function renderBlockedIpHtml(reasonText) {
+  const shop = escHtml(DB.meta.shop || SHOP_NAME || "Parth Online Seva");
+  const phone = escHtml(DB.meta.phone || SHOP_PHONE || "");
+  return `<!doctype html><html lang="mr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${shop} — Access Blocked</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#FEF2F2;color:#7F1D1D;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}.card{background:#FFF;border:2px solid #EF4444;border-radius:16px;max-width:420px;width:100%;padding:22px;box-shadow:0 16px 36px rgba(127,29,29,.12)}h1{font-size:19px;margin:0 0 8px}p{font-size:13px;color:#475569;line-height:1.5}</style></head><body><div class="card"><h1>⛔ प्रवेश तात्पुरता प्रतिबंधित केला आहे</h1><p>${escHtml(reasonText || "तुमच्या नेटवर्कवरून संशयास्पद / स्वयंचलित विनंत्या आढळल्या आहेत.")}</p><p><b>${shop}</b>${phone ? ` • मदत संपर्क: ${phone}` : ""}</p></div></body></html>`;
+}
+
+async function enforceCrowdSecAndWaf(req, res, u) {
+  const pathname = u.pathname;
+  if (pathname === "/health" || pathname === "/api/health" || pathname === "/api/razorpay-webhook" || pathname === "/api/bot-challenge" || pathname === "/api/bot-challenge/verify") {
+    return { ok: true };
+  }
+  const ip = getClientIp(req);
+  const secCfg = getSecurityConfig();
+  if (secCfg.allowIps.includes(ip)) return { ok: true };
+
+  const wantsHtml = req.method === "GET" && /\btext\/html\b/i.test(String(req.headers?.accept || "")) && !pathname.startsWith("/api/");
+  const sendBlocked = (code, msg, status = 403) => {
+    if (wantsHtml) {
+      const html = renderBlockedIpHtml(msg);
+      res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      res.end(html);
+      return { ok: false };
+    }
+    sendJson(res, status, { ok: false, code, error: msg });
+    return { ok: false };
+  };
+
+  // 1. Persistent manual IP bans + local auto-bans
+  const now = Date.now();
+  const manBan = secCfg.blockedIps[ip];
+  if (manBan && (!manBan.until || now < Number(manBan.until))) {
+    recordSecurityEvent("manual_ban", ip, manBan.reason || "Admin IP Ban", pathname, "blocked");
+    return sendBlocked("IP_BANNED", "तुमचा IP पत्ता सुरक्षा कारणास्तव ब्लॉक केला आहे.");
+  }
+  const autoBan = WAF_AUTOBAN_MAP.get(ip);
+  if (autoBan) {
+    if (now < autoBan.until) {
+      recordSecurityEvent("waf_autoban", ip, autoBan.reason || "WAF Auto-Ban", pathname, "blocked");
+      return sendBlocked("WAF_BLOCKED", "संशयास्पद विनंत्यांमुळे प्रवेश तात्पुरता ब्लॉक केला आहे.");
+    }
+    WAF_AUTOBAN_MAP.delete(ip);
+  }
+
+  // 2. WAF / AppSec request head & probe inspection
+  const wafHit = inspectWafRequestHead(req, u);
+  if (wafHit) {
+    if (secCfg.wafMode === "monitor") {
+      recordSecurityEvent(wafHit.rule, ip, wafHit.detail, pathname, "monitored");
+      logStructured("warn", "security.waf_monitor", { rule: wafHit.rule, path: pathname }, req);
+    } else if (secCfg.wafMode === "challenge") {
+      addBotSuspicion(ip, 4, wafHit.rule);
+      recordSecurityEvent(wafHit.rule, ip, wafHit.detail, pathname, "challenged");
+      logStructured("warn", "security.waf_challenged", { rule: wafHit.rule, path: pathname }, req);
+    } else {
+      recordSecurityEvent(wafHit.rule, ip, wafHit.detail, pathname, "blocked");
+      logStructured("warn", "security.waf_blocked", { rule: wafHit.rule, path: pathname }, req);
+      if (!isLocalLoopbackNoFwd(req, ip)) {
+        WAF_AUTOBAN_MAP.set(ip, { until: now + 15 * 60 * 1000, reason: wafHit.detail });
+      }
+      return sendBlocked("WAF_BLOCKED", "असुरक्षित किंवा अनधिकृत विनंती नाकारली आहे.");
+    }
+  }
+
+  // 3. Optional CrowdSec LAPI Bouncer check
+  const csCfg = getCrowdSecLapiConfig();
+  if (csCfg.enabled) {
+    const csDec = await queryCrowdSecLapi(ip);
+    if (csDec) {
+      if (csCfg.mode === "monitor") {
+        recordSecurityEvent("crowdsec_" + csDec.type, ip, csDec.scenario, pathname, "monitored");
+      } else if (csDec.type === "ban") {
+        recordSecurityEvent("crowdsec_ban", ip, csDec.scenario, pathname, "blocked");
+        logStructured("warn", "security.crowdsec_banned", { scenario: csDec.scenario, origin: csDec.origin }, req);
+        return sendBlocked("CROWDSEC_IP_BANNED", "CrowdSec सुरक्षा धोरणानुसार हा IP ब्लॉक केला आहे.");
+      } else if (csDec.type === "captcha" && !hasValidBotClearance(req, ip)) {
+        addBotSuspicion(ip, 4, "crowdsec_captcha");
+        recordSecurityEvent("crowdsec_captcha", ip, csDec.scenario, pathname, "challenged");
+      }
+    }
+  }
+
+  // 4. Customizable HTML Bot Challenge Page for flagged browsers requesting HTML pages
+  if (wantsHtml && !hasValidBotClearance(req, ip)) {
+    const cur = BOT_SUSPICION_MAP.get(ip);
+    if (cur && now <= cur.resetAt && cur.score >= 4) {
+      const challenge = issueBotPuzzle();
+      recordSecurityEvent("bot_html_challenge", ip, (cur.reasons || []).join(","), pathname, "challenged");
+      const html = renderCustomBotChallengeHtml(req, challenge, secCfg);
+      res.writeHead(403, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      res.end(html);
+      return { ok: false };
+    }
+  }
+  return { ok: true };
+}
+
 function getClientIp(req) {
   const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
   return fwd || String(req.socket?.remoteAddress || "unknown");
@@ -4971,6 +5241,27 @@ function readJsonBody(req, maxBytes = 22 * 1024 * 1024) {
         const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
           return reject(Object.assign(new Error("JSON object expected"), { statusCode: 400, code: "BAD_JSON" }));
+        }
+        const secCfg = getSecurityConfig();
+        const ip = getClientIp(req);
+        if (!secCfg.allowIps.includes(ip)) {
+          const payloadHit = inspectWafPayload(parsed);
+          if (payloadHit) {
+            const pUrl = String(req.url || "").split("?")[0].slice(0, 100);
+            if (secCfg.wafMode === "monitor") {
+              recordSecurityEvent(payloadHit.rule, ip, payloadHit.detail, pUrl, "monitored");
+            } else if (secCfg.wafMode === "challenge") {
+              addBotSuspicion(ip, 4, payloadHit.rule);
+              recordSecurityEvent(payloadHit.rule, ip, payloadHit.detail, pUrl, "challenged");
+            } else {
+              recordSecurityEvent(payloadHit.rule, ip, payloadHit.detail, pUrl, "blocked");
+              logStructured("warn", "security.waf_payload_blocked", { rule: payloadHit.rule, path: pUrl }, req);
+              if (!isLocalLoopbackNoFwd(req, ip)) {
+                WAF_AUTOBAN_MAP.set(ip, { until: Date.now() + 15 * 60 * 1000, reason: payloadHit.detail });
+              }
+              return reject(Object.assign(new Error("असुरक्षित इनपुट पॅटर्न आढळल्यामुळे विनंती नाकारली आहे."), { statusCode: 403, code: "WAF_BLOCKED" }));
+            }
+          }
         }
         resolve(parsed);
       } catch (e) {
@@ -5668,6 +5959,9 @@ const server = http.createServer((req, res) => {
         return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", ts: Date.now() });
       }
 
+    const secGate = await enforceCrowdSecAndWaf(req, res, u);
+    if (!secGate.ok) return;
+
     const routeRl = consumeRouteRateLimit(req, u.pathname);
     if (!routeRl.ok) {
       return sendJson(res, 429, {
@@ -6029,6 +6323,18 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "GET" && u.pathname === "/api/bot-challenge") {
       return sendJson(res, 200, { ok: true, challenge: issueBotPuzzle() });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/bot-challenge/verify") {
+      const body = await readJsonBody(req, 8 * 1024);
+      const ip = getClientIp(req);
+      if (verifyBotPuzzle(body.botChallengeToken, body.botChallengeAnswer)) {
+        BOT_SUSPICION_MAP.delete(ip);
+        const cookieStr = issueBotClearanceCookie(req, ip, 1800);
+        return sendJson(res, 200, { ok: true, verified: true }, { "Set-Cookie": cookieStr });
+      }
+      const nextPuzzle = issueBotPuzzle();
+      return sendJson(res, 403, { ok: false, code: "BOT_CHALLENGE_REQUIRED", challenge: nextPuzzle, error: "कोड्याचे उत्तर चुकले — कृपया पुन्हा सोडवा." });
     }
 
     if (req.method === "POST" && u.pathname === "/api/feedback") {
@@ -8911,6 +9217,84 @@ const server = http.createServer((req, res) => {
       return sendJson(res, 200, getMinimumAccessReport());
     }
 
+    if (req.method === "GET" && u.pathname === "/api/admin/security") {
+      if (!requireShopPin(req, res)) return;
+      const secCfg = getSecurityConfig();
+      const csCfg = getCrowdSecLapiConfig();
+      const now = Date.now();
+      const activeAutoBans = [];
+      for (const [ip, row] of WAF_AUTOBAN_MAP.entries()) {
+        if (row && now < row.until) activeAutoBans.push({ ip, until: row.until, reason: row.reason || "WAF Auto-Ban", source: "waf_autoban" });
+      }
+      const manualBans = Object.entries(secCfg.blockedIps || {})
+        .filter(([, row]) => row && (!row.until || now < Number(row.until)))
+        .map(([ip, row]) => ({ ip, until: Number(row.until || 0), reason: row.reason || "Manual Ban", ts: Number(row.ts || 0), source: "manual" }));
+      return sendJson(res, 200, {
+        ok: true,
+        wafMode: secCfg.wafMode,
+        challengeTitle: secCfg.challengeTitle,
+        challengeSubtitle: secCfg.challengeSubtitle,
+        allowIps: secCfg.allowIps,
+        crowdsec: { enabled: csCfg.enabled, mode: csCfg.mode, cacheSize: CROWDSEC_DECISION_CACHE.size },
+        suspiciousCount: BOT_SUSPICION_MAP.size,
+        activeBans: [...manualBans, ...activeAutoBans],
+        events: SECURITY_EVENTS.slice(0, 40)
+      });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/security/ban") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 16 * 1024);
+      const ip = String(body.ip || "").trim().slice(0, 64);
+      const action = String(body.action || "ban").trim().toLowerCase();
+      if (!DB.meta.securityCfg || typeof DB.meta.securityCfg !== "object") DB.meta.securityCfg = {};
+      if (!DB.meta.securityCfg.blockedIps || typeof DB.meta.securityCfg.blockedIps !== "object") DB.meta.securityCfg.blockedIps = {};
+      if (action === "clear_auto") {
+        WAF_AUTOBAN_MAP.clear();
+        BOT_SUSPICION_MAP.clear();
+        CROWDSEC_DECISION_CACHE.clear();
+        recordSecurityEvent("admin_clear_auto", getClientIp(req), "Cleared auto-bans & suspicion cache", u.pathname, "cleared");
+        return sendJson(res, 200, { ok: true, cleared: true });
+      }
+      if (!ip || ip.length < 3 || !/^[0-9a-fA-F.:]+$/.test(ip)) {
+        return sendJson(res, 400, { ok: false, error: "कृपया वैध IP पत्ता टाका (उदा. 203.0.113.10)." });
+      }
+      if (action === "unban") {
+        delete DB.meta.securityCfg.blockedIps[ip];
+        WAF_AUTOBAN_MAP.delete(ip);
+        BOT_SUSPICION_MAP.delete(ip);
+        CROWDSEC_DECISION_CACHE.delete(ip);
+        recordSecurityEvent("admin_unban", ip, "Unbanned by Admin", u.pathname, "unbanned");
+        await saveDb();
+        return sendJson(res, 200, { ok: true, ip, action: "unban" });
+      }
+      const ttlMins = Math.max(0, Math.min(43200, Number(body.ttlMins) || 0));
+      const until = ttlMins > 0 ? (Date.now() + ttlMins * 60 * 1000) : 0;
+      const reason = String(body.reason || "Admin Manual IP Block").trim().slice(0, 120);
+      DB.meta.securityCfg.blockedIps[ip] = { reason, ts: Date.now(), until };
+      recordSecurityEvent("admin_ban", ip, reason, u.pathname, "banned");
+      await saveDb();
+      return sendJson(res, 200, { ok: true, ip, action: "ban", until });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/admin/security/config") {
+      if (!requireShopPin(req, res)) return;
+      const body = await readJsonBody(req, 16 * 1024);
+      if (!DB.meta.securityCfg || typeof DB.meta.securityCfg !== "object") DB.meta.securityCfg = {};
+      if (["enforce", "challenge", "monitor"].includes(body.wafMode)) DB.meta.securityCfg.wafMode = body.wafMode;
+      if (typeof body.challengeTitle === "string" && body.challengeTitle.trim()) {
+        DB.meta.securityCfg.challengeTitle = body.challengeTitle.trim().slice(0, 120);
+      }
+      if (typeof body.challengeSubtitle === "string" && body.challengeSubtitle.trim()) {
+        DB.meta.securityCfg.challengeSubtitle = body.challengeSubtitle.trim().slice(0, 260);
+      }
+      if (typeof body.allowIps === "string") {
+        DB.meta.securityCfg.allowIps = body.allowIps.split(/[\s,]+/).map((s) => s.trim()).filter((s) => /^[0-9a-fA-F.:]{3,64}$/.test(s)).slice(0, 50);
+      }
+      await saveDb();
+      return sendJson(res, 200, { ok: true, security: getSecurityConfig() });
+    }
+
     if (req.method === "GET" && u.pathname === "/api/admin/encryption-status") {
       if (!requireShopPin(req, res)) return;
       return sendJson(res, 200, { ok: true, ...getEncryptionKeyStatus() });
@@ -8966,6 +9350,9 @@ const server = http.createServer((req, res) => {
     }
     if (err && (err.statusCode === 413 || err.code === "PAYLOAD_TOO_LARGE")) {
       return sendJson(res, 413, { ok: false, code: "PAYLOAD_TOO_LARGE", error: "पाठवलेली फाईल किंवा डेटा मर्यादेपेक्षा खूप मोठा आहे." });
+    }
+    if (err && (err.statusCode === 403 || err.code === "WAF_BLOCKED")) {
+      return sendJson(res, 403, { ok: false, code: err.code || "WAF_BLOCKED", error: err.message || "असुरक्षित विनंती नाकारली आहे." });
     }
     if (err && (err.statusCode === 400 || err.code === "BAD_JSON" || err instanceof SyntaxError)) {
       return sendJson(res, 400, { ok: false, code: "BAD_JSON", error: "अवैध JSON डेटा फॉरमॅट." });

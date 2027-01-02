@@ -585,16 +585,22 @@
     if (typeof runTrackSearch === "function") runTrackSearch();
   };
 
-  window.submitCallbackLead = async () => {
+  const __leadLoadedAt = Date.now();
+  window.submitCallbackLead = async (extraBot = {}) => {
     const name = (document.getElementById("cbNameIn")?.value || "").trim();
     const mobile = (document.getElementById("cbMobIn")?.value || "").replace(/\D/g, "").slice(-10);
     const service = document.getElementById("cbSvcIn")?.value || "माहिती हवी";
     const note = (document.getElementById("cbNoteIn")?.value || "").trim();
     const out = document.getElementById("cbLeadOut");
+    const quiet = window.PortalMotion?.botShield?.getQuietFields ? window.PortalMotion.botShield.getQuietFields(__leadLoadedAt) : { _hp: "", _formLoadedAt: __leadLoadedAt };
     const j = await reqJson("/api/leads/callback", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, mobile, service, note })
+      body: JSON.stringify({ name, mobile, service, note, ...quiet, ...extraBot })
     });
+    if (j?.code === "BOT_CHALLENGE_REQUIRED" && j.challenge && window.PortalMotion?.botShield?.promptPuzzle && !extraBot.botChallengeToken) {
+      const solved = await window.PortalMotion.botShield.promptPuzzle(j.challenge);
+      if (solved) return window.submitCallbackLead(solved);
+    }
     if (out) {
       out.style.color = j.ok ? "#15803D" : "#DC2626";
       out.textContent = j.ok ? "✅ तुमची विनंती पोहोचली! आमचे केंद्र लवकरच तुम्हाला कॉल करेल." : `${j.error || "त्रुटी"}${j.correlationId ? ` (Ref: ${j.correlationId})` : ""}`;
