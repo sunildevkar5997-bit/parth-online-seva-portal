@@ -3372,9 +3372,46 @@ const FORM_SCHEMAS = {
   }
 };
 
+function buildMahaIdFamily4Schema(title) {
+  const mkMember = (n, req) => {
+    const pfx = `m${n}`;
+    const star = req ? " *" : "";
+    const note = req ? " (आवश्यक)" : " (असल्यास भरा)";
+    return {
+      title: `👤 व्यक्ती ${n} — Maha ID माहिती${note}`,
+      fields: [
+        fTxt(`${pfx}Name`, `व्यक्ती ${n} — पूर्ण नाव${star}`, "पूर्ण नाव (आधार प्रमाणे)", req),
+        fTxt(`${pfx}Father`, `व्यक्ती ${n} — वडील / पतीचे नाव${star}`, "पूर्ण नाव", req),
+        fDate(`${pfx}Dob`, `व्यक्ती ${n} — जन्मतारीख${star}`, req),
+        fSel(`${pfx}Gender`, `व्यक्ती ${n} — लिंग (Gender)${star}`, ["Male (पुरुष)", "Female (महिला)", "Other"], req),
+        fTel(`${pfx}Aadhaar`, `व्यक्ती ${n} — १२ अंकी आधार नंबर${star}`, "1234 5678 9012", 14, req),
+        fTel(`${pfx}Mobile`, `व्यक्ती ${n} — आधार लिंक मोबाईल (OTP)${star}`, "10 अंकी नंबर", 10, req)
+      ]
+    };
+  };
+  return {
+    customForm: true,
+    sections: [
+      mkMember(1, true),
+      mkMember(2, true),
+      mkMember(3, false),
+      mkMember(4, false),
+      {
+        title: `🏠 कुटुंबाचा सामायिक पत्ता व संपर्क (${String(title || "Maha ID Family Pack")})`,
+        fields: [
+          fEmail("email", "Email ID (असल्यास)", false),
+          ...fGeoCols({ pin: true, addrReq: true })
+        ]
+      }
+    ]
+  };
+}
 function buildCustomFieldsSchema(title, fieldKeys) {
-  const fields = [];
   const has = new Set(fieldKeys);
+  if (has.has("family4MahaId")) {
+    return buildMahaIdFamily4Schema(title);
+  }
+  const fields = [];
   if (has.has("docNo")) fields.push(fTxt("docNo", "दस्तऐवज / कार्ड / गाडी नंबर *", "नंबर किंवा तपशील भरा", true));
   if (has.has("panNo")) fields.push(fTxt("panNo", "१० अंकी PAN नंबर *", "ABCDE1234F", true));
   if (has.has("aadhaarNo")) fields.push(fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true));
@@ -3421,6 +3458,8 @@ function getFormSchema(act) {
     baseSch = buildCustomFieldsSchema(SUB.lbl || act.lbl, SUB.customFields);
   } else if (SUB && FORM_SCHEMAS[`${act.id}__${SUB.sid}`]) {
     baseSch = FORM_SCHEMAS[`${act.id}__${SUB.sid}`];
+  } else if (SUB && act.id === "mahasarathi" && /family|combo|कुटुंब|पॅक|pack|4|४/i.test(`${SUB.sid || ""} ${SUB.lbl || ""}`)) {
+    baseSch = buildMahaIdFamily4Schema(SUB.lbl || act.lbl);
   } else if (!SUB && Array.isArray(act.customFields) && act.customFields.length) {
     baseSch = buildCustomFieldsSchema(act.lbl, act.customFields);
   } else if (FORM_SCHEMAS[act.id]) {
@@ -3704,7 +3743,7 @@ function renderDynServiceFields(act) {
           ? ' list="mhGeoTalList"'
           : (/^(village|resVillage|shopVillage|birthVillage|nativeVillage|building)$/i.test(f.k) ? ' list="mhGeoVilList"' : ""));
       const ucStyle = isUpperDynKey(f.k) ? ' style="text-transform:uppercase;"' : "";
-      const hasMic = /^(fatherName|village|taluka|district|birthVillage|nativeVillage|resVillage|shopVillage|houseNo|street|oldName|newName)$/i.test(f.k);
+      const hasMic = /^(fatherName|m[1-4]Name|m[1-4]Father|village|taluka|district|birthVillage|nativeVillage|resVillage|shopVillage|houseNo|street|oldName|newName)$/i.test(f.k);
       const backBtn = (DYN_VALS[f.k + "__cust"] && getGeoGroupState(f.k) === "महाराष्ट्र")
         ? `<button type="button" class="tr-mini-btn" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;" onclick="resetGeoCustomMode('${f.k}')">📋 यादी</button>`
         : "";
@@ -3733,10 +3772,10 @@ function validateDynSchema(sch) {
         return `⚠️ कृपया '${f.l.replace(/\s*\*$/, "")}' भरा!`;
       }
       if (!v) continue;
-      if (f.k === "aadhaarNo" && v.replace(/\D/g, "").length < 12) {
-        focusFld(); return "⚠️ कृपया अचूक १२ अंकी आधार नंबर भरा!";
+      if ((f.k === "aadhaarNo" || /^m[1-4]Aadhaar$/i.test(f.k)) && v.replace(/\D/g, "").length < 12) {
+        focusFld(); return `⚠️ कृपया '${f.l.replace(/\s*\*$/, "")}' साठी अचूक १२ अंकी आधार नंबर भरा!`;
       }
-      if ((f.k === "linkedMobile" || f.k === "neighbour1Mob" || f.k === "neighbour2Mob") && v.replace(/\D/g, "").length < 10) {
+      if ((f.k === "linkedMobile" || f.k === "neighbour1Mob" || f.k === "neighbour2Mob" || /^m[1-4]Mobile$/i.test(f.k)) && v.replace(/\D/g, "").length < 10) {
         focusFld(); return `⚠️ कृपया '${f.l.replace(/\s*\*$/, "")}' साठी अचूक १० अंकी मोबाईल नंबर भरा!`;
       }
       if (f.k === "panNo" && !/पावती/i.test(f.l) && !/^[A-Z]{5}\d{4}[A-Z]$/i.test(v)) {
@@ -3772,7 +3811,7 @@ function collectDynServiceFields(act, allProofs) {
       });
     });
   }
-  const fullFather = [valMap.fatherFirst, valMap.fatherMiddle, valMap.fatherLast].filter(Boolean).join(" ").trim() || valMap.fatherName || "";
+  const fullFather = [valMap.fatherFirst, valMap.fatherMiddle, valMap.fatherLast].filter(Boolean).join(" ").trim() || valMap.fatherName || valMap.m1Father || "";
   const state = valMap.state || valMap.shopState || valMap.resState || valMap.dispatchState || "महाराष्ट्र";
   const district = valMap.district || valMap.cityDist || valMap.shopDist || valMap.resDist || "";
   const taluka = valMap.taluka || valMap.area || valMap.shopTal || valMap.resTal || "";
@@ -3782,10 +3821,10 @@ function collectDynServiceFields(act, allProofs) {
   const fullAddr = [...new Set(addrParts)].join(", ");
   const docIdentifier = valMap.docNo || valMap.panNo || valMap.oldName || valMap.shopNameEng || "";
   return {
-    aadhaarNo: String(valMap.aadhaarNo || "").replace(/\D/g, ""),
-    linkedMobile: String(valMap.linkedMobile || "").replace(/\D/g, "").slice(-10) || String(cMob.value || "").replace(/\D/g, "").slice(-10),
+    aadhaarNo: String(valMap.aadhaarNo || valMap.m1Aadhaar || "").replace(/\D/g, ""),
+    linkedMobile: String(valMap.linkedMobile || valMap.m1Mobile || "").replace(/\D/g, "").slice(-10) || String(cMob.value || "").replace(/\D/g, "").slice(-10),
     docNo: docIdentifier,
-    dob: valMap.dob || "",
+    dob: valMap.dob || valMap.m1Dob || "",
     dobProof: allProofs || valMap.dobProofType || "",
     fatherName: fullFather,
     state,
