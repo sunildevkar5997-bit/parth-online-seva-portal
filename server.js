@@ -3167,10 +3167,10 @@ const ROLE_FIELD_PERMISSIONS = Object.freeze({
     readableOrder: new Set(["id", "token", "cardLabel", "rate", "customerName", "mobile", "status", "statusNote", "agentComm", "hasReadyPdf", "mediaUrls", "ts"])
   }),
   admin: Object.freeze({
-    writableOrderUpdate: new Set(["id", "token", "customerName", "mobile", "rate", "internalNote", "isUrgent", "details"]),
+    writableOrderUpdate: new Set(["id", "token", "version", "expectedVersion", "customerName", "mobile", "rate", "internalNote", "isUrgent", "details"]),
     writableLeadStatus: new Set(["Pending", "Contacted", "Closed", "Converted"]),
     readableOrder: new Set([
-      "id", "token", "clientOrderId", "razorpayOrderId", "paymentStatus", "cartGroupId",
+      "id", "token", "version", "clientOrderId", "razorpayOrderId", "paymentStatus", "cartGroupId",
       "requestMode", "cardType", "subOptId", "cardLabel", "rate", "baseRate", "discount", "couponCode",
       "agentCode", "agentName", "agentComm", "customerName", "mobile",
       "payMethod", "utr", "razorpayVerified", "upiAutoVerified", "upiMismatchWarning", "upiMatchedBank",
@@ -3213,6 +3213,33 @@ function pickAttachmentFields(att, safeMime) {
   };
 }
 
+function getRecordVersion(rec) {
+  const n = Number(rec && rec.version);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+}
+function extractExpectedVersion(req, rawBody) {
+  const fromBody = rawBody && (rawBody.expectedVersion != null ? rawBody.expectedVersion : rawBody.version);
+  let raw = fromBody;
+  if ((raw == null || raw === "") && req && req.headers && req.headers["if-match"] != null) {
+    raw = String(req.headers["if-match"]).replace(/^W\//i, "").replace(/^["']+|["']+$/g, "").trim();
+  }
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return -1;
+  return Math.floor(n);
+}
+function buildVersionConflictPayload(expectedVersion, currentVersion, serverRecord, yourDraft) {
+  return {
+    ok: false,
+    conflict: true,
+    code: "VERSION_CONFLICT",
+    error: `⚠️ हे रेकॉर्ड दुसऱ्याने आधीच अपडेट केले आहे (सर्व्हर आवृत्ती v${currentVersion}, तुमची आवृत्ती v${expectedVersion}). तुमचा मसुदा सुरक्षित ठेवला आहे.`,
+    expectedVersion,
+    currentVersion,
+    serverRecord,
+    yourDraft
+  };
+}
 function serializeOrderForRole(o, role = "customer", opts = {}) {
   if (!o || typeof o !== "object") return null;
   if (role === "admin") {
@@ -3220,6 +3247,7 @@ function serializeOrderForRole(o, role = "customer", opts = {}) {
     for (const k of ROLE_FIELD_PERMISSIONS.admin.readableOrder) {
       if (o[k] !== undefined) out[k] = o[k];
     }
+    out.version = getRecordVersion(o);
     out.hasReadyPdf = !!(o.readyFile && o.readyFile.dataUrl);
     out.readyFileName = o.readyFile?.name || "";
     out.hasSubmissionProof = !!(o.submissionProof && o.submissionProof.dataUrl);
@@ -6360,6 +6388,7 @@ const server = http.createServer((req, res) => {
       const wa = getWaCreds();
       const safeMeta = {
         ...DB.meta,
+        version: getRecordVersion(DB.meta),
         razorpayKeyId: rzp.id,
         razorpayKeySecret: undefined,
         razorpaySecretSet: !!rzp.secret,
@@ -6430,6 +6459,25 @@ const server = http.createServer((req, res) => {
     if (req.method === "POST" && u.pathname === "/api/sync-config") {
       if (!requireShopPin(req, res)) return;
       const body = await readJsonBody(req, 1024 * 1024);
+      const cfgCurVer = getRecordVersion(DB.meta);
+      const cfgExpVer = extractExpectedVersion(req, body);
+      if (cfgExpVer !== null && cfgExpVer !== cfgCurVer) {
+        return sendJson(res, 409, buildVersionConflictPayload(
+          cfgExpVer,
+          cfgCurVer,
+          {
+            version: cfgCurVer,
+            shop: DB.meta.shop || "",
+            banner: DB.meta.banner || "",
+            holidayNotice: DB.meta.holidayNotice || "",
+            shopStatusMode: DB.meta.shopStatusMode || "auto",
+            expressFee: Number(DB.meta.expressFee) || 20,
+            dailyOrderCap: Number(DB.meta.dailyOrderCap) || 0,
+            ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0
+          },
+          body
+        ));
+      }
       ["shop", "upi", "phone", "address", "mapUrl", "banner", "holidayNotice", "coupons", "shopStatusMode", "razorpayKeyId", "ownerWaPhone", "waPhoneId", "greenApiId", "greenApiUrl", "ntfyTopic", "tgChatId"].forEach((k) => {
         if (typeof body[k] === "string" && (k !== "shop" || body[k].trim())) DB.meta[k] = body[k].trim();
       });
@@ -6588,8 +6636,9 @@ const server = http.createServer((req, res) => {
         updatedRates = true;
       }
       if (updatedRates) DB.meta.ratesUpdatedAt = Date.now();
+      DB.meta.version = getRecordVersion(DB.meta) + 1;
       await saveDb({ forceMeta: true, forceRates: updatedRates });
-      return sendJson(res, 200, { ok: true, cardsCount: getEffectiveCards().length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
+      return sendJson(res, 200, { ok: true, version: DB.meta.version, cardsCount: getEffectiveCards().length, ratesCount: Object.keys(DB.rates).length, ratesUpdatedAt: DB.meta.ratesUpdatedAt || 0 });
     }
 
     if (req.method === "POST" && u.pathname === "/api/sync-upi-receipts") {
@@ -6809,16 +6858,28 @@ const server = http.createServer((req, res) => {
           details: (body.details && typeof body.details === "object") ? body.details : {},
           status: String(body.status || "Pending"),
           statusNote: String(body.statusNote || "").trim(),
-          ts: Number(body.ts) || Date.now()
+          ts: Number(body.ts) || Date.now(),
+          version: 1
         };
         ORDERS.unshift(ord);
       } else {
+        const ordCurVer = getRecordVersion(ord);
+        const ordExpVer = extractExpectedVersion(req, body);
+        if (ordExpVer !== null && ordExpVer !== ordCurVer) {
+          return sendJson(res, 409, buildVersionConflictPayload(
+            ordExpVer,
+            ordCurVer,
+            serializeOrderForRole(ord, "admin", { compact: true }),
+            { id: ord.id, token: ord.token, status: body.status || "", statusNote: body.statusNote ?? "" }
+          ));
+        }
         if (body.status === "Done" && !ord.readyFile && ord.cardType !== "scan_print" && body.allowNoPdf !== true) {
           return sendJson(res, 400, { ok: false, error: "⚠️ या ऑर्डरची फायनल PDF अद्याप अपलोड नाही — PDF येईपर्यंत पूर्ण करता येणार नाही." });
         }
         if (body.status) ord.status = String(body.status);
         if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
         ord.statusUpdatedAt = Number(body.statusUpdatedAt) || Date.now();
+        ord.version = ordCurVer + 1;
       }
       if (ord.status === "Done") {
         creditOrderLoyalty(ord);
@@ -6836,7 +6897,7 @@ const server = http.createServer((req, res) => {
         }
         sendCustomerWa(ord.mobile, waTxt).catch(() => {});
       }
-      return sendJson(res, 200, { ok: true });
+      return sendJson(res, 200, { ok: true, version: getRecordVersion(ord) });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/sync-orders") {
@@ -7071,6 +7132,16 @@ const server = http.createServer((req, res) => {
       const body = pickAllowedFields(await readJsonBody(req, 512 * 1024), ROLE_FIELD_PERMISSIONS.admin.writableOrderUpdate);
       const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
       if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही" });
+      const ordCurVer = getRecordVersion(ord);
+      const ordExpVer = extractExpectedVersion(req, body);
+      if (ordExpVer !== null && ordExpVer !== ordCurVer) {
+        return sendJson(res, 409, buildVersionConflictPayload(
+          ordExpVer,
+          ordCurVer,
+          serializeOrderForRole(ord, "admin", { compact: true }),
+          body
+        ));
+      }
       if (typeof body.customerName === "string" && body.customerName.trim()) ord.customerName = body.customerName.trim();
       if (typeof body.mobile === "string") ord.mobile = body.mobile.replace(/\D/g, "").slice(-10) || ord.mobile;
       if (body.rate != null && body.rate !== "") {
@@ -7083,8 +7154,9 @@ const server = http.createServer((req, res) => {
       if (body.details && typeof body.details === "object") {
         ord.details = Object.assign({}, ord.details || {}, sanitizeOrderDetails(body.details));
       }
+      ord.version = ordCurVer + 1;
       await saveDb();
-      return sendJson(res, 200, { ok: true, id: ord.id, token: ord.token });
+      return sendJson(res, 200, { ok: true, id: ord.id, token: ord.token, version: ord.version });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/order-extra-meta") {
@@ -7092,6 +7164,16 @@ const server = http.createServer((req, res) => {
       const body = await readJsonBody(req, 6 * 1024 * 1024);
       const ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
       if (!ord) return sendJson(res, 404, { ok: false, error: "ऑर्डर सापडली नाही" });
+      const ordCurVer = getRecordVersion(ord);
+      const ordExpVer = extractExpectedVersion(req, body);
+      if (ordExpVer !== null && ordExpVer !== ordCurVer) {
+        return sendJson(res, 409, buildVersionConflictPayload(
+          ordExpVer,
+          ordCurVer,
+          serializeOrderForRole(ord, "admin", { compact: true }),
+          body
+        ));
+      }
       const base = getPortalBaseUrl(req);
       const trackUrl = base ? `${base}/track?q=${encodeURIComponent(ord.token || "")}` : `/track?q=${encodeURIComponent(ord.token || "")}`;
       if (typeof body.expectedReadyStr === "string" && body.expectedReadyStr.trim()) {
@@ -7192,8 +7274,9 @@ const server = http.createServer((req, res) => {
         ord.govtChallan = { name: String(body.govtChallan.name || `Challan_${ord.token}.pdf`), mime: String(body.govtChallan.mime || "application/pdf"), dataUrl: String(body.govtChallan.dataUrl), ts: Date.now() };
         appendAudit(ord, body.by || "Operator", "शासकीय चलान पावती जोडली");
       }
+      ord.version = ordCurVer + 1;
       await saveDb();
-      return sendJson(res, 200, { ok: true, govtAppNo: ord.govtAppNo || "", deliveryStatus: ord.deliveryStatus || "", govtFee: Number(ord.govtFee || 0), dueAmt: Number(ord.dueAmt || 0), hasSubmissionProof: !!(ord.submissionProof && ord.submissionProof.dataUrl), otpRequested: !!ord.otpRequested, postTrackingNo: ord.postTrackingNo || "" });
+      return sendJson(res, 200, { ok: true, version: ord.version, govtAppNo: ord.govtAppNo || "", deliveryStatus: ord.deliveryStatus || "", govtFee: Number(ord.govtFee || 0), dueAmt: Number(ord.dueAmt || 0), hasSubmissionProof: !!(ord.submissionProof && ord.submissionProof.dataUrl), otpRequested: !!ord.otpRequested, postTrackingNo: ord.postTrackingNo || "" });
     }
 
     if (req.method === "POST" && u.pathname === "/api/admin/claim-order") {

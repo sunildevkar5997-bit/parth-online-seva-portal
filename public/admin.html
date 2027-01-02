@@ -286,6 +286,39 @@ function handleAdminSessionLost() {
   loginErr.textContent = "सत्र संपले — कृपया पुन्हा लॉगिन करा (तुमचे न भरलेले मसुदे सुरक्षित आहेत).";
 }
 let ORDERS = [], FILTER = "all", PEND_ID = "", PROOF_ID = "";
+let CFG_META_VERSION = 1;
+function showVersionConflictModal({ title = "⚠️ एकाच वेळी दोन बदल झाले (Version Conflict)", expectedVersion = 1, currentVersion = 2, serverSummary = "", draftSummary = "", onReload, onForceSave }) {
+  const old = document.getElementById("verConflictModal");
+  if (old) old.remove();
+  const wrap = document.createElement("div");
+  wrap.id = "verConflictModal";
+  wrap.setAttribute("role", "dialog");
+  wrap.setAttribute("aria-modal", "true");
+  wrap.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.56);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;";
+  wrap.innerHTML = `<div style="background:#FFF;border:2px solid #F59E0B;border-radius:16px;max-width:520px;width:100%;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,.25);max-height:90vh;overflow:auto;">
+    <h3 style="margin:0 0 6px;color:#B45309;font-size:16px;">${esc(title)}</h3>
+    <p style="margin:0 0 10px;font-size:12.5px;color:#334155;">तुम्ही उघडलेली आवृत्ती <b>v${Number(expectedVersion)}</b> होती, पण सर्व्हरवर आत्ता <b>v${Number(currentVersion)}</b> आवृत्ती सेव्ह झाली आहे. तुमचे टाइप केलेले बदल सुरक्षित आहेत:</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px;margin-bottom:12px;">
+      <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:9px;font-size:12px;">
+        <div style="font-weight:900;color:#1D4ED8;margin-bottom:4px;">☁️ सर्व्हरवरील नवीन आवृत्ती (v${Number(currentVersion)})</div>
+        <div style="white-space:pre-wrap;word-break:break-word;color:#0F172A;">${esc(serverSummary)}</div>
+      </div>
+      <div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;padding:9px;font-size:12px;">
+        <div style="font-weight:900;color:#B45309;margin-bottom:4px;">📝 तुमचे टाइप केलेले बदल</div>
+        <div style="white-space:pre-wrap;word-break:break-word;color:#0F172A;">${esc(draftSummary)}</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+      <button type="button" class="btn" id="vcBtnKeepDraft">माझे बदल तसेच ठेवा</button>
+      <button type="button" class="btn btn-p" id="vcBtnReload">🔄 सर्व्हर आवृत्ती पहा</button>
+      <button type="button" class="btn btn-w" id="vcBtnOverwrite">⚠️ माझे बदल v${Number(currentVersion)} वर सेव्ह करा</button>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  wrap.querySelector("#vcBtnKeepDraft")?.addEventListener("click", () => wrap.remove());
+  wrap.querySelector("#vcBtnReload")?.addEventListener("click", async () => { wrap.remove(); if (typeof onReload === "function") await onReload(); });
+  wrap.querySelector("#vcBtnOverwrite")?.addEventListener("click", async () => { wrap.remove(); if (typeof onForceSave === "function") await onForceSave(Number(currentVersion)); });
+}
 const SEQ_COPY_IDX = {};
 const GOVT_PORTAL_URLS = {
   aadhaar: "https://myaadhaar.uidai.gov.in/", pan: "https://www.onlineservices.nsdl.com/paam/endUserRegisterContact.html",
@@ -458,6 +491,7 @@ async function logout() {
 }
 
 function applyMeta(m) {
+  if (m && Number(m.version) >= 1) CFG_META_VERSION = Math.floor(Number(m.version));
   if (typeof cloudDbBanner !== "undefined") {
     const ok = m.cloudDb && m.cloudDb !== "local";
     cloudDbBanner.style.background = ok ? "#DCFCE7" : "#FEF3C7";
@@ -787,8 +821,10 @@ async function reqLiveOtp(id, token) {
 async function toggleDocRev(id, docName, cur) {
   const o = ORDERS.find(x => x.id === id);
   const next = cur === "bad" ? "ok" : "bad";
+  const expVer = Number(o?.version) || 1;
+  const sendDocRev = (ver) => api("POST", "/api/admin/order-extra-meta", { id, expectedVersion: ver, docStatus: { [docName]: next } });
   const apply = () => {
-    const prev = o ? { ...(o.docStatus || {}) } : null;
+    const prev = o ? { docStatus: { ...(o.docStatus || {}) }, version: o.version } : null;
     if (o) {
       o.docStatus = { ...(o.docStatus || {}), [docName]: next };
       renderOrders();
@@ -796,17 +832,39 @@ async function toggleDocRev(id, docName, cur) {
     return prev;
   };
   const rollback = (prev) => {
-    if (o && prev) { o.docStatus = prev; renderOrders(); }
+    if (o && prev) { o.docStatus = prev.docStatus; o.version = prev.version; renderOrders(); }
   };
   const res = window.PortalMotion?.runOptimistic
     ? await window.PortalMotion.runOptimistic({
         apply,
         rollback,
-        commit: () => api("POST", "/api/admin/order-extra-meta", { id, docStatus: { [docName]: next } }),
-        onError: (msg) => alert("❌ कागदपत्र स्थिती बदलता आली नाही: " + msg)
+        commit: async () => {
+          const j = await sendDocRev(expVer);
+          if (j?.code === "VERSION_CONFLICT") {
+            const sv = j.serverRecord || {};
+            showVersionConflictModal({
+              title: `#${o?.token || ""} कागदपत्र तपासणी Conflict`,
+              expectedVersion: j.expectedVersion,
+              currentVersion: j.currentVersion,
+              serverSummary: `स्थिती: ${sv.status || "-"}\n${docName}: ${sv.docStatus?.[docName] || "ok"}`,
+              draftSummary: `${docName}: ${next}`,
+              onReload: () => loadOrders(),
+              onForceSave: async (nv) => {
+                const r2 = await sendDocRev(nv);
+                if (r2?.ok) loadOrders({ silent: true });
+                else if (r2?.error) alert(r2.error);
+              }
+            });
+          }
+          return j;
+        },
+        onError: (msg) => { if (!String(msg || "").includes("सर्व्हर आवृत्ती")) alert("❌ कागदपत्र स्थिती बदलता आली नाही: " + msg); }
       })
-    : { ok: !!(await api("POST", "/api/admin/order-extra-meta", { id, docStatus: { [docName]: next } }))?.ok };
-  if (res.ok) loadOrders({ silent: true });
+    : await sendDocRev(expVer);
+  if (res?.ok) {
+    if (o && res?.data?.version) o.version = res.data.version;
+    loadOrders({ silent: true });
+  }
 }
 async function setPostTrack(id, token) {
   const tn = prompt(`#${token} चा Speed Post / Courier Tracking No टाका:`, "");
@@ -823,22 +881,45 @@ async function setRefundUtr(id, rate) {
 async function toggleComboStep(id, idx) {
   const o = ORDERS.find(x => x.id === id); if (!o || !Array.isArray(o.comboSteps)) return;
   const steps = o.comboSteps.map((s, i) => i === idx ? { ...s, done: !s.done } : s);
+  const expVer = Number(o.version) || 1;
+  const sendSteps = (ver) => api("POST", "/api/admin/order-extra-meta", { id, expectedVersion: ver, comboSteps: steps });
   const apply = () => {
-    const prev = o.comboSteps.map(s => ({ ...s }));
+    const prev = { steps: o.comboSteps.map(s => ({ ...s })), version: o.version };
     o.comboSteps = steps;
     renderOrders();
     return prev;
   };
-  const rollback = (prev) => { if (prev) { o.comboSteps = prev; renderOrders(); } };
+  const rollback = (prev) => { if (prev) { o.comboSteps = prev.steps; o.version = prev.version; renderOrders(); } };
   const res = window.PortalMotion?.runOptimistic
     ? await window.PortalMotion.runOptimistic({
         apply,
         rollback,
-        commit: () => api("POST", "/api/admin/order-extra-meta", { id, comboSteps: steps }),
-        onError: (msg) => alert("❌ टप्पा अपडेट होऊ शकला नाही: " + msg)
+        commit: async () => {
+          const j = await sendSteps(expVer);
+          if (j?.code === "VERSION_CONFLICT") {
+            showVersionConflictModal({
+              title: `#${o.token || ""} कॉम्बो टप्पा Conflict`,
+              expectedVersion: j.expectedVersion,
+              currentVersion: j.currentVersion,
+              serverSummary: `स्थिती: ${j.serverRecord?.status || "-"}`,
+              draftSummary: `${steps[idx]?.lbl || "टप्पा"}: ${steps[idx]?.done ? "पूर्ण" : "बाकी"}`,
+              onReload: () => loadOrders(),
+              onForceSave: async (nv) => {
+                const r2 = await sendSteps(nv);
+                if (r2?.ok) loadOrders({ silent: true });
+                else if (r2?.error) alert(r2.error);
+              }
+            });
+          }
+          return j;
+        },
+        onError: (msg) => { if (!String(msg || "").includes("सर्व्हर आवृत्ती")) alert("❌ टप्पा अपडेट होऊ शकला नाही: " + msg); }
       })
-    : { ok: !!(await api("POST", "/api/admin/order-extra-meta", { id, comboSteps: steps }))?.ok };
-  if (res.ok) loadOrders({ silent: true });
+    : await sendSteps(expVer);
+  if (res?.ok) {
+    if (res?.data?.version) o.version = res.data.version;
+    loadOrders({ silent: true });
+  }
 }
 async function acceptEditReq(id) {
   const o = ORDERS.find(x => x.id === id);
@@ -923,37 +1004,83 @@ async function setStatus(id, st) {
   const note = prompt("ग्राहकासाठी स्टेटस संदेश (उदा. फॉर्म सबमिट झाला / उद्या तयार होईल):", st === "Processing" ? "सरकारी फॉर्म भरला आहे — फायनल PDF येणे बाकी" : (st === "Accepted" ? "अर्ज स्वीकारला — फॉर्म भरणे सुरू आहे" : "काम पूर्ण झाले आहे"));
   if (note === null) return;
   const o = ORDERS.find(x => x.id === id);
+  const expVer = Number(o?.version) || 1;
+  const sendSt = (ver) => api("POST", "/api/admin/update-status", { id, expectedVersion: ver, status: st, statusNote: note });
   const apply = () => {
-    const prev = o ? { status: o.status, statusNote: o.statusNote } : null;
+    const prev = o ? { status: o.status, statusNote: o.statusNote, version: o.version } : null;
     if (o) { o.status = st; o.statusNote = note; renderOrders(); }
     return prev;
   };
   const rollback = (prev) => {
-    if (o && prev) { o.status = prev.status; o.statusNote = prev.statusNote; renderOrders(); }
+    if (o && prev) { o.status = prev.status; o.statusNote = prev.statusNote; o.version = prev.version; renderOrders(); }
+  };
+  const handleConflict = (j) => {
+    const sv = j.serverRecord || {};
+    showVersionConflictModal({
+      title: `#${o?.token || ""} स्टेटस अपडेट Conflict`,
+      expectedVersion: j.expectedVersion,
+      currentVersion: j.currentVersion,
+      serverSummary: `स्थिती: ${sv.status || "-"}\nटीप: ${sv.statusNote || "-"}`,
+      draftSummary: `स्थिती: ${st}\nटीप: ${note}`,
+      onReload: () => loadOrders(),
+      onForceSave: async (nv) => {
+        const r2 = await sendSt(nv);
+        if (r2?.ok) loadOrders({ silent: true });
+        else if (r2?.error) alert(r2.error);
+      }
+    });
   };
   const res = window.PortalMotion?.runOptimistic
     ? await window.PortalMotion.runOptimistic({
         apply,
         rollback,
-        commit: () => api("POST", "/api/admin/update-status", { id, status: st, statusNote: note }),
-        onError: (msg) => alert("❌ स्टेटस बदलता आला नाही: " + msg)
+        commit: async () => {
+          const j = await sendSt(expVer);
+          if (j?.code === "VERSION_CONFLICT") handleConflict(j);
+          return j;
+        },
+        onError: (msg) => { if (!String(msg || "").includes("सर्व्हर आवृत्ती")) alert("❌ स्टेटस बदलता आला नाही: " + msg); }
       })
-    : { ok: !!(await api("POST", "/api/admin/update-status", { id, status: st, statusNote: note }))?.ok };
-  if (res.ok) loadOrders({ silent: true });
+    : await sendSt(expVer);
+  if (!window.PortalMotion?.runOptimistic && res?.code === "VERSION_CONFLICT") handleConflict(res);
+  if (res?.ok) {
+    if (o && (res?.data?.version || res?.version)) o.version = res.data?.version || res.version;
+    loadOrders({ silent: true });
+  }
 }
 async function markOrderApplied(id, curAppNo, curEta) {
+  const o = ORDERS.find(x => x.id === id);
   const appNo = prompt("🏛️ सरकारी Application / Token No. टाका (ऐच्छिक पण उपयुक्त):", curAppNo || "");
   if (appNo === null) return;
   const eta = prompt("📅 फायनल PDF यायला किती दिवस लागतील? (उदा. १-२ दिवस किंवा ३-७ दिवस):", curEta || "३-७ दिवस");
   if (eta === null) return;
-  const payload = {
+  const sendApplied = (ver) => api("POST", "/api/admin/order-extra-meta", {
     id,
+    expectedVersion: ver,
     status: "Processing",
     expectedReadyStr: eta.trim() || "१-७ दिवस",
     ...(appNo.trim() ? { govtAppNo: appNo.trim() } : {})
-  };
-  await api("POST", "/api/admin/order-extra-meta", payload);
-  loadOrders();
+  });
+  const j = await sendApplied(Number(o?.version) || 1);
+  if (j?.code === "VERSION_CONFLICT") {
+    const sv = j.serverRecord || {};
+    showVersionConflictModal({
+      title: `#${o?.token || ""} अर्ज नोंदणी Conflict`,
+      expectedVersion: j.expectedVersion,
+      currentVersion: j.currentVersion,
+      serverSummary: `स्थिती: ${sv.status || "-"}\nअर्ज क्र.: ${sv.govtAppNo || "-"}\nकालावधी: ${sv.expectedReadyStr || "-"}`,
+      draftSummary: `स्थिती: Processing\nअर्ज क्र.: ${appNo.trim() || "-"}\nकालावधी: ${eta.trim() || "१-७ दिवस"}`,
+      onReload: () => loadOrders(),
+      onForceSave: async (nv) => {
+        const r2 = await sendApplied(nv);
+        if (r2?.ok) loadOrders();
+        else if (r2?.error) alert(r2.error);
+      }
+    });
+    return;
+  }
+  if (j?.ok) loadOrders();
+  else if (j?.error) alert(j.error);
 }
 
 function pickFulfill(id) { PEND_ID = id; fulfillInp.click(); }
@@ -970,8 +1097,9 @@ function onFulfillFile(inp) {
   fr.readAsDataURL(f);
 }
 
-async function saveMeta(btn) {
+async function saveMeta(btn, overrideVersion) {
   const payload = {
+    expectedVersion: Number(overrideVersion) || CFG_META_VERSION || 1,
     shop: mShop.value, banner: mBanner.value, holidayNotice: mHoliday?.value || "", upi: mUpi.value, phone: mPhone.value, address: mAddr.value, mapUrl: mMap.value,
     coupons: mCoupons.value, shopStatusMode: mShopStatus?.value || "auto", razorpayKeyId: mRzpId.value,
     expressFee: Number(document.getElementById("mExpressFee")?.value || 20),
@@ -991,8 +1119,24 @@ async function saveMeta(btn) {
     ? await window.PortalMotion.runButtonProgress(trigger, () => api("POST", "/api/sync-config", payload), { pendingText: "सेव्ह करत आहे..." })
     : await api("POST", "/api/sync-config", payload);
   if (!j || j.skipped) return;
+  if (j.code === "VERSION_CONFLICT") {
+    const sv = j.serverRecord || {};
+    cfgMsg.style.color = "#B45309";
+    cfgMsg.textContent = "⚠️ दुसऱ्याने सेटिंग्ज बदलल्या आहेत — तुमचे टाइप केलेले बदल सुरक्षित ठेवले आहेत.";
+    showVersionConflictModal({
+      title: "⚠️ वेबसाइट सेटिंग्ज Version Conflict",
+      expectedVersion: j.expectedVersion,
+      currentVersion: j.currentVersion,
+      serverSummary: `दुकान: ${sv.shop || "-"}\nबॅनर: ${sv.banner || "-"}\nसुट्टी सूचना: ${sv.holidayNotice || "-"}`,
+      draftSummary: `दुकान: ${payload.shop || "-"}\nबॅनर: ${payload.banner || "-"}\nसुट्टी सूचना: ${payload.holidayNotice || "-"}`,
+      onReload: () => loadOrders(),
+      onForceSave: (nv) => saveMeta(btn, nv)
+    });
+    return;
+  }
+  if (j.ok && Number(j.version) >= 1) CFG_META_VERSION = Number(j.version);
   cfgMsg.style.color = j.ok ? "#15803D" : "#DC2626";
-  cfgMsg.textContent = j.ok ? "✅ वेबसाइट सेटिंग्ज सेव्ह झाल्या!" : (j.error || "त्रुटी");
+  cfgMsg.textContent = j.ok ? `✅ वेबसाइट सेटिंग्ज सेव्ह झाल्या! (v${CFG_META_VERSION})` : (j.error || "त्रुटी");
   if (j.ok) loadOrders();
 }
 async function testWaAlert() {
