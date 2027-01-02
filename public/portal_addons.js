@@ -169,7 +169,7 @@
     combo_farmer: "Farmer Combo Pack", combo_family: "Family Smart Pack"
   };
   window.getPortalCatLabel = (c) => (PORTAL_LANG === "en" && CAT_EN_MAP[c?.id]) ? CAT_EN_MAP[c.id] : (c?.lbl || "");
-  window.getPortalCardLabel = (c) => (PORTAL_LANG === "en" && CARD_EN_MAP[c?.id]) ? CARD_EN_MAP[c.id] : (c?.lbl || "");
+  window.getPortalCardLabel = (c) => (PORTAL_LANG === "en" && !c?.customLbl && !String(c?.lbl || "").includes(" — ") && CARD_EN_MAP[c?.id]) ? CARD_EN_MAP[c.id] : (c?.lbl || "");
   window.getPortalEta = (id) => {
     const raw = typeof getServiceEta === "function" ? getServiceEta(id) : "";
     if (PORTAL_LANG !== "en") return raw;

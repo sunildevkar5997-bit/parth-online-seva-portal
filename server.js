@@ -2735,7 +2735,7 @@ function getEffectiveCards() {
     });
     const mainEffective = {
       ...c,
-      ...(ov.lbl ? { lbl: ov.lbl } : {}),
+      ...(ov.lbl ? { lbl: ov.lbl, customLbl: true } : {}),
       ...(ov.ic ? { ic: ov.ic } : {}),
       ...(ov.cat ? { cat: ov.cat } : {}),
       ...(ov.feeNote != null ? { feeNote: ov.feeNote } : {}),
