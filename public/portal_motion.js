@@ -2345,11 +2345,66 @@
     return card;
   }
 
+  const SEARCH_DEBOUNCE_MS = 300;
+  function createDebouncedSearch(fn, opts = {}) {
+    const delayMs = Math.max(0, Number(opts.delayMs ?? SEARCH_DEBOUNCE_MS) || 0);
+    let timerId = 0;
+    let activeCtrl = null;
+    let seq = 0;
+
+    function abortActive(reason = "Superseded by newer search") {
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = 0;
+      }
+      if (activeCtrl) {
+        try {
+          activeCtrl.abort(typeof DOMException === "function" ? new DOMException(reason, "AbortError") : Object.assign(new Error(reason), { name: "AbortError" }));
+        } catch {}
+        activeCtrl = null;
+      }
+    }
+
+    function runNow(arg) {
+      abortActive("Superseded by newer search");
+      const mySeq = ++seq;
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      activeCtrl = ctrl;
+      return Promise.resolve().then(() => fn(arg, {
+        signal: ctrl ? ctrl.signal : undefined,
+        isCurrent: () => mySeq === seq && (!ctrl || !ctrl.signal.aborted)
+      })).finally(() => {
+        if (mySeq === seq && activeCtrl === ctrl) activeCtrl = null;
+      });
+    }
+
+    function trigger(arg, triggerOpts = {}) {
+      abortActive("Debounced by newer input");
+      if (triggerOpts.immediate) return runNow(arg);
+      return new Promise((resolve) => {
+        timerId = setTimeout(() => {
+          timerId = 0;
+          resolve(runNow(arg));
+        }, delayMs);
+      });
+    }
+
+    return {
+      delayMs,
+      trigger,
+      flush: (arg) => runNow(arg),
+      cancel: () => abortActive("Search cancelled"),
+      isPending: () => !!timerId || !!activeCtrl
+    };
+  }
+
   const network = createNetworkCoordinator();
 
   window.PortalMotion = {
     reduced,
     spring,
+    SEARCH_DEBOUNCE_MS,
+    createDebouncedSearch,
     hapticTick,
     createSkeletonGate,
     syncTabGlide,

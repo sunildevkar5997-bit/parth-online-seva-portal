@@ -528,7 +528,7 @@
     <h3 style="margin:0 0 6px;color:#1D4ED8;">🔍 ऑर्डर ट्रॅक करा</h3>
     <p style="font-size:12px;color:#475569;margin:0 0 8px;">१० अंकी मोबाईल क्र. किंवा टोकन (उदा. <b>WEB-100</b>) टाका:</p>
     <div style="display:flex;gap:6px;">
-      <input id="trackQIn" placeholder="मोबाईल क्र. किंवा WEB-100" style="flex:1;min-width:0;" />
+      <input id="trackQIn" placeholder="मोबाईल क्र. किंवा WEB-100" style="flex:1;min-width:0;" oninput="onTrackSearchInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();runTrackSearch();}" />
       <button type="button" class="pm-ico-inline" onclick="runTrackSearch()" style="flex:0 0 auto;min-height:44px;padding:0 14px;border:none;border-radius:10px;background:var(--fill-focus);color:#FFF;font-weight:900;cursor:pointer;"><span data-ico="search" data-ico-size="sm"></span><span>शोधा</span></button>
     </div>
     <div id="trackOut" style="margin-top:10px;"></div>
@@ -1402,11 +1402,23 @@ function closeSampleModal() {
   if (samplePrevModal.__pmSheet) samplePrevModal.__pmSheet.close(false);
   else samplePrevModal.classList.remove("open");
 }
+let _svcSearchCtrl = null;
+let _svcSearchTimer = 0;
 function onSvcSearch(q) {
   SVC_Q = String(q || "");
   if (typeof svcSearchIn !== "undefined" && svcSearchIn.value !== SVC_Q) svcSearchIn.value = SVC_Q;
   if (typeof svcSearchClr !== "undefined") svcSearchClr.style.display = SVC_Q.trim() ? "block" : "none";
-  render();
+  if (!_svcSearchCtrl && window.PortalMotion?.createDebouncedSearch) {
+    _svcSearchCtrl = window.PortalMotion.createDebouncedSearch(() => render(), { delayMs: 300 });
+  }
+  if (_svcSearchCtrl) {
+    if (!SVC_Q.trim()) _svcSearchCtrl.flush(SVC_Q);
+    else _svcSearchCtrl.trigger(SVC_Q);
+    return;
+  }
+  clearTimeout(_svcSearchTimer);
+  if (!SVC_Q.trim()) { render(); return; }
+  _svcSearchTimer = setTimeout(() => render(), 300);
 }
 function scrollToOrderForm() {
   if (ORDER_SUBPAGE === "form" && WIZ_STEP < 3) {
@@ -1621,7 +1633,20 @@ function repeatOrderFromTrack(idx) {
   }, 80);
 }
 
-async function runTrackSearch() {
+let _trackDebouncer = null;
+function onTrackSearchInput(q) {
+  const val = String(q || "").trim();
+  if (!_trackDebouncer && window.PortalMotion?.createDebouncedSearch) {
+    _trackDebouncer = window.PortalMotion.createDebouncedSearch((_, ctx) => runTrackSearch({ signal: ctx?.signal }), { delayMs: 300 });
+  }
+  if (!val) {
+    _trackDebouncer?.cancel();
+    return;
+  }
+  if (_trackDebouncer) _trackDebouncer.trigger(val);
+}
+
+async function runTrackSearch(opts = {}) {
   const q = (trackQIn.value || "").trim();
   if (!q) { trackOut.innerHTML = `<div style="color:#B91C1C;font-weight:800;font-size:12px;">कृपया मोबाईल क्र. किंवा टोकन टाका.</div>`; return; }
   const reqEpoch = __portalViewEpoch;
@@ -1629,7 +1654,7 @@ async function runTrackSearch() {
   if (!trkGate) trackOut.innerHTML = `<div style="font-size:12px;color:#475569;">तपासत आहे...</div>`;
   try {
     const netFn = window.PortalMotion?.network?.fetch || fetch;
-    const r = await netFn(`/api/track?q=${encodeURIComponent(q)}`, { deadlineKey: "read", cancelKey: "trackSearch", retries: 1 });
+    const r = await netFn(`/api/track?q=${encodeURIComponent(q)}`, { deadlineKey: "read", cancelKey: "trackSearch", signal: opts.signal, retries: 1 });
     if (reqEpoch !== __portalViewEpoch || ORDER_SUBPAGE === "form") return;
     const j = await r.json();
     if (!r.ok || !j.ok) {

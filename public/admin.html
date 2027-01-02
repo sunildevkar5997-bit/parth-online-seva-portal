@@ -115,7 +115,7 @@
       <div id="paneOrd">
         <div style="padding-bottom:var(--sp-3);margin-bottom:var(--sp-3);border-bottom:1px solid var(--border);">
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-            <input id="qSearch" class="inp" style="margin:0;flex:2;min-width:180px;" placeholder="🔍 नाव, मोबाईल, टोकन (#WEB) किंवा सेवा शोधा..." oninput="renderOrders()" />
+            <input id="qSearch" class="inp" style="margin:0;flex:2;min-width:180px;" placeholder="🔍 नाव, मोबाईल, टोकन (#WEB) किंवा सेवा शोधा..." oninput="onAdminSearchInput()" />
             <select id="vilFilterSel" class="inp" style="margin:0;flex:1;min-width:150px;" onchange="renderOrders()"><option value="">🏘️ सर्व गावे (कॅम्प फिल्टर)</option></select>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -949,6 +949,17 @@ async function addSubAgent() {
 async function delSubAgent(code) {
   await api("POST", "/api/admin/agents", { action: "delete", code });
   loadAgentsList();
+}
+
+let _admSearchCtrl = null;
+let _admSearchTimer = 0;
+function onAdminSearchInput() {
+  if (!_admSearchCtrl && window.PortalMotion?.createDebouncedSearch) {
+    _admSearchCtrl = window.PortalMotion.createDebouncedSearch(() => renderOrders(), { delayMs: 300 });
+  }
+  if (_admSearchCtrl) { _admSearchCtrl.trigger(qSearch.value || ""); return; }
+  clearTimeout(_admSearchTimer);
+  _admSearchTimer = setTimeout(() => renderOrders(), 300);
 }
 
 function renderOrders() {
