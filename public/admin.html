@@ -70,6 +70,12 @@
     .chip { background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 7px; min-height: 44px; display: inline-flex; align-items: center; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
     .hid { display: none !important; }
     @media (max-width: 600px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 360px) {
+      .wrap { padding: var(--sp-2); }
+      .card { padding: var(--sp-3); }
+      #qSearch, #vilFilterSel { min-width: 100% !important; }
+    }
+    code, pre { overflow-wrap: anywhere; max-width: 100%; white-space: pre-wrap; }
   </style>
 </head>
 <body>
