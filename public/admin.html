@@ -597,7 +597,7 @@ async function loadReportsSummary() {
         <button class="btn btn-g" onclick="payAgentComm('${esc(a.code)}', ${a.pending || 0})">💸 पेआउट नोंदवा</button>
         ${a.mobile ? `<a class="btn" target="_blank" href="https://wa.me/91${esc(String(a.mobile).replace(/\D/g,'').slice(-10))}?text=${encodeURIComponent(`नमस्कार ${a.name} (${a.code}), तुमचे एकूण काम ${a.orders} ऑर्डर्स (₹${a.totalAmt}). कमिशन (${a.pct}%): ₹${a.commEarned}, जमा: ₹${a.paidOut}, बाकी पेआउट: ₹${a.pending}. — ${mShop.value || 'PARTH ONLINE SEVA'}`)}" style="background:#DCFCE7;color:#15803D;">📲 स्लिप WA</a>` : ""}
       </div>
-    </div>`).join("") : `<div style="font-size:12px;color:#64748B;">सब-एजंट नाहीत.</div>`);
+    </div>`).join("") : `<div class="pm-empty-state" style="padding:12px;"><div class="pm-empty-title">येथे सब-एजंट कामगिरी व कमिशन दिसतात</div><div class="pm-empty-desc">अद्याप कोणताही सब-एजंट जोडलेला नाही. सेटिंग्जमधून एजंट जोडा.</div><button type="button" class="pm-empty-btn" onclick="showTab('cfg');setTimeout(()=>document.getElementById('agNewCode')?.focus(),80)">➕ सब-एजंट जोडा</button></div>`);
   const vils = Array.isArray(j.villages) ? j.villages : [];
   repVilCard.innerHTML = `<h3 style="margin:0 0 8px;color:#0F766E;">🏘️ गाव-निहाय कॅम्प यादी (क्लिक करून फिल्टर करा)</h3><div class="chips">` +
     (vils.length ? vils.map(v => `<button type="button" class="btn" onclick="filterByVillage('${esc(v.village)}')">🏘️ ${esc(v.village)}${v.taluka ? " (" + esc(v.taluka) + ")" : ""}: <b>${v.done}/${v.total}</b></button>`).join("") : `<span style="font-size:12px;color:#64748B;">गाव तपशील उपलब्ध नाही.</span>`) +
@@ -609,7 +609,7 @@ async function loadReportsSummary() {
     (leads.length ? leads.slice(0, 20).map(l => `<div style="border-bottom:1px dashed #E2E8F0;padding:6px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;">
       <span>👤 <b>${esc(l.name)}</b> (📞 ${esc(l.mobile)}) • ${esc(l.service)}${l.note ? ` — "${esc(l.note)}"` : ""}</span>
       <span style="display:flex;gap:4px;"><a class="btn btn-g" href="tel:${esc(l.mobile)}" style="padding:4px 8px;">📞 कॉल</a><a class="btn" target="_blank" href="https://wa.me/91${esc(l.mobile)}?text=${encodeURIComponent(`नमस्कार ${l.name}, तुम्ही ${l.service} बद्दल विचारलेल्या माहितीसाठी आम्ही संपर्क करत आहोत. — ${mShop.value || 'PARTH ONLINE SEVA'}`)}" style="background:#DCFCE7;color:#15803D;padding:4px 8px;">💬 WA</a></span>
-    </div>`).join("") : `<div style="font-size:12px;color:#64748B;">सध्या कोणतीही कॉल-बॅक विनंती नाही.</div>`);
+    </div>`).join("") : `<div class="pm-empty-state" style="padding:12px;"><div class="pm-empty-title">येथे ग्राहकांच्या कॉल-बॅक विनंत्या दिसतात</div><div class="pm-empty-desc">सध्या कोणतीही प्रलंबित कॉल-बॅक विनंती नाही.</div><button type="button" class="pm-empty-btn" onclick="loadReports()">🔄 लीड्स तपासा</button></div>`);
 }
 const K_ADM_JOBS = "parth_adm_active_jobs_v1";
 let __admJobTimer = 0;
@@ -1001,7 +1001,7 @@ async function loadAgentsList() {
   agListOut.innerHTML = list.length ? list.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#FFF;border:1px solid #DDD6FE;border-radius:8px;padding:6px 8px;margin-top:4px;font-size:12px;">
     <span><b>${esc(a.code)}</b> • ${esc(a.name)} (${esc(a.mobile || "-")}) • PIN: ${a.pinSet ? "🔐 सुरक्षित (Hashed)" : (a.pin ? esc(a.pin) : "नाही")} • ${a.commissionPct || 10}%</span>
     <span style="display:flex;gap:4px;"><button type="button" class="btn" onclick='cp(${JSON.stringify(location.origin + "/?agent=" + a.code)})'>🔗</button><button type="button" class="btn" style="background:#FEE2E2;color:#DC2626;" onclick="delSubAgent('${esc(a.code)}')">✕</button></span>
-  </div>`).join("") : `<div style="font-size:11.5px;color:#64748B;">अद्याप कोणताही सब-एजंट जोडलेला नाही.</div>`;
+  </div>`).join("") : `<div class="pm-empty-state" style="padding:12px;"><div class="pm-empty-title">येथे तुमचे सब-एजंट दिसतात</div><div class="pm-empty-desc">नवीन सब-एजंट जोडल्यानंतर त्यांची शेअर लिंक व कमिशन येथून व्यवस्थापित करता येते.</div><button type="button" class="pm-empty-btn" onclick="document.getElementById('agNewCode')?.focus()">➕ पहिला सब-एजंट जोडा</button></div>`;
 }
 async function addSubAgent() {
   const j = await api("POST", "/api/admin/agents", { code: agNewCode.value, name: agNewName.value, mobile: agNewMob.value, pin: agNewPin.value, commissionPct: agNewPct.value });
@@ -1042,7 +1042,13 @@ function renderOrders() {
     const xfTxt = Array.isArray(d.extraFields) ? d.extraFields.map(x => x?.v || "").join(" ") : "";
     return `${o.token} ${o.customerName} ${o.mobile} ${o.cardLabel} ${o.utr} ${d.village || ""} ${d.taluka || ""} ${d.district || ""} ${d.gatNo || ""} ${d.aadhaarNo || ""} ${d.docNo || ""} ${xfTxt}`.toLowerCase().includes(q);
   });
-  if (!vis.length) { ordList.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">कोणतीही ऑर्डर नाही.</div>`; return; }
+  if (!vis.length) {
+    const isFiltered = !!(q || vf || FILTER !== "all");
+    ordList.innerHTML = isFiltered
+      ? `<div class="card pm-empty-state" role="status"><div class="pm-empty-title">या फिल्टरसाठी कोणतीही ऑर्डर नाही</div><div class="pm-empty-desc">येथे ग्राहकांचे आलेले ऑनलाईन अर्ज व त्यांची स्थिती दिसते.</div><button type="button" class="pm-empty-btn" onclick="qSearch.value='';if(document.getElementById('vilFilterSel'))document.getElementById('vilFilterSel').value='';setF('all',document.querySelector('[data-f=all]'))">🔄 सर्व ऑर्डर्स दाखवा</button></div>`
+      : `<div class="card pm-empty-state" role="status"><div class="pm-empty-title">येथे ग्राहकांचे ऑनलाईन अर्ज दिसतात</div><div class="pm-empty-desc">ग्राहकांनी केलेले अर्ज येथे आपोआप येतात — तुम्ही थेट नवीन काउंटर ऑर्डरही नोंदवू शकता.</div><button type="button" class="pm-empty-btn" onclick="window.open('/','_blank')">➕ नवीन अर्ज भरा</button></div>`;
+    return;
+  }
 
   const draw = () => { ordList.innerHTML = vis.map(o => {
     const d = o.details || {};

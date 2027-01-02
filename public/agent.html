@@ -161,7 +161,7 @@ function renderAgentOrders() {
           ${o.status === "Reverted" ? `<button type="button" class="btn btn-o" style="padding:6px 10px;font-size:12px;" onclick="pickAgResub('${esc(o.id)}')">📤 पुन्हा कागदपत्र जोडा</button>` : ""}
         </div>
       </div>
-    `).join("") : `<div style="color:var(--text-muted);font-size:13px;padding:10px 0;">अद्याप या कोडवरून कोणताही अर्ज नाही.</div>`) + moreBtn;
+    `).join("") : `<div class="pm-empty-state" role="status"><div class="pm-empty-title">येथे तुमच्या एजंट कोडचे सर्व ग्राहक अर्ज दिसतात</div><div class="pm-empty-desc">अद्याप या कोडवरून कोणताही अर्ज नोंदवलेला नाही.</div><button type="button" class="pm-empty-btn" onclick="location.href=document.getElementById('agNewOrderLink')?.getAttribute('href')||'/'">➕ पहिला ग्राहक अर्ज भरा</button></div>`) + moreBtn;
   };
   if (window.PortalMotion?.errors?.withFeatureBoundary) {
     window.PortalMotion.errors.withFeatureBoundary(agOrdersOut, "agentOrdersRender", paint, { onRetry: () => agLogin(true), onGoHome: () => { location.href = "/"; } });
@@ -225,7 +225,7 @@ function applyAgentPortalPayload(j) {
   akComm.textContent = `₹${j.stats?.commission || 0} (जमा ₹${j.stats?.paidOut || 0} / बाकी ₹${j.stats?.pendingPayout || 0})`;
   const pays = Array.isArray(j.payouts) ? j.payouts : [];
   agPayoutsBox.innerHTML = `<div style="font-weight:900;font-size:13px;color:#6B21A8;margin-bottom:4px;">💳 कमिशन पेआउट हिशोब • जमा: ₹${j.stats?.paidOut || 0} • बाकी: <b style="color:#DC2626;">₹${j.stats?.pendingPayout || 0}</b></div>` +
-    (pays.length ? pays.map(p => `<div style="font-size:12px;border-top:1px dashed var(--border);padding:3px 0;">✅ ₹${p.amount} — ${esc(p.note)} (${new Date(p.ts).toLocaleDateString("en-IN")})</div>`).join("") : `<div style="font-size:12px;color:var(--text-muted);">अद्याप कोणतेही पेआउट नोंद नाही.</div>`);
+    (pays.length ? pays.map(p => `<div style="font-size:12px;border-top:1px dashed var(--border);padding:3px 0;">✅ ₹${p.amount} — ${esc(p.note)} (${new Date(p.ts).toLocaleDateString("en-IN")})</div>`).join("") : `<div class="pm-empty-state" style="padding:12px;margin-top:6px;"><div class="pm-empty-title">येथे कमिशन पेआउट नोंदी दिसतात</div><div class="pm-empty-desc">ग्राहकांचे अर्ज पूर्ण झाल्यावर जमा झालेल्या कमिशनची नोंद येथे दिसेल.</div><button type="button" class="pm-empty-btn" onclick="location.href=document.getElementById('agNewOrderLink')?.getAttribute('href')||'/'">📝 ग्राहक अर्ज भरा</button></div>`);
   AG_ORDERS_CACHE = Array.isArray(j.orders) ? j.orders : [];
   AG_ORD_LIMIT = 20;
   renderAgentOrders();

@@ -622,3 +622,39 @@ html.pm-kb-open body {
   font-weight: 900;
   cursor: pointer;
 }
+.pm-empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 18px 14px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px dashed var(--border-strong, #CBD5E1);
+  border-radius: var(--r-lg, 14px);
+  color: var(--text, #0F172A);
+}
+.pm-empty-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--brand, #0B2543);
+  margin-bottom: 4px;
+}
+.pm-empty-desc {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted, #475569);
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+.pm-empty-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--r-md, 10px);
+  border: none;
+  background: var(--brand, #0B2543);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+}

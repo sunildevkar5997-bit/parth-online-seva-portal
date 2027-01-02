@@ -1663,7 +1663,7 @@ async function runTrackSearch(opts = {}) {
       return;
     }
     if (!Array.isArray(j.orders) || !j.orders.length) {
-      const html = `<div style="color:var(--text-muted);font-size:12px;padding:12px;text-align:center;border:1px dashed var(--border);border-radius:10px;">या नंबर किंवा टोकनसाठी कोणतीही ऑर्डर सापडली नाही.</div>`;
+      const html = `<div class="pm-empty-state" role="status"><div class="pm-empty-title">येथे तुमच्या अर्जांची सद्यस्थिती दिसते</div><div class="pm-empty-desc">“${escAttr(q)}” साठी कोणताही अर्ज आढळला नाही. तुमचा मोबाईल क्र. तपासा किंवा नवीन अर्ज नोंदवा.</div><button type="button" class="pm-empty-btn" onclick="setPortalPage('order')">📝 नवीन अर्ज नोंदवा</button></div>`;
       if (trkGate) trkGate.reveal(() => { trackOut.innerHTML = html; }); else trackOut.innerHTML = html;
       return;
     }
@@ -3988,7 +3988,7 @@ function render() {
   cardsGrid.innerHTML = sliceVis.length ? (sliceVis.map((c) => {
     const isPop = typeof c.popular === "boolean" ? c.popular : POPULAR_IDS.has(c.id);
     return `<div class="tile ${SEL && c.id === SEL.id ? "sel" : ""}" onclick="pick('${escAttr(c.id)}', true)">${isPop ? `<span class="pop-tag">${escAttr(_popTxt)}</span>` : ""}<div class="ic-wrap"><span class="ic">${escAttr(c.ic)}</span></div><div class="tile-lbl">${escAttr(_cardLbl(c))}</div><div class="tile-meta"><span class="pr">₹${Number(c.rate) || 0}</span><span class="eta-tag">${escAttr(_etaLbl(c.id))}</span></div></div>`;
-  }).join("") + (hasMoreSvcs ? `<button type="button" class="pm-loadmore-btn" onclick="window.__expandAllPortalServices()">⬇️ सर्व ${vis.length} सेवा पहा (+${vis.length - sliceVis.length} अधिक)</button>` : "")) : `<div style="grid-column:1/-1;text-align:center;padding:14px;background:#FFF;border-radius:12px;border:1px dashed #CBD5E1;font-size:12px;font-weight:800;color:#64748B;">"${escAttr(SVC_Q)}" साठी कोणतीही सेवा आढळली नाही.</div>`;
+  }).join("") + (hasMoreSvcs ? `<button type="button" class="pm-loadmore-btn" onclick="window.__expandAllPortalServices()">⬇️ सर्व ${vis.length} सेवा पहा (+${vis.length - sliceVis.length} अधिक)</button>` : "")) : `<div class="pm-empty-state" role="status"><div class="pm-empty-title">येथे उपलब्ध ऑनलाईन सेवा दिसतात</div><div class="pm-empty-desc">${SVC_Q.trim() ? `“${escAttr(SVC_Q)}” साठी सेवा आढळली नाही.` : "या विभागात सध्या कोणतीही सेवा नाही."}</div><button type="button" class="pm-empty-btn" onclick="SVC_Q='';if(typeof svcSearchIn!=='undefined')svcSearchIn.value='';if(typeof svcSearchClr!=='undefined')svcSearchClr.style.display='none';setCat('all')">🔄 सर्व सेवा पहा</button></div>`;
   const act = getActiveCard();
   if (act) {
     if (typeof btnWizStep1Next !== "undefined") {
@@ -4653,7 +4653,7 @@ function renderPublicReviews(d) {
     const arr = Array.isArray(d?.recentReviews) ? d.recentReviews : [];
     lst.innerHTML = arr.length
       ? arr.slice(0, 5).map((rv) => `<div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 8px;margin-bottom:4px;font-size:11px;color:var(--text);"><b>${"★".repeat(Math.min(5, Math.max(1, Number(rv.stars) || 5)))}</b> ${escAttr(rv.customerName || "ग्राहक")}${rv.cardLabel ? ` (${escAttr(rv.cardLabel)})` : ""}: “${escAttr(rv.comment)}”</div>`).join("")
-      : `<div style="font-size:11px;color:var(--text-muted);">अद्याप कोणताही लेखी रिव्ह्यू नाही — पहिला रिव्ह्यू तुम्ही द्या!</div>`;
+      : `<div class="pm-empty-state" style="padding:12px;"><div class="pm-empty-title">येथे ग्राहकांचे खरे अभिप्राय दिसतात</div><div class="pm-empty-desc">तुमचा अनुभव शेअर करून इतर नागरिकांना योग्य सेवा निवडण्यात मदत करा.</div><button type="button" class="pm-empty-btn" onclick="document.getElementById('pubFbName')?.focus()">⭐ पहिला रिव्ह्यू लिहा</button></div>`;
   }
 }
 async function submitPublicFeedback() {
