@@ -1,4 +1,4 @@
-const CACHE_NAME = "parth-seva-portal-v10";
+const CACHE_NAME = "parth-seva-portal-v11";
 const PRECACHE_SHELL = ["/", "/portal_motion.css", "/portal_motion.js", "/manifest.json", "/icon.svg"];
 const NEVER_CACHE_RE = /^\/(?:api\/|admin|agent|display|card)/i;
 

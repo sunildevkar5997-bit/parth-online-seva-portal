@@ -3372,13 +3372,14 @@ const FORM_SCHEMAS = {
   }
 };
 
-function buildMahaIdFamily4Schema(title) {
+function buildMahaIdFamily4Schema(title, cardLbl) {
+  const cleanCard = String(cardLbl || title || "Maha ID / कार्ड").replace(/\s*[—\-–].*$/, "").trim();
   const mkMember = (n, req) => {
     const pfx = `m${n}`;
     const star = req ? " *" : "";
     const note = req ? " (आवश्यक)" : " (असल्यास भरा)";
     return {
-      title: `👤 व्यक्ती ${n} — Maha ID माहिती${note}`,
+      title: `👤 व्यक्ती ${n} — ${cleanCard} माहिती${note}`,
       fields: [
         fTxt(`${pfx}Name`, `व्यक्ती ${n} — पूर्ण नाव${star}`, "पूर्ण नाव (आधार प्रमाणे)", req),
         fTxt(`${pfx}Father`, `व्यक्ती ${n} — वडील / पतीचे नाव${star}`, "पूर्ण नाव", req),
@@ -3397,7 +3398,7 @@ function buildMahaIdFamily4Schema(title) {
       mkMember(3, false),
       mkMember(4, false),
       {
-        title: `🏠 कुटुंबाचा सामायिक पत्ता व संपर्क (${String(title || "Maha ID Family Pack")})`,
+        title: `🏠 कुटुंबाचा सामायिक पत्ता व संपर्क (${String(title || "Family Pack")})`,
         fields: [
           fEmail("email", "Email ID (असल्यास)", false),
           ...fGeoCols({ pin: true, addrReq: true })
@@ -3406,10 +3407,10 @@ function buildMahaIdFamily4Schema(title) {
     ]
   };
 }
-function buildCustomFieldsSchema(title, fieldKeys) {
+function buildCustomFieldsSchema(title, fieldKeys, cardLbl) {
   const has = new Set(fieldKeys);
   if (has.has("family4MahaId")) {
-    return buildMahaIdFamily4Schema(title);
+    return buildMahaIdFamily4Schema(title, cardLbl);
   }
   const fields = [];
   if (has.has("docNo")) fields.push(fTxt("docNo", "दस्तऐवज / कार्ड / गाडी नंबर *", "नंबर किंवा तपशील भरा", true));
@@ -3454,14 +3455,15 @@ function appendCustomQuestions(schema, title, qList) {
 function getFormSchema(act) {
   if (!act || MODE === "pdf") return null;
   let baseSch = null;
+  const familyEligible = /^(mahasarathi|abha|ayushman|eshram|farmercard|voterpvc|newvoter|rationcard)$/.test(String(act.id || ""));
   if (SUB && Array.isArray(SUB.customFields) && SUB.customFields.length) {
-    baseSch = buildCustomFieldsSchema(SUB.lbl || act.lbl, SUB.customFields);
+    baseSch = buildCustomFieldsSchema(SUB.lbl || act.lbl, SUB.customFields, act.lbl);
   } else if (SUB && FORM_SCHEMAS[`${act.id}__${SUB.sid}`]) {
     baseSch = FORM_SCHEMAS[`${act.id}__${SUB.sid}`];
-  } else if (SUB && act.id === "mahasarathi" && /family|combo|कुटुंब|पॅक|pack|4|४/i.test(`${SUB.sid || ""} ${SUB.lbl || ""}`)) {
-    baseSch = buildMahaIdFamily4Schema(SUB.lbl || act.lbl);
+  } else if (SUB && familyEligible && /family|combo|कुटुंब|पॅक|pack|4|४/i.test(`${SUB.sid || ""} ${SUB.lbl || ""}`)) {
+    baseSch = buildMahaIdFamily4Schema(SUB.lbl || act.lbl, act.lbl);
   } else if (!SUB && Array.isArray(act.customFields) && act.customFields.length) {
-    baseSch = buildCustomFieldsSchema(act.lbl, act.customFields);
+    baseSch = buildCustomFieldsSchema(act.lbl, act.customFields, act.lbl);
   } else if (FORM_SCHEMAS[act.id]) {
     baseSch = FORM_SCHEMAS[act.id];
   }
