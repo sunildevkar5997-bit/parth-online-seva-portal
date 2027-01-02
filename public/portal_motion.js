@@ -2569,6 +2569,34 @@
     perf: {
       budgets: perfBudgets,
       loadScriptOnce
+    },
+    botShield: {
+      getQuietFields: (startedAt = Date.now() - 1200) => ({ _hp: "", _formLoadedAt: Number(startedAt) || Date.now() }),
+      promptPuzzle: (challenge) => {
+        if (!challenge || typeof document === "undefined") return Promise.resolve(null);
+        return new Promise((resolve) => {
+          const ov = document.createElement("div");
+          ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.56);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;";
+          ov.innerHTML = `<div style="background:#FFF;border:2px solid #1D4ED8;border-radius:16px;max-width:360px;width:100%;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,.25);">
+            <div style="font-weight:900;font-size:15px;color:#0B2543;margin-bottom:6px;">🛡️ मानवी पडताळणी</div>
+            <div style="font-size:13px;color:#334155;margin-bottom:10px;">${String(challenge.prompt || "")}</div>
+            <input id="pmBotAnsIn" type="number" inputmode="numeric" placeholder="उत्तर टाका..." style="width:100%;padding:10px;border:1.5px solid #94A3B8;border-radius:10px;font-size:16px;margin-bottom:10px;" />
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" id="pmBotCancel" class="btn" style="min-height:44px;padding:8px 14px;border-radius:10px;">रद्द करा</button>
+              <button type="button" id="pmBotOk" class="btn btn-p" style="min-height:44px;padding:8px 16px;border-radius:10px;background:#15803D;color:#FFF;border:none;font-weight:800;">तपासा ✓</button>
+            </div>
+          </div>`;
+          document.body.appendChild(ov);
+          const inp = ov.querySelector("#pmBotAnsIn");
+          inp?.focus();
+          ov.querySelector("#pmBotCancel")?.addEventListener("click", () => { ov.remove(); resolve(null); });
+          ov.querySelector("#pmBotOk")?.addEventListener("click", () => {
+            const val = String(inp?.value || "").trim();
+            ov.remove();
+            resolve(val ? { botChallengeToken: challenge.token, botChallengeAnswer: val } : null);
+          });
+        });
+      }
     }
   };
 })();

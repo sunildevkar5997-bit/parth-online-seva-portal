@@ -3382,7 +3382,8 @@ const ROLE_FIELD_PERMISSIONS = Object.freeze({
       "customerName", "mobile", "password", "couponCode", "useLoyalty",
       "agentCode", "isUrgent", "advanceMode", "visitSlot", "deliveryMode",
       "fileName", "mime", "dataUrl", "attachments", "details",
-      "payMethod", "utr", "payProofUrl", "razorpayOrderId", "razorpayPaymentId", "razorpaySignature"
+      "payMethod", "utr", "payProofUrl", "razorpayOrderId", "razorpayPaymentId", "razorpaySignature",
+      "_hp", "_formLoadedAt", "botChallengeToken", "botChallengeAnswer"
     ]),
     writableCart: new Set([
       "items", "couponCode", "clientOrderId", "payMethod", "utr", "payProofUrl",
@@ -4147,9 +4148,81 @@ function finishIdempotencyKey(key, ok, token = "", extra = {}) {
   }
 }
 const AUTH_FAIL_MAP = new Map();
+const BOT_SUSPICION_MAP = new Map();
 function getClientIp(req) {
   const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
   return fwd || String(req.socket?.remoteAddress || "unknown");
+}
+function issueBotPuzzle(ttlSec = 180) {
+  const a = 3 + Math.floor(Math.random() * 14);
+  const b = 2 + Math.floor(Math.random() * 9);
+  const ans = String(a + b);
+  const exp = Date.now() + ttlSec * 1000;
+  const nonce = crypto.randomBytes(6).toString("hex");
+  const msg = `${ans}.${exp}.${nonce}`;
+  const sig = crypto.createHmac("sha256", getAuthSecret()).update(`botpuz:${msg}`).digest("base64url").slice(0, 24);
+  return {
+    type: "math_puzzle",
+    prompt: `मानवी पडताळणी (कोडे सोडवा): ${a} + ${b} = ?`,
+    ttlSec,
+    token: `${exp}.${nonce}.${sig}`
+  };
+}
+function verifyBotPuzzle(token, answer) {
+  const parts = String(token || "").trim().split(".");
+  if (parts.length !== 3) return false;
+  const [expStr, nonce, sig] = parts;
+  const exp = Number(expStr);
+  const ansClean = String(answer ?? "").trim();
+  if (!Number.isFinite(exp) || Date.now() > exp || !nonce || !sig || !ansClean) return false;
+  const expSig = crypto.createHmac("sha256", getAuthSecret()).update(`botpuz:${ansClean}.${Math.floor(exp)}.${nonce}`).digest("base64url").slice(0, 24);
+  return safeEqualStr(sig, expSig);
+}
+function addBotSuspicion(ip, pts, reason = "") {
+  const k = String(ip || "unknown");
+  const now = Date.now();
+  const cur = BOT_SUSPICION_MAP.get(k);
+  const row = (!cur || now > cur.resetAt) ? { score: 0, reasons: [], resetAt: now + 10 * 60 * 1000 } : cur;
+  row.score += pts;
+  if (reason && !row.reasons.includes(reason)) row.reasons.push(reason);
+  BOT_SUSPICION_MAP.set(k, row);
+  return row;
+}
+function checkBotShield(req, rawBody, scope = "form") {
+  const ip = getClientIp(req);
+  const body = (rawBody && typeof rawBody === "object") ? rawBody : {};
+  // Layer 2a: Quiet honeypot trap — real browser users never fill hidden trap fields
+  const hpVal = body._hp ?? body.hpWebsite ?? body.website_url ?? "";
+  if (String(hpVal).trim()) {
+    addBotSuspicion(ip, 4, "honeypot_filled");
+    logStructured("warn", "security.bot_honeypot_triggered", { scope }, req);
+    return { ok: false, status: 403, code: "BOT_DETECTED", error: "स्वयंचलित बॉट विनंती नाकारली आहे." };
+  }
+  // If user answered a Layer 3 puzzle, verify it first
+  if (body.botChallengeToken || body.botChallengeAnswer != null) {
+    if (verifyBotPuzzle(body.botChallengeToken, body.botChallengeAnswer)) {
+      BOT_SUSPICION_MAP.delete(ip);
+      return { ok: true, puzzleSolved: true };
+    }
+    const nextPuzzle = issueBotPuzzle();
+    return { ok: false, status: 403, code: "BOT_CHALLENGE_REQUIRED", challenge: nextPuzzle, error: "कोड्याचे उत्तर चुकले — कृपया पुन्हा सोडवा." };
+  }
+  // Layer 2b: Quiet form-fill dwell-time check (inhuman <350ms submission adds risk)
+  const loadedAt = Number(body._formLoadedAt || 0);
+  if (loadedAt > 0 && (Date.now() - loadedAt) < 350) {
+    const r = addBotSuspicion(ip, 2, "too_fast_submit");
+    if (r.score < 4) {
+      logStructured("info", "security.bot_quiet_signal", { scope, score: r.score, reason: "too_fast_submit" }, req);
+    }
+  }
+  // Layer 3: Show puzzle ONLY last, when cumulative quiet/rate risk exceeds threshold
+  const cur = BOT_SUSPICION_MAP.get(ip);
+  if (cur && Date.now() <= cur.resetAt && cur.score >= 4) {
+    const puzzle = issueBotPuzzle();
+    logStructured("warn", "security.bot_challenge_issued", { scope, score: cur.score }, req);
+    return { ok: false, status: 403, code: "BOT_CHALLENGE_REQUIRED", challenge: puzzle, error: "असामान्य वेग आढळला — पुढे जाण्यासाठी कृपया खालील सोपे कोडे सोडवा." };
+  }
+  return { ok: true, quietScore: cur?.score || 0 };
 }
 function checkAuthRateLimit(key, maxAttempts = 6) {
   const now = Date.now();
@@ -5607,8 +5680,14 @@ const server = http.createServer((req, res) => {
       });
     }
 
+    if (req.method === "GET" && u.pathname === "/api/bot-challenge") {
+      return sendJson(res, 200, { ok: true, challenge: issueBotPuzzle() });
+    }
+
     if (req.method === "POST" && u.pathname === "/api/feedback") {
       const body = await readJsonBody(req, 32 * 1024);
+      const botChk = checkBotShield(req, body, "feedback");
+      if (!botChk.ok) return sendJson(res, botChk.status, { ok: false, code: botChk.code, ...(botChk.challenge ? { challenge: botChk.challenge } : {}), error: botChk.error });
       const stars = Math.min(5, Math.max(1, Math.round(Number(body.stars) || 5)));
       const fb = {
         id: "fb_" + Date.now(),
@@ -6022,6 +6101,8 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/leads/callback") {
       const body = await readJsonBody(req, 16 * 1024);
+      const botChk = checkBotShield(req, body, "leads_callback");
+      if (!botChk.ok) return sendJson(res, botChk.status, { ok: false, code: botChk.code, ...(botChk.challenge ? { challenge: botChk.challenge } : {}), error: botChk.error });
       const name = String(body.name || "").trim().slice(0, 80);
       const mob = String(body.mobile || "").replace(/\D/g, "").slice(-10);
       const service = String(body.service || "सर्वसाधारण माहिती").trim().slice(0, 80);
@@ -6508,6 +6589,8 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "POST" && u.pathname === "/api/submit-order") {
       const rawBody = await readJsonBody(req);
+      const botChk = checkBotShield(req, rawBody, "submit_order");
+      if (!botChk.ok) return sendJson(res, botChk.status, { ok: false, code: botChk.code, ...(botChk.challenge ? { challenge: botChk.challenge } : {}), error: botChk.error });
       const body = pickAllowedFields(rawBody, ROLE_FIELD_PERMISSIONS.public.writableOrder);
       const bearerOpt = extractBearerToken(req);
       if (bearerOpt) {
@@ -6818,6 +6901,8 @@ const server = http.createServer((req, res) => {
         return sendJson(res, 503, { ok: false, code: "INSECURE_DEFAULT_CONFIG", error: "Production मध्ये डीफॉल्ट PIN '4321' बंद केला आहे. कृपया Render Env मध्ये SHOP_PIN किंवा SHOP_PIN_HASH सेट करा." });
       }
       const body = await readJsonBody(req, 16 * 1024);
+      const botChk = checkBotShield(req, body, "admin_login");
+      if (!botChk.ok) return sendJson(res, botChk.status, { ok: false, code: botChk.code, ...(botChk.challenge ? { challenge: botChk.challenge } : {}), error: botChk.error });
       const pin = String(body.pin || req.headers["x-shop-pin"] || "").trim();
       const rlKey = `pin:${getClientIp(req)}`;
       const rl = checkAuthRateLimit(rlKey, 6);
@@ -6970,6 +7055,8 @@ const server = http.createServer((req, res) => {
         return sendJson(res, 200, { ok: true, role: "agent", subject: ag.code, ...buildAgentPortalData(ag) });
       }
       const body = await readJsonBody(req, 16 * 1024);
+      const botChk = checkBotShield(req, body, "agent_login");
+      if (!botChk.ok) return sendJson(res, botChk.status, { ok: false, code: botChk.code, ...(botChk.challenge ? { challenge: botChk.challenge } : {}), error: botChk.error });
       const code = String(body.code || "").trim().toUpperCase();
       const pin = String(body.pin || "").trim();
       const agRlKey = `ag:${getClientIp(req)}:${code}`;
@@ -8592,4 +8679,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus, scanUploadBuffer, quarantineUploadFile, scanQuarantinedUpload };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole, QUEUE_LIMITS, createQueueWorkerManager, defaultQueueManager, SERVICE_ACCESS_MATRIX, getMinimumAccessReport, encryptSensitiveValue, decryptSensitiveValue, rotateEncryptionKey, getEncryptionKeyStatus, scanUploadBuffer, quarantineUploadFile, scanQuarantinedUpload, issueBotPuzzle, verifyBotPuzzle };
