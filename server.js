@@ -2358,8 +2358,18 @@ function loadDb() {
   }
 }
 
-const cleanEnvUrl = (v) => String(v || "").replace(/^[\s'"]+|[,\s'"]+$/g, "").replace(/^(?:UPSTASH_REDIS_REST_URL|FIREBASE_DB_URL)=/i, "").replace(/[\s\u0000-\u001F\u007F'"]+/g, "").replace(/\/+$/, "");
-const cleanEnvToken = (v) => String(v || "").replace(/^(?:UPSTASH_REDIS_REST_TOKEN|FIREBASE_DB_SECRET)=/i, "").replace(/^Bearer\s+/i, "").replace(/[\s\u0000-\u001F\u007F-\uFFFF'"]+/g, "");
+const cleanEnvUrl = (v) => {
+  const raw = String(v || "");
+  const m = raw.match(/https?:\/\/[A-Za-z0-9._-]+(?::\d+)?(?:\/[^\s'",;]*)?/i);
+  if (m) return m[0].replace(/\/+$/, "");
+  return raw.replace(/^[\s'"]+|[,\s'"]+$/g, "").replace(/^(?:UPSTASH_REDIS_REST_URL|FIREBASE_DB_URL)=/i, "").replace(/[\s\u0000-\u001F\u007F'"]+/g, "").replace(/\/+$/, "");
+};
+const cleanEnvToken = (v) => {
+  const raw = String(v || "");
+  const kv = raw.match(/(?:UPSTASH_REDIS_REST_TOKEN|FIREBASE_DB_SECRET)\s*=\s*["']?([^\s"'\r\n]+)["']?/i);
+  const picked = kv ? kv[1] : raw;
+  return picked.replace(/^(?:UPSTASH_REDIS_REST_TOKEN|FIREBASE_DB_SECRET)=/i, "").replace(/^Bearer\s+/i, "").replace(/[\s\u0000-\u001F\u007F-\uFFFF'"]+/g, "");
+};
 const UPSTASH_URL = cleanEnvUrl(process.env.UPSTASH_REDIS_REST_URL);
 const UPSTASH_TOKEN = cleanEnvToken(process.env.UPSTASH_REDIS_REST_TOKEN);
 const FIREBASE_URL = cleanEnvUrl(process.env.FIREBASE_DB_URL);
@@ -5887,7 +5897,7 @@ const server = http.createServer((req, res) => {
         "X-Cache": rywBypass ? "RYW_PRIMARY" : (getCloudDbKind() === "upstash" ? "MISS" : "BYPASS"),
         "X-Read-Source": "primary",
         "X-Cloud-Hydrated": cloudHydratedOk ? "1" : "0",
-        "X-Cloud-Diag": `r=${Number(lastCloudDiag?.rSt || 0)};m=${Number(lastCloudDiag?.mSt || 0)}`
+        "X-Cloud-Diag": `r=${Number(lastCloudDiag?.rSt || 0)}:${String(lastCloudDiag?.rErr || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 24)};m=${Number(lastCloudDiag?.mSt || 0)}:${String(lastCloudDiag?.mErr || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 24)}`
       });
     }
 
