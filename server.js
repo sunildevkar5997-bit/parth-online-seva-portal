@@ -5804,6 +5804,9 @@ const server = http.createServer(async (req, res) => {
       let ord = ORDERS.find((o) => o.id === body.id || (body.token && String(o.token || "").toUpperCase() === String(body.token).toUpperCase().replace(/^#/, "")));
       if (!ord) {
         if (!body.token && !body.mobile && !body.customerName) return sendJson(res, 404, { ok: false, error: "Order not found" });
+        if (body.status === "Done" && body.cardType !== "scan_print" && body.allowNoPdf !== true) {
+          return sendJson(res, 400, { ok: false, error: "⚠️ या ऑर्डरची फायनल PDF अद्याप अपलोड नाही — PDF येईपर्यंत पूर्ण करता येणार नाही." });
+        }
         ord = {
           id: String(body.id || ("web_" + Date.now())),
           token: String(body.token || "WEB").replace(/^#/, ""),
@@ -5824,14 +5827,14 @@ const server = http.createServer(async (req, res) => {
         };
         ORDERS.unshift(ord);
       } else {
+        if (body.status === "Done" && !ord.readyFile && ord.cardType !== "scan_print" && body.allowNoPdf !== true) {
+          return sendJson(res, 400, { ok: false, error: "⚠️ या ऑर्डरची फायनल PDF अद्याप अपलोड नाही — PDF येईपर्यंत पूर्ण करता येणार नाही." });
+        }
         if (body.status) ord.status = String(body.status);
         if (body.statusNote != null) ord.statusNote = String(body.statusNote).trim();
         ord.statusUpdatedAt = Number(body.statusUpdatedAt) || Date.now();
       }
-      if (body.status === "Done") {
-        if (!ord.readyFile && ord.cardType !== "scan_print" && body.allowNoPdf !== true) {
-          return sendJson(res, 400, { ok: false, error: "⚠️ या ऑर्डरची फायनल PDF अद्याप अपलोड नाही — PDF येईपर्यंत पूर्ण करता येणार नाही." });
-        }
+      if (ord.status === "Done") {
         creditOrderLoyalty(ord);
       }
       appendAudit(ord, body.by || "Admin", `स्टेटस बदल: ${ord.status}${ord.statusNote ? " (" + ord.statusNote + ")" : ""}`);
