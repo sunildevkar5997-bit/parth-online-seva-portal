@@ -4658,21 +4658,90 @@ function renderPublicReviews(d) {
 }
 async function submitPublicFeedback() {
   const nm = (document.getElementById("pubFbName")?.value || "").trim();
-  const comment = (document.getElementById("pubFbNote")?.value || "").trim();
+  const noteEl = document.getElementById("pubFbNote");
+  const comment = (noteEl?.value || "").trim();
   const out = document.getElementById("pubFbOut");
   const btn = document.getElementById("pubFbSubmitBtn");
   if (!nm) { if (out) { out.style.color = "#DC2626"; out.textContent = "कृपया तुमचे नाव लिहा."; } document.getElementById("pubFbName")?.focus(); return; }
+  const finalComment = comment || "उत्तम व जलद सेवा!";
+  const applyOptimisticReview = () => {
+    const snap = {
+      reviews: Array.isArray(CFG?.recentReviews) ? CFG.recentReviews.slice() : [],
+      ratingCount: Number(CFG?.ratingCount) || 0,
+      ratingAvg: CFG?.ratingAvg ?? null,
+      noteVal: noteEl ? noteEl.value : ""
+    };
+    const nextCnt = snap.ratingCount + 1;
+    const nextAvg = snap.ratingAvg != null ? Number((((Number(snap.ratingAvg) * snap.ratingCount) + PUB_FB_STARS) / nextCnt).toFixed(1)) : PUB_FB_STARS;
+    if (CFG && typeof CFG === "object") {
+      CFG.ratingCount = nextCnt;
+      CFG.ratingAvg = nextAvg;
+      if (PUB_FB_STARS >= 4) {
+        CFG.recentReviews = [{ customerName: nm, cardLabel: "ऑनलाईन पोर्टल सेवा", stars: PUB_FB_STARS, comment: finalComment }, ...snap.reviews].slice(0, 6);
+      }
+      renderPublicReviews(CFG);
+    }
+    if (typeof heroRatingPill !== "undefined") {
+      const rTxt = `${Number(nextAvg).toFixed(1)} (${nextCnt} रिव्ह्यू)`;
+      if (window.PortalMotion) window.PortalMotion.setBtnIcon(heroRatingPill, "star", escAttr(rTxt), { size: "sm", active: true });
+      else heroRatingPill.textContent = rTxt;
+    }
+    if (out) { out.style.color = "#15803D"; out.textContent = `🙏 धन्यवाद ${nm}! तुमचा ${PUB_FB_STARS}★ रिव्ह्यू नोंदवत आहे...`; }
+    return snap;
+  };
+  const rollbackOptimisticReview = (snap, msg) => {
+    if (!snap) return;
+    if (CFG && typeof CFG === "object") {
+      CFG.recentReviews = snap.reviews;
+      CFG.ratingCount = snap.ratingCount;
+      CFG.ratingAvg = snap.ratingAvg;
+      renderPublicReviews(CFG);
+    }
+    if (typeof heroRatingPill !== "undefined") {
+      const rTxt = snap.ratingCount && snap.ratingAvg != null ? `${Number(snap.ratingAvg).toFixed(1)} (${snap.ratingCount} रिव्ह्यू)` : "रिव्ह्यू द्या";
+      if (window.PortalMotion) window.PortalMotion.setBtnIcon(heroRatingPill, "star", escAttr(rTxt), { size: "sm", active: Number(snap.ratingCount) > 0 });
+      else heroRatingPill.textContent = rTxt;
+    }
+    if (noteEl && snap.noteVal) noteEl.value = snap.noteVal;
+    if (out) {
+      out.style.color = "#DC2626";
+      out.textContent = msg || "रिव्ह्यू पाठवता आला नाही — कृपया पुन्हा प्रयत्न करा.";
+    }
+  };
   const sendPubFb = async () => {
     const r = await fetch("/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ customerName: nm, cardLabel: "ऑनलाईन पोर्टल सेवा", stars: PUB_FB_STARS, comment: comment || "उत्तम व जलद सेवा!" })
+      body: JSON.stringify({ customerName: nm, cardLabel: "ऑनलाईन पोर्टल सेवा", stars: PUB_FB_STARS, comment: finalComment })
     });
     const j = await r.json().catch(() => ({ ok: false }));
     if (!r.ok && !j.error) j.error = "रिव्ह्यू सबमिट होऊ शकला नाही.";
     return j;
   };
+  let snap = null;
   try {
+    if (window.PortalMotion?.runOptimistic) {
+      const optRes = await window.PortalMotion.runOptimistic({
+        apply: () => { snap = applyOptimisticReview(); return snap; },
+        rollback: (s, _err, msg) => rollbackOptimisticReview(s, msg),
+        commit: () => sendPubFb(),
+        onError: () => {}
+      });
+      if (!optRes.ok) return;
+      if (out) {
+        out.style.color = "#15803D";
+        const mapUrlSafe = /^https?:\/\//i.test(String(CFG.mapUrl || "")) ? escAttr(CFG.mapUrl) : "";
+        const mapHtml = (PUB_FB_STARS >= 4 && mapUrlSafe)
+          ? ` <a target="_blank" rel="noopener" href="${mapUrlSafe}" style="display:inline-block;margin-top:5px;padding:6px 10px;border-radius:8px;background:#1D4ED8;color:#FFF;text-decoration:none;font-weight:900;">🗺️ Google Maps वर ५-स्टार रिव्ह्यू द्या ⭐</a>`
+          : "";
+        out.innerHTML = `🙏 धन्यवाद ${escAttr(nm)}! तुमचा ${PUB_FB_STARS}★ रिव्ह्यू नोंदवला गेला.${mapHtml}`;
+      }
+      if (noteEl) noteEl.value = "";
+      const fresh = await fetch("/api/config").then((x) => x.json()).catch(() => null);
+      if (fresh && fresh.ok) renderPublicReviews(fresh);
+      return;
+    }
+    snap = applyOptimisticReview();
     const j = (btn && window.PortalMotion?.runButtonProgress)
       ? await window.PortalMotion.runButtonProgress(btn, sendPubFb, { pendingText: "रिव्ह्यू पाठवत आहे..." })
       : await sendPubFb();
@@ -4684,7 +4753,7 @@ async function submitPublicFeedback() {
         ? ` <a target="_blank" rel="noopener" href="${mapUrlSafe}" style="display:inline-block;margin-top:5px;padding:6px 10px;border-radius:8px;background:#1D4ED8;color:#FFF;text-decoration:none;font-weight:900;">🗺️ Google Maps वर ५-स्टार रिव्ह्यू द्या ⭐</a>`
         : "";
       out.innerHTML = `🙏 धन्यवाद ${escAttr(nm)}! तुमचा ${PUB_FB_STARS}★ रिव्ह्यू नोंदवला गेला.${mapHtml}`;
-      if (document.getElementById("pubFbNote")) document.getElementById("pubFbNote").value = "";
+      if (noteEl) noteEl.value = "";
       const fresh = await fetch("/api/config").then((x) => x.json()).catch(() => null);
       if (fresh && fresh.ok) {
         if (typeof heroRatingPill !== "undefined") {
@@ -4694,12 +4763,11 @@ async function submitPublicFeedback() {
         }
         renderPublicReviews(fresh);
       }
-    } else if (out) {
-      out.style.color = "#DC2626";
-      out.textContent = j.error || "रिव्ह्यू पाठवता आला नाही — कृपया पुन्हा प्रयत्न करा.";
+    } else {
+      rollbackOptimisticReview(snap, j.error || "रिव्ह्यू पाठवता आला नाही — कृपया पुन्हा प्रयत्न करा.");
     }
   } catch {
-    if (out) { out.style.color = "#DC2626"; out.textContent = "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा."; }
+    rollbackOptimisticReview(snap, "नेटवर्क त्रुटी — कृपया पुन्हा प्रयत्न करा.");
   }
 }
 function applyPortalDesktopUi(on) {

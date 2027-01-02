@@ -2432,6 +2432,31 @@
     };
   }
 
+  function extractErrMsg(resOrErr, fallback = "सर्व्हरने बदल नाकारला — पूर्वीची स्थिती परत आणली आहे.") {
+    if (!resOrErr) return fallback;
+    if (typeof resOrErr === "string") return resOrErr;
+    return resOrErr.error || resOrErr.message || fallback;
+  }
+
+  async function runOptimistic({ apply, rollback, commit, onError }) {
+    const snap = typeof apply === "function" ? apply() : undefined;
+    try {
+      const res = await commit();
+      if (!res || res.ok === false) {
+        const msg = extractErrMsg(res);
+        try { rollback?.(snap, res, msg); } catch {}
+        try { onError?.(msg, res); } catch {}
+        return { ok: false, reverted: true, error: msg, result: res };
+      }
+      return { ok: true, reverted: false, result: res };
+    } catch (err) {
+      const msg = extractErrMsg(err);
+      try { rollback?.(snap, err, msg); } catch {}
+      try { onError?.(msg, err); } catch {}
+      return { ok: false, reverted: true, error: msg, err };
+    }
+  }
+
   const network = createNetworkCoordinator();
 
   window.PortalMotion = {
@@ -2439,6 +2464,7 @@
     spring,
     SEARCH_DEBOUNCE_MS,
     createDebouncedSearch,
+    runOptimistic,
     hapticTick,
     createSkeletonGate,
     syncTabGlide,

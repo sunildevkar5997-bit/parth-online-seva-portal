@@ -777,9 +777,28 @@ async function reqLiveOtp(id, token) {
   loadOrders();
 }
 async function toggleDocRev(id, docName, cur) {
+  const o = ORDERS.find(x => x.id === id);
   const next = cur === "bad" ? "ok" : "bad";
-  await api("POST", "/api/admin/order-extra-meta", { id, docStatus: { [docName]: next } });
-  loadOrders();
+  const apply = () => {
+    const prev = o ? { ...(o.docStatus || {}) } : null;
+    if (o) {
+      o.docStatus = { ...(o.docStatus || {}), [docName]: next };
+      renderOrders();
+    }
+    return prev;
+  };
+  const rollback = (prev) => {
+    if (o && prev) { o.docStatus = prev; renderOrders(); }
+  };
+  const res = window.PortalMotion?.runOptimistic
+    ? await window.PortalMotion.runOptimistic({
+        apply,
+        rollback,
+        commit: () => api("POST", "/api/admin/order-extra-meta", { id, docStatus: { [docName]: next } }),
+        onError: (msg) => alert("❌ कागदपत्र स्थिती बदलता आली नाही: " + msg)
+      })
+    : { ok: !!(await api("POST", "/api/admin/order-extra-meta", { id, docStatus: { [docName]: next } }))?.ok };
+  if (res.ok) loadOrders({ silent: true });
 }
 async function setPostTrack(id, token) {
   const tn = prompt(`#${token} चा Speed Post / Courier Tracking No टाका:`, "");
@@ -796,12 +815,40 @@ async function setRefundUtr(id, rate) {
 async function toggleComboStep(id, idx) {
   const o = ORDERS.find(x => x.id === id); if (!o || !Array.isArray(o.comboSteps)) return;
   const steps = o.comboSteps.map((s, i) => i === idx ? { ...s, done: !s.done } : s);
-  await api("POST", "/api/admin/order-extra-meta", { id, comboSteps: steps });
-  loadOrders();
+  const apply = () => {
+    const prev = o.comboSteps.map(s => ({ ...s }));
+    o.comboSteps = steps;
+    renderOrders();
+    return prev;
+  };
+  const rollback = (prev) => { if (prev) { o.comboSteps = prev; renderOrders(); } };
+  const res = window.PortalMotion?.runOptimistic
+    ? await window.PortalMotion.runOptimistic({
+        apply,
+        rollback,
+        commit: () => api("POST", "/api/admin/order-extra-meta", { id, comboSteps: steps }),
+        onError: (msg) => alert("❌ टप्पा अपडेट होऊ शकला नाही: " + msg)
+      })
+    : { ok: !!(await api("POST", "/api/admin/order-extra-meta", { id, comboSteps: steps }))?.ok };
+  if (res.ok) loadOrders({ silent: true });
 }
 async function acceptEditReq(id) {
-  await api("POST", "/api/admin/accept-edit", { id });
-  loadOrders();
+  const o = ORDERS.find(x => x.id === id);
+  const apply = () => {
+    const prev = o?.editRequest ? { ...o.editRequest } : null;
+    if (o && o.editRequest) { o.editRequest = { ...o.editRequest, status: "Accepted" }; renderOrders(); }
+    return prev;
+  };
+  const rollback = (prev) => { if (o) { o.editRequest = prev; renderOrders(); } };
+  const res = window.PortalMotion?.runOptimistic
+    ? await window.PortalMotion.runOptimistic({
+        apply,
+        rollback,
+        commit: () => api("POST", "/api/admin/accept-edit", { id }),
+        onError: (msg) => alert("❌ दुरुस्ती विनंती स्वीकारली गेली नाही: " + msg)
+      })
+    : { ok: !!(await api("POST", "/api/admin/accept-edit", { id }))?.ok };
+  if (res.ok) loadOrders({ silent: true });
 }
 async function runArchiveOld() {
   const j = await api("POST", "/api/admin/archive-old", { days: 90 });
@@ -867,8 +914,24 @@ function dlUrl(dataUrl, name) {
 async function setStatus(id, st) {
   const note = prompt("ग्राहकासाठी स्टेटस संदेश (उदा. फॉर्म सबमिट झाला / उद्या तयार होईल):", st === "Processing" ? "सरकारी फॉर्म भरला आहे — फायनल PDF येणे बाकी" : (st === "Accepted" ? "अर्ज स्वीकारला — फॉर्म भरणे सुरू आहे" : "काम पूर्ण झाले आहे"));
   if (note === null) return;
-  await api("POST", "/api/admin/update-status", { id, status: st, statusNote: note });
-  loadOrders();
+  const o = ORDERS.find(x => x.id === id);
+  const apply = () => {
+    const prev = o ? { status: o.status, statusNote: o.statusNote } : null;
+    if (o) { o.status = st; o.statusNote = note; renderOrders(); }
+    return prev;
+  };
+  const rollback = (prev) => {
+    if (o && prev) { o.status = prev.status; o.statusNote = prev.statusNote; renderOrders(); }
+  };
+  const res = window.PortalMotion?.runOptimistic
+    ? await window.PortalMotion.runOptimistic({
+        apply,
+        rollback,
+        commit: () => api("POST", "/api/admin/update-status", { id, status: st, statusNote: note }),
+        onError: (msg) => alert("❌ स्टेटस बदलता आला नाही: " + msg)
+      })
+    : { ok: !!(await api("POST", "/api/admin/update-status", { id, status: st, statusNote: note }))?.ok };
+  if (res.ok) loadOrders({ silent: true });
 }
 async function markOrderApplied(id, curAppNo, curEta) {
   const appNo = prompt("🏛️ सरकारी Application / Token No. टाका (ऐच्छिक पण उपयुक्त):", curAppNo || "");
