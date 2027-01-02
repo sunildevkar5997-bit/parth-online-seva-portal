@@ -1469,6 +1469,57 @@ const CARDS = [
     "rate": 50
   },
   {
+    "id": "pashudhan_yojna",
+    "cat": "online",
+    "ic": "🐄",
+    "lbl": "पशुधन योजना (Pashudhan Yojna)",
+    "defMode": "no_pdf",
+    "feeNote": "पशुधन योजना ऑनलाइन फॉर्म भरणे व अर्ज स्थिती तपासणी",
+    "docs": [
+      "Maha ID कार्ड / नंबर",
+      "आधार कार्ड (१२ अंकी आधार नं. + लिंक मोबाईल)"
+    ],
+    "docSlots": [
+      { "k": "MahaID", "l": "🆔 Maha ID कार्ड *" },
+      { "k": "आधार", "l": "🪪 आधार कार्ड *" }
+    ],
+    "subOpts": [
+      {
+        "sid": "apply",
+        "lbl": "📝 पशुधन योजना फॉर्म भरणे (नवीन अर्ज)",
+        "rate": 200,
+        "mode": "no_pdf",
+        "feeNote": "पशुधन योजना ऑनलाइन फॉर्म भरणे",
+        "docs": [
+          "Maha ID कार्ड / नंबर",
+          "आधार कार्ड (१२ अंकी आधार नं. + लिंक मोबाईल)"
+        ],
+        "docSlots": [
+          { "k": "MahaID", "l": "🆔 Maha ID कार्ड *" },
+          { "k": "आधार", "l": "🪪 आधार कार्ड *" }
+        ]
+      },
+      {
+        "sid": "status",
+        "lbl": "🔍 Pashudhan Yojna Status Check",
+        "rate": 50,
+        "mode": "no_pdf",
+        "feeNote": "पशुधन योजना अर्जाची स्थिती तपासणे (Status Check)",
+        "docs": [
+          "आधार कार्ड किंवा Maha ID कार्ड"
+        ],
+        "docSlots": [
+          {
+            "k": "आधार_किंवा_MahaID",
+            "l": "🪪 आधार कार्ड किंवा Maha ID कार्ड *",
+            "proofOpts": ["आधार कार्ड (Aadhaar Card)", "Maha ID कार्ड"]
+          }
+        ]
+      }
+    ],
+    "rate": 200
+  },
+  {
     "id": "idautocut",
     "cat": "card",
     "ic": "✂️",

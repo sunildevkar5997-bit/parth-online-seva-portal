@@ -3155,6 +3155,39 @@ const FORM_SCHEMAS = {
       ]
     }]
   },
+  "pashudhan_yojna": {
+    customForm: true,
+    sections: [{
+      title: "🐄 पशुधन योजना — नवीन अर्ज तपशील",
+      fields: [
+        fTxt("mahaIdNo", "Maha ID नंबर / नोंदणी नाव *", "Maha ID क्र.", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "pashudhan_yojna__apply": {
+    customForm: true,
+    sections: [{
+      title: "🐄 पशुधन योजना — नवीन अर्ज तपशील",
+      fields: [
+        fTxt("mahaIdNo", "Maha ID नंबर / नोंदणी नाव *", "Maha ID क्र.", true),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true),
+        fTel("linkedMobile", "आधार लिंक मोबाईल (OTP साठी) *", "10 अंकी नंबर", 10, true)
+      ]
+    }]
+  },
+  "pashudhan_yojna__status": {
+    customForm: true,
+    sections: [{
+      title: "🔍 पशुधन योजना — Status Check तपशील",
+      fields: [
+        fTxt("mahaIdNo", "Maha ID नंबर (आधार किंवा Maha ID पैकी एक भरा)", "Maha ID क्र.", false),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर (आधार किंवा Maha ID पैकी एक भरा)", "1234 5678 9012", 14, false),
+        fTxt("docNo", "अर्ज क्रमांक / Application ID (माहित असल्यास)", "असल्यास भरा", false)
+      ]
+    }]
+  },
   "gst": {
     customForm: true,
     sections: [
