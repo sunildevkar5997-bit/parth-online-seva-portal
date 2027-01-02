@@ -3799,12 +3799,12 @@ const server = http.createServer(async (req, res) => {
           ? `${svcObj.feeNote || "घरबसल्या ऑनलाईन अर्ज व सेवा"} — थेट मोबाईलवरून अर्ज करा आणि WhatsApp वर PDF मिळवा!`
           : "घरबसल्या मोबाईलवरून PAN, ७/१२, दाखले, पशुधन योजना व स्मार्ट कार्ड अर्ज करा आणि थेट WhatsApp वर PDF मिळवा!";
         const pageUrl = `${baseUrl}${u.pathname === "/" ? "/" : u.pathname}${svcObj ? `?svc=${encodeURIComponent(svcObj.id)}` : ""}`;
-        const ogImg = `${baseUrl}/og-banner.png?v=2`;
-        const botHtml = `<!doctype html><html lang="mr"><head><meta charset="utf-8"/><title>${escHtml(title)}</title><meta name="description" content="${escHtml(desc)}"/><meta property="og:type" content="website"/><meta property="og:url" content="${escHtml(pageUrl)}"/><meta property="og:site_name" content="${escHtml(sh)}"/><meta property="og:title" content="${escHtml(title)}"/><meta property="og:description" content="${escHtml(desc)}"/><meta property="og:image" content="${escHtml(ogImg)}"/><meta property="og:image:secure_url" content="${escHtml(ogImg)}"/><meta property="og:image:type" content="image/png"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta name="twitter:card" content="summary_large_image"/></head><body><h1>${escHtml(title)}</h1><p>${escHtml(desc)}</p></body></html>`;
+        const ogImg = `${baseUrl}/og-banner.png`;
+        const botHtml = `<!doctype html><html lang="mr"><head><meta charset="utf-8"/><title>${escHtml(title)}</title><meta name="description" content="${escHtml(desc)}"/><link rel="image_src" href="${escHtml(ogImg)}"/><meta itemprop="image" content="${escHtml(ogImg)}"/><meta property="og:type" content="website"/><meta property="og:url" content="${escHtml(pageUrl)}"/><meta property="og:site_name" content="${escHtml(sh)}"/><meta property="og:title" content="${escHtml(title)}"/><meta property="og:description" content="${escHtml(desc)}"/><meta property="og:image" content="${escHtml(ogImg)}"/><meta property="og:image:secure_url" content="${escHtml(ogImg)}"/><meta property="og:image:type" content="image/png"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta name="twitter:card" content="summary_large_image"/><meta name="twitter:image" content="${escHtml(ogImg)}"/></head><body><h1>${escHtml(title)}</h1><p>${escHtml(desc)}</p></body></html>`;
         res.writeHead(200, {
           "Content-Type": "text/html; charset=utf-8",
           "Content-Length": Buffer.byteLength(botHtml),
-          "Cache-Control": "no-store, must-revalidate",
+          "Cache-Control": "public, max-age=300",
           "Vary": "User-Agent, Accept-Encoding",
           "X-Content-Type-Options": "nosniff"
         });
