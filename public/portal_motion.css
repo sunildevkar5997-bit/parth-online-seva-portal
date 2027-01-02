@@ -685,3 +685,52 @@ html.pm-kb-open body {
   contain-intrinsic-size: auto 240px;
   scroll-margin-top: 16px;
 }
+
+/* Container queries for reusable cards shown in narrow (250px), medium (400px), and wide (800px) spaces */
+body #cardsGrid .tile {
+  container-type: inline-size;
+  container-name: portal-tile;
+}
+@container portal-tile (max-width: 260px) {
+  .tile-lbl { font-size: 11px; }
+  .ic-wrap { width: 40px; height: 40px; }
+}
+@container portal-tile (min-width: 360px) {
+  .ic-wrap { width: 48px; height: 48px; margin-bottom: 0; }
+  .tile-lbl { font-size: 13px; text-align: start; -webkit-line-clamp: 2; }
+  .tile-meta { justify-content: flex-start; gap: 6px; }
+}
+@container portal-tile (min-width: 680px) {
+  .tile-lbl { font-size: 14.5px; }
+  .tile .pr { font-size: 12px; padding: 3px 10px; }
+}
+
+body .slot-box {
+  container-type: inline-size;
+  container-name: slot-card;
+}
+@container slot-card (max-width: 320px) {
+  .slot-meta { flex-basis: 100%; }
+  .slot-btn, .slot-rm { flex: 1 1 auto; }
+}
+@container slot-card (min-width: 640px) {
+  .slot-lbl { font-size: 13.5px; }
+  .slot-st { font-size: 12px; }
+}
+
+body .card.ord,
+body #agOrdersOut .ord {
+  container-type: inline-size;
+  container-name: order-card;
+}
+@container order-card (max-width: 300px) {
+  .chips .btn,
+  .chips .chip { width: 100%; justify-content: flex-start; }
+}
+@container order-card (min-width: 380px) {
+  .chips { gap: 6px; }
+}
+@container order-card (min-width: 720px) {
+  .chips { gap: 8px; }
+  .chip { font-size: 12.5px; padding: 6px 12px; }
+}
