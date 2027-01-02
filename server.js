@@ -2953,6 +2953,7 @@ async function hydrateCloudDb(opts = {}) {
   }
   const maxAttempts = Math.max(1, Math.min(3, Number(opts.maxAttempts) || 2));
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let failFast = false;
     try {
       const [rRes, mRes, oRes, vRes] = await Promise.all([
         cloudDbGetDetailed("parth_portal_rates_v1"),
@@ -2964,6 +2965,7 @@ async function hydrateCloudDb(opts = {}) {
         rOk: rRes.ok, rSt: rRes.st || 0, rHas: !!(rRes.val && rRes.val.rates), rErr: sanitizeDiagStr(rRes.err || ""),
         mOk: mRes.ok, mSt: mRes.st || 0, mHas: !!(mRes.val && mRes.val.rates), mErr: sanitizeDiagStr(mRes.err || "")
       };
+      if (/econnrefused|enotfound|enetunreach/i.test(String(rRes.err || mRes.err || ""))) failFast = true;
       const m = mRes.ok ? mRes.val : null;
       const rDoc = rRes.ok ? rRes.val : null;
       const o = oRes.ok ? oRes.val : null;
@@ -3014,6 +3016,7 @@ async function hydrateCloudDb(opts = {}) {
     } catch (e) {
       logStructured("warn", "db.hydrate_failed", { error: e?.message || "hydrate_error" });
     }
+    if (failFast) break;
     if (attempt < maxAttempts - 1) await new Promise((res) => setTimeout(res, 250 * (attempt + 1)));
   }
   cloudHydrateRetryAt = Date.now();
@@ -3022,7 +3025,7 @@ async function hydrateCloudDb(opts = {}) {
 
 async function ensureCloudHydrated() {
   if (cloudHydratedOk || getCloudDbKind() === "local") return;
-  const budgetMs = Math.min(300, Math.max(25, getRemainingDeadlineMs(300)));
+  const budgetMs = Math.min(2500, Math.max(300, getRemainingDeadlineMs(2500)));
   await Promise.race([
     cloudHydratePromise,
     new Promise((resolve) => setTimeout(resolve, budgetMs))
@@ -5811,7 +5814,7 @@ const server = http.createServer((req, res) => {
       const cacheCaughtUp = cachedCfg && Number(cachedCfg._rywSeq || 0) >= Number(ryw.seq || 0);
       const rywBypass = !!(ryw.ok && (!cachedCfg || !cacheCaughtUp));
       if (cachedCfg && cachedCfg.ok && startEpoch === redisCacheEpoch && !rywBypass) {
-        return sendJson(res, 200, cachedCfg, { "Cache-Control": "public, max-age=60, stale-while-revalidate=300", "X-Cache": "HIT", "X-Read-Source": "copy" });
+        return sendJson(res, 200, cachedCfg, { "Cache-Control": "no-cache, must-revalidate", "X-Cache": "HIT", "X-Read-Source": "copy" });
       }
       const rzp = getRzpCreds();
       const fbList = Array.isArray(FEEDBACKS) ? FEEDBACKS : [];
@@ -5856,13 +5859,14 @@ const server = http.createServer((req, res) => {
         serviceOverrides: (DB.serviceOverrides && typeof DB.serviceOverrides === "object") ? DB.serviceOverrides : {},
         cards: getEffectiveCards()
       };
-      if (startEpoch === redisCacheEpoch) {
+      if (startEpoch === redisCacheEpoch && cloudHydratedOk) {
         redisCacheSetEx(REDIS_CACHE_KEYS.config, REDIS_CACHE_TTLS.config, cfgPayload).catch(() => {});
       }
       return sendJson(res, 200, cfgPayload, {
-        "Cache-Control": rywBypass ? "no-store, no-cache, must-revalidate" : "public, max-age=60, stale-while-revalidate=300",
+        "Cache-Control": (rywBypass || !cloudHydratedOk) ? "no-store, no-cache, must-revalidate" : "no-cache, must-revalidate",
         "X-Cache": rywBypass ? "RYW_PRIMARY" : (getCloudDbKind() === "upstash" ? "MISS" : "BYPASS"),
-        "X-Read-Source": "primary"
+        "X-Read-Source": "primary",
+        "X-Cloud-Hydrated": cloudHydratedOk ? "1" : "0"
       });
     }
 
