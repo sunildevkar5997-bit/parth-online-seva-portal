@@ -8,6 +8,7 @@ const { assertStagingSafeTarget, runStagingChaosSuite } = require("../scripts/ch
 test("chaos test refuses production environment and production Render URLs", () => {
   assert.throws(() => assertStagingSafeTarget({ nodeEnv: "production", targetUrl: "http://127.0.0.1:3000" }), /NODE_ENV=production/);
   assert.throws(() => assertStagingSafeTarget({ nodeEnv: "staging", targetUrl: "https://parth-online-seva-portal.onrender.com" }), /production URL/);
+  assert.throws(() => assertStagingSafeTarget({ nodeEnv: "staging", targetUrl: "https://parth-online-seva-portal-k6r7.onrender.com" }), /production URL/);
   assert.doesNotThrow(() => assertStagingSafeTarget({ nodeEnv: "staging", targetUrl: "http://127.0.0.1:3000" }));
 });
 

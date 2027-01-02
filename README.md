@@ -13,7 +13,7 @@
    - `SHOP_UPI` = तुमचा UPI ID (उदा. `parth@okaxis`)
    - `SHOP_PIN` = अ‍ॅपमधून Sync करण्यासाठी गुप्त पिन (उदा. `4321`)
    - `RAZORPAY_KEY_ID` व `RAZORPAY_KEY_SECRET` (ऑनलाईन पेमेंटसाठी; ऐच्छिक)
-5. **Deploy** दाबा! १ मिनिटात तुम्हाला कायमची **`https://parth-online-seva-portal.onrender.com`** लिंक मिळेल.
+5. **Deploy** दाबा! १ मिनिटात तुम्हाला कायमची **`https://parth-online-seva-portal-k6r7.onrender.com`** लिंक मिळेल.
 
 ## पर्याय B: Railway.app वर Deploy
 1. **[railway.app](https://railway.app)** वर **New Project → Deploy from GitHub Repo** निवडा (`railway.json` आणि `Dockerfile` आधीच तयार आहेत).

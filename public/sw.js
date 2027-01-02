@@ -1,6 +1,7 @@
-const CACHE_NAME = "parth-seva-portal-v31";
+const CACHE_NAME = "parth-seva-portal-v32";
 const PRECACHE_SHELL = ["/", "/portal_motion.css", "/portal_motion.js", "/manifest.json", "/icon.svg"];
 const NEVER_CACHE_RE = /^\/(?:api\/|admin|agent|display|card)/i;
+const STATIC_SWR_RE = /\.(?:js|css|svg|png|webp|jpg|json)(?:\?|$)/i;
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -22,6 +23,21 @@ self.addEventListener("fetch", (e) => {
   }
   // Never store authenticated or query-heavy sensitive requests in shared SW cache
   if (url.search && /pin=|token=|mobile=|aadhaar=/i.test(url.search)) return;
+  // Serve static bundles/images/villages JSON from cache first to minimize host egress
+  if (STATIC_SWR_RE.test(url.pathname) && url.pathname !== "/sw.js") {
+    e.respondWith(
+      caches.open(CACHE_NAME).then((cache) => cache.match(e.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(e.request).then((res) => {
+          if (res && res.status === 200 && res.type === "basic" && !/no-store/i.test(String(res.headers.get("Cache-Control") || ""))) {
+            cache.put(e.request, res.clone()).catch(() => {});
+          }
+          return res;
+        });
+      }))
+    );
+    return;
+  }
   e.respondWith(
     fetch(e.request).then((res) => {
       if (res && res.status === 200 && res.type === "basic") {

@@ -68,7 +68,7 @@ async function triggerAutoRollback(opts = {}) {
 }
 
 async function verifyDeployAndRollback(opts = {}) {
-  const baseUrl = String(opts.baseUrl || process.env.DEPLOY_URL || "https://parth-online-seva-portal.onrender.com").replace(/\/+$/, "");
+  const baseUrl = String(opts.baseUrl || process.env.DEPLOY_URL || "https://parth-online-seva-portal-k6r7.onrender.com").replace(/\/+$/, "");
   const attempts = Math.max(1, Number(opts.attempts ?? process.env.HEALTH_ATTEMPTS) || 5);
   const delayMs = Math.max(10, Number(opts.delayMs ?? process.env.HEALTH_RETRY_MS) || 4000);
   let lastFail = "";

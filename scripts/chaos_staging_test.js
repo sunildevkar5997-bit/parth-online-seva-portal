@@ -7,7 +7,7 @@ const fs = require("fs");
 const { spawn } = require("child_process");
 const { getFreePort, requestJson } = require("./blue_green_deploy.js");
 
-const PROD_HOST_RE = /parth-online-seva-portal\.onrender\.com/i;
+const PROD_HOST_RE = /parth-online-seva-portal(?:-k6r7)?\.onrender\.com/i;
 
 function assertStagingSafeTarget({ nodeEnv = process.env.NODE_ENV, targetUrl = "" } = {}) {
   if (String(nodeEnv || "").toLowerCase() === "production") {
