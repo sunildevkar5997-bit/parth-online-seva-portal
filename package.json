@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "verify:backup": "node scripts/verify_backup_restore.js"
   },
   "engines": {
     "node": ">=24.7.0"

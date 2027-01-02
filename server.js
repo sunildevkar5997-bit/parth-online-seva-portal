@@ -6823,6 +6823,12 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, count: created.length, created });
     }
 
+    if (req.method === "POST" && u.pathname === "/api/admin/backup-now") {
+      if (!requireShopPin(req, res)) return;
+      const bkp = await runDailyBackupOnce({ force: true });
+      return sendJson(res, 200, bkp);
+    }
+
     if (req.method === "POST" && u.pathname === "/api/admin/backup-telegram") {
       if (!requireShopPin(req, res)) return;
       const wa = getWaCreds();
@@ -6880,8 +6886,188 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-if (require.main === module) {
-  server.listen(PORT, () => console.log(`Parth Online Seva Public Portal running on http://0.0.0.0:${PORT}`));
+const BACKUP_SENSITIVE_META_KEYS = ["razorpayKeySecret", "waToken", "waCallMeBotKey", "textMeBotKey", "greenApiToken", "tgBotToken"];
+function buildFullBackupPayload() {
+  const safeMeta = {};
+  for (const [k, v] of Object.entries(DB.meta || {})) {
+    if (!BACKUP_SENSITIVE_META_KEYS.includes(k)) safeMeta[k] = v;
+  }
+  const snap = {
+    version: 1,
+    createdAt: new Date().toISOString(),
+    shop: DB.meta.shop || SHOP_NAME,
+    data: {
+      meta: safeMeta,
+      rates: DB.rates || {},
+      customCards: Array.isArray(DB.customCards) ? DB.customCards : [],
+      customSubOpts: (DB.customSubOpts && typeof DB.customSubOpts === "object") ? DB.customSubOpts : {},
+      hiddenIds: Array.isArray(DB.hiddenIds) ? DB.hiddenIds : [],
+      serviceOverrides: (DB.serviceOverrides && typeof DB.serviceOverrides === "object") ? DB.serviceOverrides : {},
+      agents: Array.isArray(DB.agents) ? DB.agents : [],
+      refCredits: DB.refCredits || {},
+      loyaltyPoints: DB.loyaltyPoints || {},
+      trackPins: DB.trackPins || {},
+      couponUsage: DB.couponUsage || {},
+      agentPayouts: Array.isArray(DB.agentPayouts) ? DB.agentPayouts : [],
+      leads: Array.isArray(DB.leads) ? DB.leads : [],
+      orders: Array.isArray(DB.orders) ? DB.orders : [],
+      archivedOrders: Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [],
+      vault: DB.vault || {},
+      feedbacks: Array.isArray(DB.feedbacks) ? DB.feedbacks : [],
+      upiReceipts: Array.isArray(DB.upiReceipts) ? DB.upiReceipts : []
+    }
+  };
+  const jsonBuf = Buffer.from(JSON.stringify(snap), "utf8");
+  const gzBuf = zlib.gzipSync(jsonBuf, { level: 6 });
+  const checksum = crypto.createHash("sha256").update(gzBuf).digest("hex");
+  return { snap, jsonBuf, gzBuf, checksum };
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin };
+function postRawBuffer(urlStr, buf, headers = {}, timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    try {
+      const u = new URL(urlStr);
+      const lib = u.protocol === "http:" ? http : https;
+      const req = lib.request({
+        hostname: u.hostname,
+        port: u.port || (u.protocol === "http:" ? 80 : 443),
+        path: u.pathname + u.search,
+        method: "POST",
+        headers: { "Content-Length": buf.length, ...headers },
+        timeout: timeoutMs
+      }, (r) => {
+        const ch = [];
+        r.on("data", (d) => ch.push(d));
+        r.on("end", () => resolve({ ok: r.statusCode >= 200 && r.statusCode < 300, status: r.statusCode, text: Buffer.concat(ch).toString("utf8").slice(0, 120) }));
+      });
+      req.on("error", (e) => resolve({ ok: false, status: 0, text: sanitizeDiagStr(e.message) }));
+      req.on("timeout", () => { try { req.destroy(); } catch {} resolve({ ok: false, status: 0, text: "timeout" }); });
+      req.write(buf);
+      req.end();
+    } catch (e) {
+      resolve({ ok: false, status: 0, text: sanitizeDiagStr(e.message) });
+    }
+  });
+}
+
+function sendTelegramDocument(token, chatId, filename, fileBuf, caption = "") {
+  if (!token || !chatId || !fileBuf?.length) return Promise.resolve({ ok: false, detail: "Telegram: missing config" });
+  const boundary = "----ParthBkp" + crypto.randomBytes(8).toString("hex");
+  const headParts = [
+    `--${boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n${chatId}\r\n`,
+    caption ? `--${boundary}\r\nContent-Disposition: form-data; name="caption"\r\n\r\n${caption}\r\n` : "",
+    `--${boundary}\r\nContent-Disposition: form-data; name="document"; filename="${filename}"\r\nContent-Type: application/gzip\r\n\r\n`
+  ].join("");
+  const body = Buffer.concat([Buffer.from(headParts, "utf8"), fileBuf, Buffer.from(`\r\n--${boundary}--\r\n`, "utf8")]);
+  return httpReqResult("TelegramDoc", {
+    hostname: "api.telegram.org",
+    path: `/bot${token}/sendDocument`,
+    method: "POST",
+    headers: { "Content-Type": `multipart/form-data; boundary=${boundary}`, "Content-Length": body.length }
+  }, body);
+}
+
+async function runDailyBackupOnce(opts = {}) {
+  const now = Date.now();
+  const lastAt = Number(DB.meta.lastDailyBackupAt || 0);
+  if (!opts.force && lastAt > 0 && (now - lastAt) < 24 * 60 * 60 * 1000) {
+    return { ok: true, skipped: true, lastDailyBackup: DB.meta.lastDailyBackup || null };
+  }
+  const { gzBuf, checksum } = buildFullBackupPayload();
+  const dayKey = new Date(now).toISOString().slice(0, 10);
+  const filename = `parth-backup-${dayKey}.json.gz`;
+  const targets = [];
+
+  const webhookUrl = String(opts.webhookUrl ?? process.env.BACKUP_WEBHOOK_URL ?? "").trim();
+  const webhookTok = String(opts.webhookToken ?? process.env.BACKUP_WEBHOOK_TOKEN ?? "").trim();
+  if (webhookUrl) {
+    const hdrs = {
+      "Content-Type": "application/gzip",
+      "X-Backup-Filename": filename,
+      "X-Backup-Checksum-Sha256": checksum
+    };
+    if (webhookTok) hdrs.Authorization = `Bearer ${webhookTok}`;
+    const wr = await postRawBuffer(webhookUrl, gzBuf, hdrs);
+    targets.push({ name: "webhook", ok: wr.ok, status: wr.status });
+  }
+
+  const backupDir = String(opts.backupDir ?? process.env.BACKUP_DIR ?? "").trim();
+  if (backupDir && path.resolve(backupDir) !== path.resolve(DATA_DIR)) {
+    try {
+      fs.mkdirSync(backupDir, { recursive: true });
+      fs.writeFileSync(path.join(backupDir, filename), gzBuf);
+      const keepDays = Math.max(2, Number(process.env.BACKUP_RETENTION_DAYS) || 7);
+      const files = fs.readdirSync(backupDir).filter((f) => /^parth-backup-\d{4}-\d{2}-\d{2}\.json\.gz$/.test(f)).sort();
+      while (files.length > keepDays) {
+        try { fs.unlinkSync(path.join(backupDir, files.shift())); } catch {}
+      }
+      targets.push({ name: "backup_dir", ok: true, filename });
+    } catch (e) {
+      targets.push({ name: "backup_dir", ok: false, error: sanitizeDiagStr(e.message) });
+    }
+  }
+
+  const wa = getWaCreds();
+  if (!opts.skipTelegram && wa.tgBotToken && wa.tgChatId) {
+    const tg = await sendTelegramDocument(wa.tgBotToken, wa.tgChatId, filename, gzBuf, `💾 Daily Backup ${dayKey} (${checksum.slice(0, 12)})`);
+    targets.push({ name: "telegram_doc", ok: tg.ok });
+  }
+
+  if (!opts.skipCloudDb && getCloudDbKind() !== "local") {
+    const payload = { createdAt: dayKey, checksum, gzBase64: gzBuf.toString("base64") };
+    const r1 = await cloudDbSet(`parth_daily_backup_${dayKey}`, payload);
+    const r2 = await cloudDbSet("parth_daily_backup_latest", payload);
+    targets.push({ name: "cloud_db", ok: !!(r1.ok && r2.ok) });
+  }
+
+  const anyOk = targets.some((t) => t.ok);
+  DB.meta.lastDailyBackupAt = now;
+  DB.meta.lastDailyBackup = { ts: now, dayKey, ok: anyOk, checksum, bytes: gzBuf.length, targets };
+  if (anyOk && !opts.skipSave) await saveDb();
+  return { ok: anyOk || targets.length === 0, skipped: false, checksum, bytes: gzBuf.length, filename, targets };
+}
+
+function restoreBackupToTestDb(rawOrGzBuf, targetDbFile, expectedChecksum = "") {
+  const buf = Buffer.isBuffer(rawOrGzBuf) ? rawOrGzBuf : Buffer.from(String(rawOrGzBuf || ""), "utf8");
+  if (expectedChecksum) {
+    const actual = crypto.createHash("sha256").update(buf).digest("hex");
+    if (!safeEqualStr(actual, expectedChecksum)) {
+      throw new Error("Backup checksum mismatch");
+    }
+  }
+  const isGz = buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b;
+  const jsonText = (isGz ? zlib.gunzipSync(buf) : buf).toString("utf8");
+  const parsed = JSON.parse(jsonText);
+  if (!parsed || parsed.version !== 1 || !parsed.data || !Array.isArray(parsed.data.orders)) {
+    throw new Error("Invalid backup snapshot format");
+  }
+  const absTarget = path.resolve(targetDbFile);
+  if (absTarget === path.resolve(DB_FILE)) {
+    throw new Error("Refusing to overwrite live DB_FILE directly during verification");
+  }
+  fs.mkdirSync(path.dirname(absTarget), { recursive: true });
+  fs.writeFileSync(absTarget, JSON.stringify(parsed.data, null, 2), "utf8");
+  const readBack = JSON.parse(fs.readFileSync(absTarget, "utf8"));
+  return {
+    ok: true,
+    targetDbFile: absTarget,
+    ordersCount: Array.isArray(readBack.orders) ? readBack.orders.length : 0,
+    ratesCount: Object.keys(readBack.rates || {}).length,
+    agentsCount: Array.isArray(readBack.agents) ? readBack.agents.length : 0,
+    trackPinsCount: Object.keys(readBack.trackPins || {}).length
+  };
+}
+
+function scheduleDailyBackup() {
+  const t1 = setTimeout(() => { runDailyBackupOnce().catch(() => {}); }, 30000);
+  if (typeof t1.unref === "function") t1.unref();
+  const t2 = setInterval(() => { runDailyBackupOnce().catch(() => {}); }, 6 * 60 * 60 * 1000);
+  if (typeof t2.unref === "function") t2.unref();
+}
+
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`Parth Online Seva Public Portal running on http://0.0.0.0:${PORT}`));
+  scheduleDailyBackup();
+}
+
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb };
