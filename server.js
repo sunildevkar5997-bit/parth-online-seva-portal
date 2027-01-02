@@ -2296,26 +2296,46 @@ function getCloudDbKind() {
 function cloudJsonReq(urlStr, method, headers = {}, bodyStr = null, timeoutMs = 7000) {
   return new Promise((resolve) => {
     try {
+      const sig = getRequestAbortSignal();
+      if (sig?.aborted) {
+        return resolve({ ok: false, status: 0, text: "", aborted: true, err: "request_aborted" });
+      }
+      const effTimeout = getRemainingDeadlineMs(timeoutMs);
+      if (effTimeout <= 0) {
+        return resolve({ ok: false, status: 0, text: "", isTimeout: true, err: "deadline_exceeded" });
+      }
       const u = new URL(urlStr);
       const lib = u.protocol === "http:" ? http : https;
       const buf = bodyStr != null ? Buffer.from(bodyStr, "utf8") : null;
+      let done = false;
+      const finish = (resObj) => {
+        if (done) return;
+        done = true;
+        if (sig) sig.removeEventListener("abort", onSignalAbort);
+        resolve(resObj);
+      };
       const req = lib.request({
         hostname: u.hostname,
         port: u.port || (u.protocol === "http:" ? 80 : 443),
         path: u.pathname + u.search,
         method,
         headers: { ...headers, ...(buf ? { "Content-Length": buf.length } : {}) },
-        timeout: timeoutMs
+        timeout: effTimeout
       }, (r) => {
         const ch = [];
         r.on("data", (d) => ch.push(d));
         r.on("end", () => {
-          try { resolve({ ok: r.statusCode >= 200 && r.statusCode < 300, status: r.statusCode, text: Buffer.concat(ch).toString("utf8") }); }
-          catch { resolve({ ok: false, status: r.statusCode, text: "", err: "read_err" }); }
+          try { finish({ ok: r.statusCode >= 200 && r.statusCode < 300, status: r.statusCode, text: Buffer.concat(ch).toString("utf8") }); }
+          catch { finish({ ok: false, status: r.statusCode, text: "", err: "read_err" }); }
         });
       });
-      req.on("error", (e) => resolve({ ok: false, status: 0, text: "", err: String(e?.code || e?.message || "net_err").slice(0, 40) }));
-      req.on("timeout", () => { try { req.destroy(); } catch {} resolve({ ok: false, status: 0, text: "", err: "timeout" }); });
+      const onSignalAbort = () => {
+        try { req.destroy(new Error("Request aborted")); } catch {}
+        finish({ ok: false, status: 0, text: "", aborted: true, err: "request_aborted" });
+      };
+      if (sig) sig.addEventListener("abort", onSignalAbort, { once: true });
+      req.on("error", (e) => finish({ ok: false, status: 0, text: "", err: String(e?.code || e?.message || "net_err").slice(0, 40) }));
+      req.on("timeout", () => { try { req.destroy(); } catch {} finish({ ok: false, status: 0, text: "", isTimeout: true, err: "timeout" }); });
       if (buf) req.write(buf);
       req.end();
     } catch (e) {
@@ -2466,6 +2486,25 @@ function sanitizeLogVal(v, keyHint = "") {
 }
 const TRACE_ALS = new AsyncLocalStorage();
 const RECENT_TRACES = [];
+function getDefaultRequestDeadlineMs() {
+  return Math.max(100, Number(process.env.REQUEST_DEADLINE_MS) || 10000);
+}
+function getRequestDeadlineContext() {
+  const s = TRACE_ALS.getStore();
+  return s ? { deadlineAt: s.deadlineAt || 0, abortCtrl: s.abortCtrl || null } : { deadlineAt: 0, abortCtrl: null };
+}
+function getRequestAbortSignal() {
+  return TRACE_ALS.getStore()?.abortCtrl?.signal || null;
+}
+function isRequestAborted() {
+  return !!TRACE_ALS.getStore()?.abortCtrl?.signal?.aborted;
+}
+function getRemainingDeadlineMs(capMs = 10000) {
+  const s = TRACE_ALS.getStore();
+  const cap = Math.max(1, Number(capMs) || 10000);
+  if (!s || !s.deadlineAt) return cap;
+  return Math.max(0, Math.min(cap, s.deadlineAt - Date.now()));
+}
 function parseTraceparent(raw) {
   const m = String(raw || "").trim().match(/^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/i);
   if (!m || /^0+$/.test(m[1]) || /^0+$/.test(m[2])) return null;
@@ -2511,7 +2550,7 @@ function exportOtlpTrace(traceId, spans) {
   }
   postRawBuffer(url, Buffer.from(JSON.stringify(payload), "utf8"), hdrs, 3000).catch(() => {});
 }
-async function withTraceSpan(name, kind, attrs, fn, incomingTraceparent = "") {
+async function withTraceSpan(name, kind, attrs, fn, incomingTraceparent = "", rootDeadlineCtx = null) {
   const parentCtx = TRACE_ALS.getStore();
   const parsed = !parentCtx && incomingTraceparent ? parseTraceparent(incomingTraceparent) : null;
   const traceId = parentCtx?.traceId || parsed?.traceId || crypto.randomBytes(16).toString("hex");
@@ -2533,7 +2572,14 @@ async function withTraceSpan(name, kind, attrs, fn, incomingTraceparent = "") {
     ok: true
   };
   rootBucket.push(spanRec);
-  const ctx = { traceId, spanId, spans: rootBucket, rootSpan: spanRec };
+  const ctx = {
+    traceId,
+    spanId,
+    spans: rootBucket,
+    rootSpan: spanRec,
+    deadlineAt: parentCtx?.deadlineAt || rootDeadlineCtx?.deadlineAt || 0,
+    abortCtrl: parentCtx?.abortCtrl || rootDeadlineCtx?.abortCtrl || null
+  };
   try {
     return await TRACE_ALS.run(ctx, () => fn(spanRec));
   } catch (e) {
@@ -2901,7 +2947,7 @@ async function saveDb(opts = {}) {
       logStructured("warn", "db.save_local_failed", { error: e?.message || "save_error" });
     }
   });
-  if (getCloudDbKind() !== "local") {
+  if (!isRequestAborted() && getCloudDbKind() !== "local") {
     try {
       const hasRates = Object.keys(DB.rates).length > 0 || DB.customCards.length > 0 || Object.keys(DB.customSubOpts).length > 0 || DB.hiddenIds.length > 0 || Object.keys(DB.serviceOverrides).length > 0;
       const tasks = [];
@@ -3360,6 +3406,7 @@ function sendStaticFile(req, res, filePath, contentType, cacheControl = "public,
 }
 
 function sendJson(res, status, obj, extraHeaders = {}) {
+  if (!res || res.headersSent || res.writableEnded) return;
   const payloadObj = (status >= 400 && obj && typeof obj === "object" && !Array.isArray(obj) && res._cid && !obj.correlationId)
     ? { ...obj, correlationId: res._cid }
     : obj;
@@ -3907,6 +3954,17 @@ function getRzpCreds() {
 
 function rzpRequest(method, apiPath, payloadObj, extraHeaders = {}, timeoutMs = Number(process.env.RAZORPAY_TIMEOUT_MS) || 10000) {
   return withTraceSpan("razorpay.api", "CLIENT", { "peer.service": "razorpay", "http.method": method, "url.path": apiPath }, () => new Promise((resolve, reject) => {
+    const cleanExtra = { ...(extraHeaders || {}) };
+    const bypassDeadline = !!cleanExtra._bypassRequestDeadline;
+    delete cleanExtra._bypassRequestDeadline;
+    const sig = bypassDeadline ? null : getRequestAbortSignal();
+    if (sig?.aborted) {
+      return reject(Object.assign(new Error("Request aborted before Razorpay call"), { isTimeout: true, aborted: true, code: "REQUEST_DEADLINE_EXCEEDED" }));
+    }
+    const effTimeout = bypassDeadline ? Math.max(100, Number(timeoutMs) || 1500) : getRemainingDeadlineMs(timeoutMs);
+    if (effTimeout <= 0) {
+      return reject(Object.assign(new Error("Request deadline exceeded"), { isTimeout: true, code: "REQUEST_DEADLINE_EXCEEDED" }));
+    }
     const rzp = getRzpCreds();
     const data = payloadObj ? JSON.stringify(payloadObj) : "";
     const auth = Buffer.from(`${rzp.id}:${rzp.secret}`).toString("base64");
@@ -3924,18 +3982,21 @@ function rzpRequest(method, apiPath, payloadObj, extraHeaders = {}, timeoutMs = 
         basePrefix = bu.pathname.replace(/\/+$/, "");
       } catch {}
     }
+    let settled = false;
+    const doneResolve = (v) => { if (!settled) { settled = true; if (sig) sig.removeEventListener("abort", onAbort); resolve(v); } };
+    const doneReject = (e) => { if (!settled) { settled = true; if (sig) sig.removeEventListener("abort", onAbort); reject(e); } };
     const req = reqLib.request({
       hostname,
       ...(port ? { port } : {}),
       path: basePrefix + apiPath,
       method,
-      timeout: timeoutMs,
+      timeout: effTimeout,
       headers: {
         Authorization: `Basic ${auth}`,
         "Content-Type": "application/json",
         ...getTraceHeaders(),
         ...(data ? { "Content-Length": Buffer.byteLength(data) } : {}),
-        ...extraHeaders
+        ...cleanExtra
       }
     }, (r) => {
       const b = [];
@@ -3945,17 +4006,22 @@ function rzpRequest(method, apiPath, payloadObj, extraHeaders = {}, timeoutMs = 
         try {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === "object") parsed._httpStatus = r.statusCode || 200;
-          resolve(parsed);
+          doneResolve(parsed);
         } catch (e) {
-          reject(Object.assign(new Error("Malformed provider response (HTTP " + (r.statusCode || 0) + ")"), { status: r.statusCode || 0 }));
+          doneReject(Object.assign(new Error("Malformed provider response (HTTP " + (r.statusCode || 0) + ")"), { status: r.statusCode || 0 }));
         }
       });
     });
+    const onAbort = () => {
+      try { req.destroy(); } catch {}
+      doneReject(Object.assign(new Error("Razorpay request cancelled by deadline/client"), { isTimeout: true, aborted: true, code: "REQUEST_DEADLINE_EXCEEDED" }));
+    };
+    if (sig) sig.addEventListener("abort", onAbort, { once: true });
     req.on("timeout", () => {
       try { req.destroy(); } catch {}
-      reject(Object.assign(new Error("Razorpay API timeout"), { isTimeout: true }));
+      doneReject(Object.assign(new Error("Razorpay API timeout"), { isTimeout: true }));
     });
-    req.on("error", reject);
+    req.on("error", doneReject);
     if (data) req.write(data);
     req.end();
   }));
@@ -4051,17 +4117,25 @@ function getWaCreds() {
 function httpReqResult(label, opts, bodyBuf = null) {
   return withTraceSpan(`external.${label}`, "CLIENT", { "peer.service": label, "http.method": opts?.method || "GET" }, () => new Promise((resolve) => {
     try {
-      const req = https.request({ timeout: 10000, ...opts, headers: { ...getTraceHeaders(), ...(opts?.headers || {}) } }, (r) => {
+      const sig = getRequestAbortSignal();
+      if (sig?.aborted) return resolve({ ok: false, aborted: true, detail: `${label}: aborted` });
+      const effTimeout = getRemainingDeadlineMs(opts?.timeout || 10000);
+      if (effTimeout <= 0) return resolve({ ok: false, detail: `${label}: deadline_exceeded` });
+      let settled = false;
+      const done = (v) => { if (!settled) { settled = true; if (sig) sig.removeEventListener("abort", onAbort); resolve(v); } };
+      const req = https.request({ ...opts, timeout: effTimeout, headers: { ...getTraceHeaders(), ...(opts?.headers || {}) } }, (r) => {
         const ch = [];
         r.on("data", (d) => ch.push(d));
         r.on("end", () => {
           const txt = Buffer.concat(ch).toString("utf8").replace(/\s+/g, " ").trim().slice(0, 140);
           const ok = r.statusCode >= 200 && r.statusCode < 300;
-          resolve({ ok, detail: ok ? "OK" : `${label} HTTP ${r.statusCode}${txt ? ": " + txt : ""}` });
+          done({ ok, detail: ok ? "OK" : `${label} HTTP ${r.statusCode}${txt ? ": " + txt : ""}` });
         });
       });
-      req.on("error", (e) => resolve({ ok: false, detail: `${label}: ${e.message}` }));
-      req.on("timeout", () => { try { req.destroy(); } catch {} resolve({ ok: false, detail: `${label}: timeout` }); });
+      const onAbort = () => { try { req.destroy(); } catch {} done({ ok: false, aborted: true, detail: `${label}: aborted` }); };
+      if (sig) sig.addEventListener("abort", onAbort, { once: true });
+      req.on("error", (e) => done({ ok: false, detail: `${label}: ${e.message}` }));
+      req.on("timeout", () => { try { req.destroy(); } catch {} done({ ok: false, detail: `${label}: timeout` }); });
       if (bodyBuf) req.write(bodyBuf);
       req.end();
     } catch (e) {
@@ -4481,10 +4555,48 @@ const server = http.createServer((req, res) => {
   req._cid = cid;
   res._cid = cid;
   const safePath0 = String(req.url || "/").split("?")[0].slice(0, 100);
+  const reqAbortCtrl = new AbortController();
+  const deadlineMs = getDefaultRequestDeadlineMs();
+  const deadlineAt = Date.now() + deadlineMs;
+  const isPayRoute = /create-razorpay-order|submit-order|submit-cart|pay-due|checkout/i.test(safePath0);
+  let deadlineTimer = setTimeout(() => {
+    reqAbortCtrl.abort(Object.assign(new Error("Request deadline exceeded"), { isDeadlineExceeded: true, isTimeout: true, code: "REQUEST_DEADLINE_EXCEEDED" }));
+    const sendDeadlineTimeout = () => {
+      if (!res.headersSent && !res.writableEnded) {
+        sendJson(res, 504, {
+          ok: false,
+          code: "REQUEST_DEADLINE_EXCEEDED",
+          ...(isPayRoute ? { ambiguousTimeout: true, reconcileRequired: true, reconcileUrl: "/api/checkout/reconcile" } : {}),
+          error: isPayRoute
+            ? "पेमेंट / विनंतीची वेळ संपली आहे — पुन्हा पैसे कापले जाऊ नयेत म्हणून आधी पेमेंट स्थिती तपासा."
+            : "विनंतीची वेळ संपली आहे — कृपया थोड्या वेळाने पुन्हा प्रयत्न करा."
+        });
+      }
+    };
+    if (isPayRoute) {
+      const grace = setTimeout(sendDeadlineTimeout, 250);
+      if (typeof grace.unref === "function") grace.unref();
+    } else {
+      sendDeadlineTimeout();
+    }
+  }, deadlineMs);
+  if (typeof deadlineTimer.unref === "function") deadlineTimer.unref();
+  const clearDeadlineTimer = () => { if (deadlineTimer) { clearTimeout(deadlineTimer); deadlineTimer = null; } };
+  req.on("aborted", () => {
+    clearDeadlineTimer();
+    reqAbortCtrl.abort(Object.assign(new Error("Client aborted request"), { isClientAbort: true, code: "CLIENT_CLOSED" }));
+  });
+  res.on("close", () => {
+    clearDeadlineTimer();
+    if (!res.writableEnded) {
+      reqAbortCtrl.abort(Object.assign(new Error("Client disconnected before response completed"), { isClientAbort: true, code: "CLIENT_CLOSED" }));
+    }
+  });
   return withTraceSpan("http.server", "SERVER", { "http.method": req.method || "GET", "url.path": safePath0 }, async (rootSpan) => {
     const tpHdr = `00-${rootSpan.traceId}-${rootSpan.spanId}-01`;
     res.setHeader("traceparent", tpHdr);
     res.on("finish", () => {
+      clearDeadlineTimer();
       const durationMs = Number(((Number(process.hrtime.bigint() - startHr)) / 1e6).toFixed(2));
       const safePath = String(req.url || "/").split("?")[0].slice(0, 100);
       const status = Number(res.statusCode || 200);
@@ -5675,10 +5787,11 @@ const server = http.createServer((req, res) => {
           reqKey ? { "X-Idempotency-Key": reqKey } : {}
         );
       } catch (err) {
-        // Ambiguous timeout / network drop: query provider by deterministic receipt before failing or creating a second order
-        if (err && (err.isTimeout || err.code === "ECONNRESET" || err.code === "ETIMEDOUT")) {
+        // Ambiguous timeout / network drop: query provider by deterministic receipt before failing or creating a second order (skip if client disconnected)
+        const wasClientAbort = !!getRequestAbortSignal()?.reason?.isClientAbort;
+        if (!wasClientAbort && err && (err.isTimeout || err.code === "ECONNRESET" || err.code === "ETIMEDOUT" || err.code === "REQUEST_DEADLINE_EXCEEDED")) {
           try {
-            const list = await rzpRequest("GET", `/v1/orders?receipt=${encodeURIComponent(detReceipt)}&count=1`);
+            const list = await rzpRequest("GET", `/v1/orders?receipt=${encodeURIComponent(detReceipt)}&count=1`, null, { _bypassRequestDeadline: true }, 1500);
             const found = Array.isArray(list?.items) ? list.items[0] : null;
             if (found && found.id) {
               rzpOrder = found;
@@ -7377,6 +7490,10 @@ const server = http.createServer((req, res) => {
 
     sendJson(res, 404, { ok: false, code: "NOT_FOUND", error: "ही विनंती किंवा पान उपलब्ध नाही." });
   } catch (err) {
+    if (res.headersSent || res.writableEnded) return;
+    if (err && (err.code === "REQUEST_DEADLINE_EXCEEDED" || err.isDeadlineExceeded || err.isTimeout)) {
+      return sendJson(res, 504, { ok: false, code: "REQUEST_DEADLINE_EXCEEDED", correlationId: req._cid || "", error: "विनंतीची वेळ संपली आहे — कृपया पुन्हा प्रयत्न करा." });
+    }
     if (err && (err.statusCode === 413 || err.code === "PAYLOAD_TOO_LARGE")) {
       return sendJson(res, 413, { ok: false, code: "PAYLOAD_TOO_LARGE", error: "पाठवलेली फाईल किंवा डेटा मर्यादेपेक्षा खूप मोठा आहे." });
     }
@@ -7388,7 +7505,7 @@ const server = http.createServer((req, res) => {
     logStructured("error", "http.unhandled_error", { method: req.method || "GET", path: safePath, status: 500, error: safeMsg }, req);
     sendJson(res, 500, { ok: false, code: "INTERNAL_ERROR", correlationId: req._cid || "", error: "सर्व्हरमध्ये तात्पुरती त्रुटी आली आहे. कृपया पुन्हा प्रयत्न करा." });
   }
-  }, req.headers["traceparent"]);
+  }, req.headers["traceparent"], { deadlineAt, abortCtrl: reqAbortCtrl });
 });
 
 const BACKUP_SENSITIVE_META_KEYS = ["razorpayKeySecret", "waToken", "waCallMeBotKey", "textMeBotKey", "greenApiToken", "tgBotToken"];
@@ -7702,4 +7819,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, recordPitrChange, restoreToPointInTime, getRemainingDeadlineMs, isRequestAborted, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache, ROLE_FIELD_PERMISSIONS, pickAllowedFields, serializeOrderForRole };
