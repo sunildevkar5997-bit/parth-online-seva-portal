@@ -166,6 +166,7 @@
     voterpvc: "Voter ID Print", rcdl: "RC / DL Vehicle",
     ncl: "Non-Creamy Layer", mahila_shetkari: "Mahila Shetkari Cert.", idautocut: "ID Auto-Cut PVC", a4combo: "A4 Family Combo",
     shopact: "Shop Act Licence", udyam: "Udyam MSME", fssai: "FSSAI Food Licence",
+    gazette: "Gazetted Certificate (Name Change)",
     combo_farmer: "Farmer Combo Pack", combo_family: "Family Smart Pack"
   };
   window.getPortalCatLabel = (c) => (PORTAL_LANG === "en" && CAT_EN_MAP[c?.id]) ? CAT_EN_MAP[c.id] : (c?.lbl || "");

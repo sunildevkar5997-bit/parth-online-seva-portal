@@ -1405,7 +1405,11 @@ function openSampleModal() {
   if (!act || typeof samplePrevModal === "undefined") return;
   const eta = getServiceEta(act);
   samplePrevTitle.textContent = `👁️ ${act.lbl} — प्रक्रिया व नमुना`;
+  const tplListHtml = (Array.isArray(act.templates) && act.templates.length)
+    ? `<div style="background:#FFF7ED;border:1px solid #FDBA74;border-radius:10px;padding:9px;margin-bottom:8px;"><b>📥 फॉर्म टेम्प्लेट्स डाउनलोड करा:</b><div style="display:grid;gap:5px;margin-top:6px;">${act.templates.map((t) => `<a href="${escAttr(t.url)}" download="${escAttr(t.fileName || "")}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;background:#FFF;border:1px solid #FED7AA;color:#9A3412;font-size:11px;font-weight:800;text-decoration:none;"><span>📄 ${escAttr(t.title)}</span><span style="background:#C2410C;color:#FFF;padding:1px 6px;border-radius:999px;font-size:9.5px;flex-shrink:0;">${escAttr(t.type || "FILE")} ⬇️</span></a>`).join("")}</div></div>`
+    : "";
   samplePrevBody.innerHTML = `<div style="background:#EFF6FF;border:1px solid #93C5FD;border-radius:10px;padding:9px;margin-bottom:8px;"><b>${eta} मध्ये काम पूर्ण:</b><br/>अर्ज व पेमेंट होताच तुमच्या WhatsApp वर टोकन व ट्रॅकिंग लिंक येईल.</div>`
+    + tplListHtml
     + `<div style="background:#F8FAFC;border:1px dashed #94A3B8;border-radius:10px;padding:10px;margin-bottom:8px;"><b>📄 तयार होणारा दस्तऐवज नमुना:</b><ul style="margin:5px 0 0 16px;padding:0;"><li>ओरिजिनल / HD डिजिटल PDF आणि A4 प्रिंट रेडी फॉरमॅट</li><li>PVC कार्ड साठी ३०० DPI क्रॉप व बॅक-फ्रंट अचूक माप</li><li>QR / डिजिटल स्वाक्षरी पावती + २४/७ ट्रॅक डाउनलोड लिंक</li></ul></div>`
     + `<div style="font-size:11.5px;color:#15803D;font-weight:800;">💰 सेवेचा दर: ₹${getPayableRate(act)}</div>`;
   const api = samplePrevModal.__pmSheet || window.PortalMotion?.enhanceBottomSheet?.(samplePrevModal);
@@ -3291,35 +3295,36 @@ const FORM_SCHEMAS = {
     customForm: true,
     sections: [
       {
-        title: "GAZETTED CERTIFICATE APPLICATION (राजपत्र अर्ज तपशील)",
+        title: "APPLICANT DETAILS • अर्जदाराची स्थिती (GAZETTED CERTIFICATE)",
         fields: [
-          fSel("reasonType", "राजपत्र प्रकार (Type) *", ["Name Change (नाव बदल)", "Religion Change (धर्म बदल)", "Name Correction (नावात दुरुस्ती)", "After Marriage Name Change (लग्नानंतर नाव बदल)"], true),
-          fSel("salutation", "संबोधन (Salutation) *", ["श्री (Shri)", "सौ (Smt)", "कुमारी (Kumari)", "इतर (Other)"], true),
-          fSel("gender", "लिंग (Gender) *", ["Male (पुरुष)", "Female (महिला)", "Other"], true),
-          fTxt("fullNameEng", "संपूर्ण नाव (English) *", "Applicant Full Name", true),
+          fSel("reasonType", "राजपत्र प्रकार (Type) *", ["Name Change (नाव बदल)", "After Marriage Name Change (लग्नानंतर नाव बदल)", "Name Correction (नावात दुरुस्ती)", "Religion Change (धर्म बदल)"], true),
+          fSel("isMinor", "अर्जदार १८ वर्षांखालील (Minor) आहे का? *", ["No (नाही - १८+ वर्षे)", "Yes (होय - १८ वर्षांखालील Minor)"], true),
+          fSel("salutation", "संबोधन (Salutation) *", ["श्री (Mr)", "सौ (Mrs)", "कुमारी (Ms)"], true),
+          fSel("gender", "लिंग (Gender) *", ["Male (पुरुष)", "Female (महिला)"], true),
+          fTxt("fullNameEng", "संपूर्ण नाव (As per Aadhaar Card) *", "ENTER FULL NAME IN ENGLISH", true),
           fTxt("fullNameMr", "संपूर्ण नाव (मराठी भाषेत) *", "उदा. रमेश तुकाराम शिंदे", true),
+          fTel("aadhaarNo", "UID / आधार नंबर (१२ अंकी) *", "1234 5678 9012", 14, true),
+          fDate("dob", "जन्मतारीख (Birthdate) *", true),
           fTel("ageYears", "वय (Age in Years) *", "उदा. 24", 3, true),
-          fSel("isMinor", "अर्जदार १८ वर्षांखालील (Minor) आहे का? *", ["No (नाही - १८+)", "Yes (होय - १८ खालील)"], true),
-          fTel("aadhaarNo", "आधार नंबर (१२ अंकी) *", "1234 5678 9012", 14, true),
           fEmail("email", "ई-मेल आयडी (Email ID) *", true)
         ]
       },
       {
-        title: "OLD NAME & NEW NAME DETAILS (जुने व नवीन नाव)",
+        title: "OLD NAME & NEW NAME DETAILS (जुने व नवे नाव)",
         fields: [
-          fTxt("oldFirstName", "जुने पहिले नाव (Old First Name) *", "Old First Name", true),
-          fTxt("oldMiddleName", "जुने मधले नाव (Old Middle Name)", "Old Middle Name", false),
-          fTxt("oldLastName", "जुने आडनाव (Old Last Name) *", "Old Last Name", true),
-          fTxt("newFirstName", "नवीन पहिले नाव (New First Name) *", "New First Name", true),
-          fTxt("newMiddleName", "नवीन मधले नाव (New Middle Name)", "New Middle Name", false),
-          fTxt("newLastName", "नवीन आडनाव (New Last Name) *", "New Last Name", true),
-          fArea("changeReason", "नाव / धर्म बदलाचे कारण (सविस्तर) *", "उदा. कागदपत्रांतील नाव तफावत दुरुस्त करणे / लग्नानंतर नाव बदल", true)
+          fTxt("oldFirstName", "जुने पहिले नाव (Old First Name) *", "OLD FIRST NAME", true),
+          fTxt("oldMiddleName", "जुने मधले नाव (Old Middle Name)", "OLD MIDDLE NAME", false),
+          fTxt("oldLastName", "जुने आडनाव (Old Last Name) *", "OLD LAST NAME", true),
+          fTxt("newFirstName", "नवीन पहिले नाव (New First Name) *", "NEW FIRST NAME", true),
+          fTxt("newMiddleName", "नवीन मधले नाव (New Middle Name)", "NEW MIDDLE NAME", false),
+          fTxt("newLastName", "नवीन आडनाव (New Last Name) *", "NEW LAST NAME", true),
+          fArea("changeReason", "नाव बदल करण्याचे कारण (Reason for change of name) *", "उदा. कागदपत्रांतील नाव तफावत दुरुस्त करणे / लग्नानंतर नाव बदल", true)
         ]
       },
       {
         title: "RESIDENTIAL ADDRESS DETAILS (राहता पत्ता)",
         fields: [
-          ...fGeoCols({ pin: true, addrReq: true, addrLbl: "घर क्र. / गल्ली / संपूर्ण पत्रव्यवहाराचा पत्ता *" })
+          ...fGeoCols({ pin: true, addrReq: true, addrLbl: "संपूर्ण पत्ता (Full Residential Address) *" })
         ]
       }
     ]
@@ -3891,6 +3896,15 @@ function validateDynSchema(sch) {
       }
     }
   }
+  const hasNameSplit = (sch.sections || []).some((sec) => (sec.fields || []).some((f) => f.k === "oldFirstName"));
+  if (hasNameSplit) {
+    const g = (k) => String(DYN_VALS[k] ?? document.getElementById("df_" + k)?.value ?? "").trim().toUpperCase();
+    const oldFull = [g("oldFirstName"), g("oldMiddleName"), g("oldLastName")].filter(Boolean).join(" ");
+    const newFull = [g("newFirstName"), g("newMiddleName"), g("newLastName")].filter(Boolean).join(" ");
+    if (oldFull && newFull && oldFull === newFull) {
+      return "⚠️ जुने नाव आणि नवीन नाव एकच असू शकत नाही (New name cannot be the same as old name)!";
+    }
+  }
   return "";
 }
 function collectDynServiceFields(act, allProofs) {
@@ -4021,7 +4035,11 @@ function render() {
     const custBannerHtml = (act.customerBanner && String(act.customerBanner).trim())
       ? `<div style="margin:6px 0 4px;padding:6px 9px;border-radius:8px;background:#FEF3C7;border:1px solid #F59E0B;color:#92400E;font-size:11.5px;font-weight:800;">📢 ${escAttr(act.customerBanner.trim())}</div>`
       : "";
-    reqDocsBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;"><div class="fee" style="margin:0;">💰 सेवेचा दर: ₹${act.rate}</div><button type="button" class="cat" style="padding:3px 9px;font-size:11px;border-color:#0369A1;color:#0369A1;" onclick="openSampleModal()">👁️ नमुना / ${escAttr(getServiceEta(act))}</button></div>${custBannerHtml}${docsHtml}`;
+    const tplArr = Array.isArray(act.templates) && act.templates.length ? act.templates : (Array.isArray(SEL?.templates) ? SEL.templates : []);
+    const templatesHtml = tplArr.length
+      ? `<div style="margin:7px 0 4px;padding:8px 9px;border-radius:9px;background:#EFF6FF;border:1px solid #93C5FD;"><div style="font-size:11.5px;font-weight:900;color:#1E3A8A;margin-bottom:5px;">📥 फॉर्म टेम्प्लेट्स डाउनलोड करा (Download Form Templates):</div><div style="display:grid;gap:5px;">${tplArr.map((t) => `<a href="${escAttr(t.url)}" download="${escAttr(t.fileName || "")}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;background:#FFFFFF;border:1px solid #BFDBFE;color:#1E40AF;font-size:11px;font-weight:800;text-decoration:none;"><span style="min-width:0;">📄 ${escAttr(t.title)}${t.desc ? `<span style="display:block;font-size:9.8px;color:#475569;font-weight:700;">${escAttr(t.desc)}</span>` : ""}</span><span style="flex-shrink:0;background:#1D4ED8;color:#FFF;padding:2px 7px;border-radius:999px;font-size:9.5px;font-weight:900;">${escAttr(t.type || "FILE")} ⬇️</span></a>`).join("")}</div></div>`
+      : "";
+    reqDocsBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px;"><div class="fee" style="margin:0;">💰 सेवेचा दर: ₹${act.rate}</div><button type="button" class="cat" style="padding:3px 9px;font-size:11px;border-color:#0369A1;color:#0369A1;" onclick="openSampleModal()">👁️ नमुना / ${escAttr(getServiceEta(act))}</button></div>${custBannerHtml}${templatesHtml}${docsHtml}`;
     upiManualBox.className = "hid";
     renderPaySection();
     const id = act.id;

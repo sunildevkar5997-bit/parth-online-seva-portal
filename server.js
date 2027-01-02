@@ -1904,145 +1904,253 @@ const CARDS = [
     "ic": "📰",
     "lbl": "राजपत्र (Gazetted Certificate)",
     "defMode": "no_pdf",
-    "feeNote": "महाराष्ट्र शासन राजपत्र नाव बदल / धर्म बदल / दुरुस्ती ऑनलाइन अर्ज व राजपत्र प्रत",
+    "feeNote": "महाराष्ट्र शासन राजपत्र नाव बदल / धर्म बदल / दुरुस्ती (Open/OBC: ₹1000 • Backward: ₹750)",
+    "customerBanner": "महत्त्वाची सूचना: (१) मागासवर्गीय सवलतीसाठी (SBC/ST/VJ/SC/NT - ₹७५०) जात प्रमाणपत्र अपलोड अनिवार्य आहे. (२) अर्जदार १८ वर्षांखालील (Minor) असल्यास वय पुरावा (जन्म दाखला / LC / बोनाफाईड) अनिवार्य आहे. (३) सर्व कागदपत्रे स्पष्ट JPG/PNG/PDF स्वरूपात जोडा.",
+    "templates": [
+      {
+        "title": "गॅझेट बाँड फॉर्मेट (Ladies / Gents)",
+        "desc": "प्रौढ व्यक्तींसाठी नाव बदल प्रतिज्ञापत्र",
+        "type": "DOCX",
+        "url": "/forms/gazette_bond_adult.docx",
+        "fileName": "gazette_bond_adult.docx"
+      },
+      {
+        "title": "गॅझेट बाँड फॉर्मेट (मायनर - Regular)",
+        "desc": "१८ वर्षांखालील मुलांसाठी नियमित प्रतिज्ञापत्र",
+        "type": "DOCX",
+        "url": "/forms/gazette_bond_minor_regular.docx",
+        "fileName": "gazette_bond_minor_regular.docx"
+      },
+      {
+        "title": "गॅझेट बाँड फॉर्मेट (मायनर - English Change)",
+        "desc": "इंग्रजी स्पेलिंग व नाव बदल प्रतिज्ञापत्र",
+        "type": "DOCX",
+        "url": "/forms/gazette_bond_minor_english.docx",
+        "fileName": "gazette_bond_minor_english.docx"
+      },
+      {
+        "title": "लग्नपत्रिका / विवाह नोंद फॉर्मेट",
+        "desc": "विवाहानंतर नाव बदल प्रतिज्ञापत्र फॉर्मेट",
+        "type": "DOCX",
+        "url": "/forms/gazette_marriage_card_format.docx",
+        "fileName": "gazette_marriage_card_format.docx"
+      },
+      {
+        "title": "Name Change Application Form",
+        "desc": "Official Departmental Application Form (English)",
+        "type": "PDF",
+        "url": "/forms/NameChangeAppFormEng.pdf",
+        "fileName": "NameChangeAppFormEng.pdf"
+      }
+    ],
     "docs": [
-      "अर्जदाराचा पासपोर्ट साईज फोटो",
-      "स्वाक्षरी केलेले घोषणापत्र (Signed Gazette Affidavit / Form)",
-      "ओळखपत्र पुरावा (Photo ID: आधार / PAN / मतदार ओळखपत्र / पासपोर्ट)",
-      "पत्ता पुरावा (Address Proof: आधार / वीजबिल / रेशन कार्ड / रहिवासी दाखला)",
-      "कायदेशीर कागदपत्र (नाव बदल प्रतिज्ञापत्र / लग्नपत्रिका / विवाह नोंद)",
-      "वय पुरावा (१८ वर्षांखालील मायनर असल्यास जन्म दाखला / शाळा दाखला)",
-      "जात प्रमाणपत्र (मागासवर्गीय SC/ST/VJ/NT/SBC शुल्क सवलतीसाठी)"
+      "अर्जदाराचा पासपोर्ट साईज फोटो (Upload Photo - JPG/PNG/WEBP)",
+      "स्वाक्षरी केलेले घोषणापत्र (Declaration Document - PDF/JPG)",
+      "ओळखपत्र पुरावा (Photo Proof: आधार कार्ड / PAN कार्ड / पासपोर्ट / ड्रायव्हिंग लायसन्स / मतदार ओळखपत्र)",
+      "पत्ता पुरावा (Address Proof: आधार कार्ड / वीजबिल / रेशन कार्ड / रहिवासी दाखला)",
+      "कायदेशीर पुरावा (Legal Document: प्रतिज्ञापत्र / शाळा दाखला / जन्म दाखला / विवाह नोंद किंवा लग्नपत्रिका)",
+      "वय पुरावा (१८ वर्षांखालील मायनर असल्यास: जन्म दाखला किंवा LC/बोनाफाईड अनिवार्य)",
+      "जात प्रमाणपत्र (Backward: SBC/ST/VJ/SC/NT प्रवर्गाच्या ₹७५० सवलतीसाठी अनिवार्य)"
     ],
     "docSlots": [
       {
         "k": "फोटो",
-        "l": "📷 अर्जदाराचा पासपोर्ट साईज फोटो *"
+        "l": "📷 अर्जदाराचा पासपोर्ट साईज फोटो (Upload Photo) *",
+        "accept": "image/jpeg,image/png,image/webp"
       },
       {
         "k": "घोषणापत्र",
-        "l": "📝 स्वाक्षरी घोषणापत्र (Declaration / Form) *"
+        "l": "📝 स्वाक्षरी घोषणापत्र (Declaration Document) *"
       },
       {
         "k": "ओळखपत्र",
-        "l": "🪪 ओळखपत्र पुरावा (Photo ID Proof) *",
+        "l": "🪪 ओळखपत्र पुरावा (Photo Proof) *",
         "proofOpts": [
-          "आधार कार्ड (Aadhaar Card)",
-          "PAN कार्ड",
-          "मतदार ओळखपत्र (Voter ID)",
-          "पासपोर्ट / ड्रायव्हिंग लायसन्स"
+          "Aadhar Card (आधार कार्ड)",
+          "Pan Card (पॅन कार्ड)",
+          "Passport (पासपोर्ट)",
+          "Driving Licence (ड्रायव्हिंग लायसन्स)",
+          "Election Card (मतदार ओळखपत्र)"
         ]
       },
       {
         "k": "पत्ता_पुरावा",
-        "l": "🏠 रहिवासी पत्ता पुरावा (Address Proof) *",
+        "l": "🏠 पत्ता पुरावा (Address Proof) *",
         "proofOpts": [
-          "आधार कार्ड (Aadhaar Card)",
-          "वीजबिल (Light Bill)",
-          "रेशन कार्ड (Ration Card)",
-          "रहिवासी दाखला (Domicile Certificate)"
+          "Aadhar Card (आधार कार्ड)",
+          "Electricity Bill (वीजबिल)",
+          "Ration Card (रेशन कार्ड)",
+          "Domicile Certificate (रहिवासी दाखला)"
         ]
       },
       {
         "k": "कायदेशीर_पुरावा",
-        "l": "📜 कायदेशीर पुरावा (Affidavit / विवाह नोंद / लग्नपत्रिका) *",
+        "l": "📜 कायदेशीर पुरावा (Legal Document Proof) *",
         "proofOpts": [
-          "नाव बदल प्रतिज्ञापत्र (Affidavit)",
-          "विवाह नोंदणी प्रमाणपत्र / लग्नपत्रिका",
-          "राजपत्र नाव बदल फॉर्म (Gazette Form)"
+          "Affidavit (नाव बदल प्रतिज्ञापत्र / बाँड)",
+          "Marriage Certificate / Invitation Card (विवाह नोंदणी / लग्नपत्रिका)",
+          "Leaving Certificate (शाळा सोडल्याचा दाखला - LC)",
+          "Birth Certificate (जन्म दाखला)"
         ]
       },
       {
         "k": "वय_पुरावा",
-        "l": "🎂 वय पुरावा (१८ वर्षांखालील असल्यास)",
+        "l": "🎂 वय पुरावा (१८ वर्षांखालील मायनर असल्यास अनिवार्य)",
         "proofOpts": [
-          "जन्म दाखला (Birth Certificate)",
-          "शाळा सोडल्याचा दाखला / बोनाफाईड (LC)"
+          "Birth Certificate (जन्म दाखला)",
+          "LC/Bonafide Certificate (शाळा दाखला / बोनाफाईड)"
         ]
+      },
+      {
+        "k": "इतर_कागदपत्रे",
+        "l": "📎 इतर कागदपत्रे (Other Documents - ऐच्छिक)"
       }
     ],
     "subOpts": [
       {
         "sid": "open",
-        "lbl": "📄 खुल्या / OBC प्रवर्गासाठी (Open / OBC Category)",
-        "rate": 749,
+        "lbl": "📄 Open / OBC Category",
+        "rate": 1000,
         "mode": "no_pdf",
-        "feeNote": "Open / OBC प्रवर्गासाठी महाराष्ट्र राजपत्र नाव/धर्म बदल अर्ज",
+        "feeNote": "Open / OBC प्रवर्गासाठी महाराष्ट्र शासन राजपत्र (Name Change) अर्ज — शुल्क ₹1000",
         "docs": [
-          "अर्जदाराचा पासपोर्ट साईज फोटो",
-          "स्वाक्षरी केलेले घोषणापत्र (Signed Gazette Affidavit / Form)",
-          "ओळखपत्र पुरावा (Photo ID: आधार / PAN / मतदार ओळखपत्र / पासपोर्ट)",
-          "पत्ता पुरावा (Address Proof: आधार / वीजबिल / रेशन कार्ड / रहिवासी दाखला)",
-          "कायदेशीर कागदपत्र (नाव बदल प्रतिज्ञापत्र / लग्नपत्रिका / विवाह नोंद)",
-          "वय पुरावा (१८ वर्षांखालील असल्यास जन्म दाखला / शाळा दाखला)"
-        ],
-        "docSlots": [
-          { "k": "फोटो", "l": "📷 अर्जदाराचा पासपोर्ट साईज फोटो *" },
-          { "k": "घोषणापत्र", "l": "📝 स्वाक्षरी घोषणापत्र (Declaration / Form) *" },
-          { "k": "ओळखपत्र", "l": "🪪 ओळखपत्र पुरावा (Photo ID Proof) *", "proofOpts": ["आधार कार्ड (Aadhaar Card)", "PAN कार्ड", "मतदार ओळखपत्र (Voter ID)", "पासपोर्ट / ड्रायव्हिंग लायसन्स"] },
-          { "k": "पत्ता_पुरावा", "l": "🏠 रहिवासी पत्ता पुरावा (Address Proof) *", "proofOpts": ["आधार कार्ड (Aadhaar Card)", "वीजबिल (Light Bill)", "रेशन कार्ड (Ration Card)", "रहिवासी दाखला (Domicile Certificate)"] },
-          { "k": "कायदेशीर_पुरावा", "l": "📜 कायदेशीर पुरावा (Affidavit / विवाह नोंद / लग्नपत्रिका) *", "proofOpts": ["नाव बदल प्रतिज्ञापत्र (Affidavit)", "विवाह नोंदणी प्रमाणपत्र / लग्नपत्रिका", "राजपत्र नाव बदल फॉर्म (Gazette Form)"] },
-          { "k": "वय_पुरावा", "l": "🎂 वय पुरावा (१८ वर्षांखालील असल्यास)", "proofOpts": ["जन्म दाखला (Birth Certificate)", "शाळा सोडल्याचा दाखला / बोनाफाईड (LC)"] }
-        ]
-      },
-      {
-        "sid": "backward",
-        "lbl": "🏷️ मागासवर्गीय सवलत (SC / ST / VJ / NT / SBC)",
-        "rate": 499,
-        "mode": "no_pdf",
-        "feeNote": "मागासवर्गीय सवलत दराने राजपत्र नाव/धर्म बदल अर्ज (जात प्रमाणपत्र आवश्यक)",
-        "docs": [
-          "अर्जदाराचा पासपोर्ट साईज फोटो",
-          "स्वाक्षरी केलेले घोषणापत्र (Signed Gazette Affidavit / Form)",
-          "ओळखपत्र व पत्ता पुरावा (आधार / PAN / वीजबिल / रेशन)",
-          "कायदेशीर कागदपत्र (प्रतिज्ञापत्र / विवाह नोंद)",
-          "जात प्रमाणपत्र (SC/ST/VJ/NT/SBC सवलतीसाठी आवश्यक)"
+          "अर्जदाराचा पासपोर्ट साईज फोटो (Upload Photo - JPG/PNG/WEBP)",
+          "स्वाक्षरी केलेले घोषणापत्र (Declaration Document)",
+          "ओळखपत्र पुरावा (Photo Proof: आधार / PAN / पासपोर्ट / ड्रायव्हिंग लायसन्स / मतदार कार्ड)",
+          "पत्ता पुरावा (Address Proof: आधार कार्ड / वीजबिल / रेशन कार्ड / रहिवासी दाखला)",
+          "कायदेशीर पुरावा (Affidavit / विवाह नोंद / लग्नपत्रिका / LC / जन्म दाखला)",
+          "वय पुरावा (१८ वर्षांखालील मायनर असल्यास जन्म दाखला किंवा LC/बोनाफाईड अनिवार्य)"
         ],
         "docSlots": [
           {
             "k": "फोटो",
-            "l": "📷 अर्जदाराचा पासपोर्ट साईज फोटो *"
+            "l": "📷 अर्जदाराचा पासपोर्ट साईज फोटो (Upload Photo) *",
+            "accept": "image/jpeg,image/png,image/webp"
           },
           {
             "k": "घोषणापत्र",
-            "l": "📝 स्वाक्षरी घोषणापत्र (Declaration / Form) *"
+            "l": "📝 स्वाक्षरी घोषणापत्र (Declaration Document) *"
           },
           {
             "k": "ओळखपत्र",
-            "l": "🪪 ओळखपत्र पुरावा (Photo ID Proof) *",
+            "l": "🪪 ओळखपत्र पुरावा (Photo Proof) *",
             "proofOpts": [
-              "आधार कार्ड (Aadhaar Card)",
-              "PAN कार्ड",
-              "मतदार ओळखपत्र (Voter ID)",
-              "पासपोर्ट / ड्रायव्हिंग लायसन्स"
+              "Aadhar Card (आधार कार्ड)",
+              "Pan Card (पॅन कार्ड)",
+              "Passport (पासपोर्ट)",
+              "Driving Licence (ड्रायव्हिंग लायसन्स)",
+              "Election Card (मतदार ओळखपत्र)"
             ]
           },
           {
             "k": "पत्ता_पुरावा",
-            "l": "🏠 रहिवासी पत्ता पुरावा (Address Proof) *",
+            "l": "🏠 पत्ता पुरावा (Address Proof) *",
             "proofOpts": [
-              "आधार कार्ड (Aadhaar Card)",
-              "वीजबिल (Light Bill)",
-              "रेशन कार्ड (Ration Card)",
-              "रहिवासी दाखला (Domicile Certificate)"
+              "Aadhar Card (आधार कार्ड)",
+              "Electricity Bill (वीजबिल)",
+              "Ration Card (रेशन कार्ड)",
+              "Domicile Certificate (रहिवासी दाखला)"
             ]
           },
           {
             "k": "कायदेशीर_पुरावा",
-            "l": "📜 कायदेशीर पुरावा (Affidavit / विवाह नोंद / लग्नपत्रिका) *"
-          },
-          {
-            "k": "जात_प्रमाणपत्र",
-            "l": "📋 जात प्रमाणपत्र (Caste Certificate सवलतीसाठी) *"
+            "l": "📜 कायदेशीर पुरावा (Legal Document Proof) *",
+            "proofOpts": [
+              "Affidavit (नाव बदल प्रतिज्ञापत्र / बाँड)",
+              "Marriage Certificate / Invitation Card (विवाह नोंदणी / लग्नपत्रिका)",
+              "Leaving Certificate (शाळा सोडल्याचा दाखला - LC)",
+              "Birth Certificate (जन्म दाखला)"
+            ]
           },
           {
             "k": "वय_पुरावा",
-            "l": "🎂 वय पुरावा (१८ वर्षांखालील असल्यास)"
+            "l": "🎂 वय पुरावा (१८ वर्षांखालील मायनर असल्यास अनिवार्य)",
+            "proofOpts": [
+              "Birth Certificate (जन्म दाखला)",
+              "LC/Bonafide Certificate (शाळा दाखला / बोनाफाईड)"
+            ]
+          },
+          {
+            "k": "इतर_कागदपत्रे",
+            "l": "📎 इतर कागदपत्रे (Other Documents - ऐच्छिक)"
+          }
+        ]
+      },
+      {
+        "sid": "backward",
+        "lbl": "🏷️ Backward (SBC / ST / VJ / SC / NT)",
+        "rate": 750,
+        "mode": "no_pdf",
+        "feeNote": "मागासवर्गीय सवलत (SBC/ST/VJ/SC/NT) राजपत्र (Name Change) अर्ज — शुल्क ₹750 (जात प्रमाणपत्र अनिवार्य)",
+        "docs": [
+          "अर्जदाराचा पासपोर्ट साईज फोटो (Upload Photo - JPG/PNG/WEBP)",
+          "स्वाक्षरी केलेले घोषणापत्र (Declaration Document)",
+          "ओळखपत्र व पत्ता पुरावा (आधार / PAN / पासपोर्ट / ड्रायव्हिंग लायसन्स / वीजबिल)",
+          "कायदेशीर पुरावा (Affidavit / विवाह नोंद / लग्नपत्रिका / LC / जन्म दाखला)",
+          "जात प्रमाणपत्र / Caste Proof (SBC/ST/VJ/SC/NT सवलतीसाठी अनिवार्य)",
+          "वय पुरावा (१८ वर्षांखालील मायनर असल्यास जन्म दाखला किंवा LC/बोनाफाईड अनिवार्य)"
+        ],
+        "docSlots": [
+          {
+            "k": "फोटो",
+            "l": "📷 अर्जदाराचा पासपोर्ट साईज फोटो (Upload Photo) *",
+            "accept": "image/jpeg,image/png,image/webp"
+          },
+          {
+            "k": "घोषणापत्र",
+            "l": "📝 स्वाक्षरी घोषणापत्र (Declaration Document) *"
+          },
+          {
+            "k": "ओळखपत्र",
+            "l": "🪪 ओळखपत्र पुरावा (Photo Proof) *",
+            "proofOpts": [
+              "Aadhar Card (आधार कार्ड)",
+              "Pan Card (पॅन कार्ड)",
+              "Passport (पासपोर्ट)",
+              "Driving Licence (ड्रायव्हिंग लायसन्स)",
+              "Election Card (मतदार ओळखपत्र)"
+            ]
+          },
+          {
+            "k": "पत्ता_पुरावा",
+            "l": "🏠 पत्ता पुरावा (Address Proof) *",
+            "proofOpts": [
+              "Aadhar Card (आधार कार्ड)",
+              "Electricity Bill (वीजबिल)",
+              "Ration Card (रेशन कार्ड)",
+              "Domicile Certificate (रहिवासी दाखला)"
+            ]
+          },
+          {
+            "k": "कायदेशीर_पुरावा",
+            "l": "📜 कायदेशीर पुरावा (Legal Document Proof) *",
+            "proofOpts": [
+              "Affidavit (नाव बदल प्रतिज्ञापत्र / बाँड)",
+              "Marriage Certificate / Invitation Card (विवाह नोंदणी / लग्नपत्रिका)",
+              "Leaving Certificate (शाळा सोडल्याचा दाखला - LC)",
+              "Birth Certificate (जन्म दाखला)"
+            ]
+          },
+          {
+            "k": "जात_प्रमाणपत्र",
+            "l": "📋 जात प्रमाणपत्र / Caste Proof (SBC/ST/VJ/SC/NT) *"
+          },
+          {
+            "k": "वय_पुरावा",
+            "l": "🎂 वय पुरावा (१८ वर्षांखालील मायनर असल्यास अनिवार्य)",
+            "proofOpts": [
+              "Birth Certificate (जन्म दाखला)",
+              "LC/Bonafide Certificate (शाळा दाखला / बोनाफाईड)"
+            ]
+          },
+          {
+            "k": "इतर_कागदपत्रे",
+            "l": "📎 इतर कागदपत्रे (Other Documents - ऐच्छिक)"
           }
         ]
       }
     ],
-    "rate": 749
+    "rate": 1000
   },
   {
     "id": "gst_return",
@@ -5688,6 +5796,24 @@ const server = http.createServer((req, res) => {
       const vgz = fs.readFileSync(path.join(__dirname, "public", "mh_villages.json.gz"));
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Content-Encoding": "gzip", "Cache-Control": "public, max-age=86400", "Content-Length": vgz.length });
       return res.end(req.method === "HEAD" ? undefined : vgz);
+    }
+    if (isGetOrHead && u.pathname.startsWith("/forms/")) {
+      const fname = path.basename(decodeURIComponent(u.pathname.slice(7)));
+      if (!/^[A-Za-z0-9_.-]+\.(?:docx|pdf)$/i.test(fname)) {
+        return sendJson(res, 404, { ok: false, error: "Template not found" });
+      }
+      const formsDir = path.resolve(__dirname, "public", "forms");
+      const targetPath = path.resolve(formsDir, fname);
+      if (!targetPath.startsWith(formsDir + path.sep)) {
+        return sendJson(res, 403, { ok: false, error: "Forbidden" });
+      }
+      const mimeType = fname.toLowerCase().endsWith(".pdf")
+        ? "application/pdf"
+        : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      if (!sendStaticFile(req, res, targetPath, mimeType, "public, max-age=86400", { "Content-Disposition": `attachment; filename="${fname}"` })) {
+        return sendJson(res, 404, { ok: false, error: "Template not found" });
+      }
+      return;
     }
 
     await ensureCloudHydrated();
