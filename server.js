@@ -2294,7 +2294,9 @@ const DB = {
   authSecret: "",
   refreshSessions: {},
   encryptionKeyRing: null,
-  uploadQuarantine: {}
+  uploadQuarantine: {},
+  passkeys: [],
+  passkeyRecoveryCodes: {}
 };
 const ORDERS = DB.orders;
 const FEEDBACKS = DB.feedbacks;
@@ -2332,6 +2334,9 @@ function loadDb() {
       if (typeof parsed.authSecret === "string" && parsed.authSecret) DB.authSecret = parsed.authSecret;
       if (parsed.refreshSessions && typeof parsed.refreshSessions === "object") DB.refreshSessions = parsed.refreshSessions;
       if (parsed.encryptionKeyRing && typeof parsed.encryptionKeyRing === "object") DB.encryptionKeyRing = parsed.encryptionKeyRing;
+      if (parsed.uploadQuarantine && typeof parsed.uploadQuarantine === "object") DB.uploadQuarantine = parsed.uploadQuarantine;
+      if (Array.isArray(parsed.passkeys)) DB.passkeys = parsed.passkeys;
+      if (parsed.passkeyRecoveryCodes && typeof parsed.passkeyRecoveryCodes === "object") DB.passkeyRecoveryCodes = parsed.passkeyRecoveryCodes;
       if (Array.isArray(parsed.orders)) {
         DB.orders.length = 0;
         DB.orders.push(...parsed.orders.slice(0, 200));
@@ -3185,7 +3190,7 @@ async function saveDb(opts = {}) {
   await withTraceSpan("db.local.write", "CLIENT", { "db.system": "json_file", "db.operation": "write" }, async () => {
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, encryptionKeyRing: DB.encryptionKeyRing || null, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, encryptionKeyRing: DB.encryptionKeyRing || null, uploadQuarantine: DB.uploadQuarantine || {}, passkeys: DB.passkeys || [], passkeyRecoveryCodes: DB.passkeyRecoveryCodes || {}, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
       if (!opts.skipPitr) recordPitrChange({ pitrDir: opts.pitrDir, ts: opts.pitrTs });
     } catch (e) {
       logStructured("warn", "db.save_local_failed", { error: e?.message || "save_error" });
@@ -4507,6 +4512,72 @@ function buildRefreshCookie(req, name, val, maxAgeSec) {
   if (isHttps) parts.push("Secure");
   return parts.join("; ");
 }
+function issueWebAuthnChallenge(kind, role, subject) {
+  const challenge = crypto.randomBytes(24).toString("base64url");
+  const exp = Date.now() + 3 * 60 * 1000;
+  const raw = `${kind}|${role}|${subject}|${challenge}|${exp}`;
+  const sig = crypto.createHmac("sha256", getAuthSecret()).update(`pk:${raw}`).digest("base64url").slice(0, 24);
+  return { challenge, challengeToken: `${raw}|${sig}` };
+}
+function verifyWebAuthnChallenge(token, expectedKind, expectedRole, expectedSubject, gotChallenge) {
+  const parts = String(token || "").split("|");
+  if (parts.length !== 6) return false;
+  const [kind, role, subject, challenge, expStr, sig] = parts;
+  const exp = Number(expStr);
+  if (kind !== expectedKind || role !== expectedRole || subject !== expectedSubject) return false;
+  if (!challenge || challenge !== gotChallenge || !Number.isFinite(exp) || Date.now() > exp) return false;
+  const raw = `${kind}|${role}|${subject}|${challenge}|${expStr}`;
+  const expSig = crypto.createHmac("sha256", getAuthSecret()).update(`pk:${raw}`).digest("base64url").slice(0, 24);
+  return safeEqualStr(sig, expSig);
+}
+function normalizeWebAuthnOriginAndRp(req) {
+  const hostHdr = String(req.headers.host || "localhost").trim();
+  const originHdr = String(req.headers.origin || "").trim();
+  let rpId = hostHdr.split(":")[0] || "localhost";
+  let expectedOrigin = "";
+  if (originHdr) {
+    try {
+      const ou = new URL(originHdr);
+      rpId = ou.hostname || rpId;
+      expectedOrigin = ou.origin;
+    } catch {}
+  }
+  return { rpId, expectedOrigin };
+}
+function generatePasskeyRecoveryCodes(subjectKey, count = 6) {
+  if (!DB.passkeyRecoveryCodes || typeof DB.passkeyRecoveryCodes !== "object") DB.passkeyRecoveryCodes = {};
+  const plainCodes = [];
+  const hashedList = [];
+  for (let i = 0; i < count; i++) {
+    const code = `${crypto.randomBytes(2).toString("hex").toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+    plainCodes.push(code);
+    hashedList.push({ hash: hashSecretPin(code), used: false, ts: Date.now() });
+  }
+  DB.passkeyRecoveryCodes[subjectKey] = hashedList;
+  return plainCodes;
+}
+function verifyAndConsumeRecoveryCode(subjectKey, rawCode) {
+  const clean = String(rawCode || "").trim().toUpperCase();
+  if (!clean || !DB.passkeyRecoveryCodes || !Array.isArray(DB.passkeyRecoveryCodes[subjectKey])) return false;
+  const list = DB.passkeyRecoveryCodes[subjectKey];
+  for (const item of list) {
+    if (!item || item.used || !item.hash) continue;
+    if (verifySecretPin(item.hash, clean).ok) {
+      item.used = true;
+      item.usedAt = Date.now();
+      return true;
+    }
+  }
+  return false;
+}
+function verifyWebAuthnAssertionSig(spkiB64, authDataBuf, clientDataBuf, sigBuf) {
+  const keyDer = Buffer.from(spkiB64, "base64");
+  const keyObj = crypto.createPublicKey({ key: keyDer, format: "der", type: "spki" });
+  const clientHash = crypto.createHash("sha256").update(clientDataBuf).digest();
+  const signedBytes = Buffer.concat([authDataBuf, clientHash]);
+  return crypto.verify("sha256", signedBytes, keyObj, sigBuf);
+}
+
 function createRefreshSession(role, sub, pinVer) {
   if (!DB.refreshSessions || typeof DB.refreshSessions !== "object") DB.refreshSessions = {};
   const now = Date.now();
@@ -7082,6 +7153,215 @@ const server = http.createServer((req, res) => {
         subject: ag.code,
         ...buildAgentPortalData(ag)
       }, { "Set-Cookie": buildRefreshCookie(req, "parth_agent_rt", ref.cookieVal, ref.maxAgeSec) });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/passkeys/register/options") {
+      const bearer = extractBearerToken(req);
+      const av = bearer ? verifyAuthAccessToken(bearer) : { ok: false };
+      if (!av.ok || !["admin", "agent"].includes(av.payload.role)) {
+        return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "Passkey जोडण्यासाठी आधी लॉगिन करा." });
+      }
+      const role = av.payload.role;
+      const subject = String(av.payload.sub || role).toUpperCase() === "ADMIN" && role === "admin" ? "admin" : String(av.payload.sub || "");
+      const { rpId } = normalizeWebAuthnOriginAndRp(req);
+      const { challenge, challengeToken } = issueWebAuthnChallenge("reg", role, subject);
+      const existingIds = (Array.isArray(DB.passkeys) ? DB.passkeys : [])
+        .filter((p) => p && p.role === role && p.subject === subject)
+        .map((p) => ({ id: p.credId, type: "public-key" }));
+      return sendJson(res, 200, {
+        ok: true,
+        challengeToken,
+        publicKey: {
+          challenge,
+          rp: { name: DB.meta.shop || SHOP_NAME || "Parth Online Seva", id: rpId },
+          user: { id: Buffer.from(`${role}:${subject}`).toString("base64url"), name: `${role}:${subject}`, displayName: subject === "admin" ? "Shop Admin" : `Agent ${subject}` },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
+          timeout: 60000,
+          excludeCredentials: existingIds
+        }
+      });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/passkeys/register/finish") {
+      const bearer = extractBearerToken(req);
+      const av = bearer ? verifyAuthAccessToken(bearer) : { ok: false };
+      if (!av.ok || !["admin", "agent"].includes(av.payload.role)) {
+        return sendJson(res, 401, { ok: false, code: "UNAUTHENTICATED", error: "Passkey जोडण्यासाठी आधी लॉगिन करा." });
+      }
+      const body = await readJsonBody(req, 64 * 1024);
+      const role = av.payload.role;
+      const subject = role === "admin" ? "admin" : String(av.payload.sub || "");
+      const cdBuf = Buffer.from(String(body.clientDataJSON || ""), "base64url");
+      let cdJson = null;
+      try { cdJson = JSON.parse(cdBuf.toString("utf8")); } catch {}
+      if (!cdJson || cdJson.type !== "webauthn.create") {
+        return sendJson(res, 400, { ok: false, error: "अवैध WebAuthn नोंदणी डेटा." });
+      }
+      if (!verifyWebAuthnChallenge(body.challengeToken, "reg", role, subject, cdJson.challenge)) {
+        return sendJson(res, 403, { ok: false, code: "INVALID_CHALLENGE", error: "Passkey आव्हान कालबाह्य किंवा अवैध आहे." });
+      }
+      const { rpId, expectedOrigin } = normalizeWebAuthnOriginAndRp(req);
+      if (expectedOrigin && cdJson.origin !== expectedOrigin) {
+        return sendJson(res, 403, { ok: false, error: "Origin जुळत नाही." });
+      }
+      const spkiB64 = String(body.publicKeySpki || "").trim();
+      const credId = String(body.credId || "").trim();
+      if (!credId || !spkiB64) return sendJson(res, 400, { ok: false, error: "Credential ID व Public Key आवश्यक आहे." });
+      try {
+        crypto.createPublicKey({ key: Buffer.from(spkiB64, "base64"), format: "der", type: "spki" });
+      } catch {
+        return sendJson(res, 400, { ok: false, error: "अवैध SPKI पब्लिक की." });
+      }
+      const authBuf = body.authenticatorData ? Buffer.from(String(body.authenticatorData), "base64url") : null;
+      if (authBuf && authBuf.length >= 37) {
+        const expRpHash = crypto.createHash("sha256").update(rpId).digest();
+        if (!crypto.timingSafeEqual(authBuf.subarray(0, 32), expRpHash) || (authBuf[32] & 0x01) === 0) {
+          return sendJson(res, 403, { ok: false, error: "Passkey RP ID किंवा User Presence तपासणी फेल." });
+        }
+      }
+      if (!Array.isArray(DB.passkeys)) DB.passkeys = [];
+      DB.passkeys = DB.passkeys.filter((p) => p && p.credId !== credId);
+      DB.passkeys.push({
+        id: "pk_" + crypto.randomBytes(4).toString("hex"),
+        credId,
+        role,
+        subject,
+        label: String(body.label || "माझे डिव्हाइस (Passkey)").trim().slice(0, 60),
+        spkiB64,
+        signCount: Number(body.signCount || 0) || 0,
+        createdAt: Date.now()
+      });
+      const recoveryCodes = generatePasskeyRecoveryCodes(`${role}:${subject}`);
+      await saveDb();
+      return sendJson(res, 200, { ok: true, recoveryCodes, passkeysCount: DB.passkeys.filter((p) => p.role === role && p.subject === subject).length });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/passkeys/login/options") {
+      const body = await readJsonBody(req, 16 * 1024);
+      const role = body.role === "agent" ? "agent" : "admin";
+      const subject = role === "admin" ? "admin" : String(body.code || "").trim().toUpperCase();
+      if (role === "agent" && !subject) return sendJson(res, 400, { ok: false, error: "एजंट कोड आवश्यक आहे." });
+      const creds = (Array.isArray(DB.passkeys) ? DB.passkeys : []).filter((p) => p && p.role === role && p.subject === subject);
+      if (!creds.length) return sendJson(res, 404, { ok: false, code: "NO_PASSKEYS", error: "या खात्यावर कोणतीही Passkey नोंदवलेली नाही — PIN किंवा रिकव्हरी कोड वापरा." });
+      const { rpId } = normalizeWebAuthnOriginAndRp(req);
+      const { challenge, challengeToken } = issueWebAuthnChallenge("auth", role, subject);
+      return sendJson(res, 200, {
+        ok: true,
+        challengeToken,
+        publicKey: {
+          challenge,
+          rpId,
+          allowCredentials: creds.map((p) => ({ id: p.credId, type: "public-key" })),
+          userVerification: "preferred",
+          timeout: 60000
+        }
+      });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/passkeys/login/finish") {
+      const body = await readJsonBody(req, 64 * 1024);
+      const role = body.role === "agent" ? "agent" : "admin";
+      const subject = role === "admin" ? "admin" : String(body.code || "").trim().toUpperCase();
+      const credId = String(body.credId || "").trim();
+      const pk = (Array.isArray(DB.passkeys) ? DB.passkeys : []).find((p) => p && p.credId === credId && p.role === role && p.subject === subject);
+      if (!pk) return sendJson(res, 401, { ok: false, code: "UNKNOWN_PASSKEY", error: "Passkey सापडली नाही." });
+      const cdBuf = Buffer.from(String(body.clientDataJSON || ""), "base64url");
+      let cdJson = null;
+      try { cdJson = JSON.parse(cdBuf.toString("utf8")); } catch {}
+      if (!cdJson || cdJson.type !== "webauthn.get" || !verifyWebAuthnChallenge(body.challengeToken, "auth", role, subject, cdJson.challenge)) {
+        return sendJson(res, 403, { ok: false, code: "INVALID_CHALLENGE", error: "Passkey लॉगिन आव्हान अवैध आहे." });
+      }
+      const { rpId, expectedOrigin } = normalizeWebAuthnOriginAndRp(req);
+      if (expectedOrigin && cdJson.origin !== expectedOrigin) {
+        return sendJson(res, 403, { ok: false, error: "Origin जुळत नाही." });
+      }
+      const authBuf = Buffer.from(String(body.authenticatorData || ""), "base64url");
+      const sigBuf = Buffer.from(String(body.signature || ""), "base64url");
+      if (authBuf.length < 37 || !sigBuf.length) return sendJson(res, 400, { ok: false, error: "अपूर्ण Passkey स्वाक्षरी." });
+      const expRpHash = crypto.createHash("sha256").update(rpId).digest();
+      if (!crypto.timingSafeEqual(authBuf.subarray(0, 32), expRpHash) || (authBuf[32] & 0x01) === 0) {
+        return sendJson(res, 403, { ok: false, error: "Passkey डिव्हाइस पडताळणी फेल." });
+      }
+      const newCount = authBuf.readUInt32BE(33);
+      if (pk.signCount > 0 && newCount <= pk.signCount) {
+        logStructured("warn", "security.passkey_cloned_counter", { role, subject, prev: pk.signCount, got: newCount }, req);
+        return sendJson(res, 403, { ok: false, code: "CLONED_PASSKEY_COUNTER", error: "Passkey काउंटर विसंगत (संभाव्य क्लोन केलेली की)!" });
+      }
+      let sigOk = false;
+      try { sigOk = verifyWebAuthnAssertionSig(pk.spkiB64, authBuf, cdBuf, sigBuf); } catch { sigOk = false; }
+      if (!sigOk) return sendJson(res, 401, { ok: false, code: "INVALID_PASSKEY_SIG", error: "Passkey क्रिप्टोग्राफिक स्वाक्षरी अवैध आहे." });
+      pk.signCount = newCount;
+      pk.lastUsedAt = Date.now();
+      if (role === "admin") {
+        const pv = pinDigest(SHOP_SECRET_REF);
+        const acc = signAuthAccessToken("admin", "admin", pv);
+        const ref = createRefreshSession("admin", "admin", pv);
+        await saveDb();
+        return sendJson(res, 200, { ok: true, accessToken: acc.token, expiresIn: acc.expiresIn, exp: acc.exp, role: "admin", subject: "admin", via: "passkey" }, { "Set-Cookie": buildRefreshCookie(req, "parth_admin_rt", ref.cookieVal, ref.maxAgeSec) });
+      }
+      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === subject);
+      if (!ag) return sendJson(res, 401, { ok: false, error: "एजंट खाते सापडले नाही." });
+      const pv = pinDigest(getAgentSecret(ag));
+      const acc = signAuthAccessToken("agent", ag.code, pv);
+      const ref = createRefreshSession("agent", ag.code, pv);
+      await saveDb();
+      return sendJson(res, 200, { ok: true, accessToken: acc.token, expiresIn: acc.expiresIn, exp: acc.exp, role: "agent", subject: ag.code, via: "passkey", ...buildAgentPortalData(ag) }, { "Set-Cookie": buildRefreshCookie(req, "parth_agent_rt", ref.cookieVal, ref.maxAgeSec) });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/passkeys/recovery-login") {
+      const body = await readJsonBody(req, 16 * 1024);
+      const role = body.role === "agent" ? "agent" : "admin";
+      const subject = role === "admin" ? "admin" : String(body.code || "").trim().toUpperCase();
+      const recRlKey = `pkrec:${getClientIp(req)}:${role}:${subject}`;
+      const rl = checkAuthRateLimit(recRlKey, 5);
+      if (!rl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा रिकव्हरी कोड! ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+      if (!verifyAndConsumeRecoveryCode(`${role}:${subject}`, body.recoveryCode)) {
+        recordAuthFail(recRlKey);
+        return sendJson(res, 401, { ok: false, code: "INVALID_RECOVERY_CODE", error: "रिकव्हरी कोड चुकीचा किंवा आधीच वापरलेला आहे." });
+      }
+      clearAuthFail(recRlKey);
+      if (body.revokeLostPasskeys === true && Array.isArray(DB.passkeys)) {
+        DB.passkeys = DB.passkeys.filter((p) => !(p && p.role === role && p.subject === subject));
+      }
+      if (role === "admin") {
+        const pv = pinDigest(SHOP_SECRET_REF);
+        const acc = signAuthAccessToken("admin", "admin", pv);
+        const ref = createRefreshSession("admin", "admin", pv);
+        await saveDb();
+        return sendJson(res, 200, { ok: true, accessToken: acc.token, expiresIn: acc.expiresIn, exp: acc.exp, role: "admin", subject: "admin", via: "recovery_code" }, { "Set-Cookie": buildRefreshCookie(req, "parth_admin_rt", ref.cookieVal, ref.maxAgeSec) });
+      }
+      const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === subject);
+      if (!ag) return sendJson(res, 401, { ok: false, error: "एजंट खाते सापडले नाही." });
+      const pv = pinDigest(getAgentSecret(ag));
+      const acc = signAuthAccessToken("agent", ag.code, pv);
+      const ref = createRefreshSession("agent", ag.code, pv);
+      await saveDb();
+      return sendJson(res, 200, { ok: true, accessToken: acc.token, expiresIn: acc.expiresIn, exp: acc.exp, role: "agent", subject: ag.code, via: "recovery_code", ...buildAgentPortalData(ag) }, { "Set-Cookie": buildRefreshCookie(req, "parth_agent_rt", ref.cookieVal, ref.maxAgeSec) });
+    }
+
+    if (req.method === "GET" && u.pathname === "/api/passkeys/list") {
+      const bearer = extractBearerToken(req);
+      const av = bearer ? verifyAuthAccessToken(bearer) : { ok: false };
+      if (!av.ok || !["admin", "agent"].includes(av.payload.role)) return sendJson(res, 401, { ok: false, error: "Login required" });
+      const role = av.payload.role;
+      const subject = role === "admin" ? "admin" : String(av.payload.sub || "");
+      const list = (Array.isArray(DB.passkeys) ? DB.passkeys : []).filter((p) => p && p.role === role && p.subject === subject).map((p) => ({ id: p.id, credId: p.credId, label: p.label, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt || 0 }));
+      const remRec = (DB.passkeyRecoveryCodes && Array.isArray(DB.passkeyRecoveryCodes[`${role}:${subject}`])) ? DB.passkeyRecoveryCodes[`${role}:${subject}`].filter((x) => !x.used).length : 0;
+      return sendJson(res, 200, { ok: true, passkeys: list, unusedRecoveryCodes: remRec });
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/passkeys/revoke") {
+      const bearer = extractBearerToken(req);
+      const av = bearer ? verifyAuthAccessToken(bearer) : { ok: false };
+      if (!av.ok || !["admin", "agent"].includes(av.payload.role)) return sendJson(res, 401, { ok: false, error: "Login required" });
+      const role = av.payload.role;
+      const subject = role === "admin" ? "admin" : String(av.payload.sub || "");
+      const body = await readJsonBody(req, 8 * 1024);
+      const targetId = String(body.credId || body.id || "").trim();
+      DB.passkeys = (Array.isArray(DB.passkeys) ? DB.passkeys : []).filter((p) => !(p && p.role === role && p.subject === subject && (p.id === targetId || p.credId === targetId)));
+      await saveDb();
+      return sendJson(res, 200, { ok: true });
     }
 
     if (req.method === "GET" && u.pathname === "/api/admin/agents") {

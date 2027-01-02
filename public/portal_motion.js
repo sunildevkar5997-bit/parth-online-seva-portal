@@ -2597,6 +2597,83 @@
           });
         });
       }
+    },
+    passkeys: {
+      isSupported: () => typeof window !== "undefined" && !!window.PublicKeyCredential && !!navigator.credentials,
+      toB64Url: (buf) => {
+        const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+        let s = "";
+        for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+        return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      },
+      fromB64Url: (str) => {
+        const pad = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+        const bin = atob(pad + "=".repeat((4 - (pad.length % 4)) % 4));
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      },
+      register: async function (authHeaders = {}, label = "माझा फोन (Passkey)") {
+        if (!this.isSupported()) throw new Error("हा ब्राउझर Passkey ला सपोर्ट करत नाही.");
+        const optR = await fetch("/api/passkeys/register/options", { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders }, body: "{}" });
+        const opt = await optR.json();
+        if (!opt.ok || !opt.publicKey) throw new Error(opt.error || "Passkey पर्याय मिळाले नाहीत.");
+        const pk = opt.publicKey;
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            ...pk,
+            challenge: this.fromB64Url(pk.challenge),
+            user: { ...pk.user, id: this.fromB64Url(pk.user.id) },
+            excludeCredentials: (pk.excludeCredentials || []).map((c) => ({ ...c, id: this.fromB64Url(c.id) }))
+          }
+        });
+        const spkiBuf = cred?.response?.getPublicKey?.();
+        if (!spkiBuf) throw new Error("ब्राउझरने SPKI पब्लिक की दिली नाही.");
+        const spkiB64 = btoa(String.fromCharCode(...new Uint8Array(spkiBuf)));
+        const authData = cred?.response?.getAuthenticatorData?.();
+        const finR = await fetch("/api/passkeys/register/finish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders },
+          body: JSON.stringify({
+            challengeToken: opt.challengeToken,
+            credId: cred.id,
+            label,
+            publicKeySpki: spkiB64,
+            clientDataJSON: this.toB64Url(cred.response.clientDataJSON),
+            ...(authData ? { authenticatorData: this.toB64Url(authData) } : {})
+          })
+        });
+        return finR.json();
+      },
+      login: async function (role = "admin", code = "") {
+        if (!this.isSupported()) throw new Error("हा ब्राउझर Passkey ला सपोर्ट करत नाही.");
+        const optR = await fetch("/api/passkeys/login/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role, code }) });
+        const opt = await optR.json();
+        if (!opt.ok || !opt.publicKey) throw new Error(opt.error || "Passkey सापडली नाही.");
+        const pk = opt.publicKey;
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            ...pk,
+            challenge: this.fromB64Url(pk.challenge),
+            allowCredentials: (pk.allowCredentials || []).map((c) => ({ ...c, id: this.fromB64Url(c.id) }))
+          }
+        });
+        const finR = await fetch("/api/passkeys/login/finish", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            role,
+            code,
+            challengeToken: opt.challengeToken,
+            credId: assertion.id,
+            authenticatorData: this.toB64Url(assertion.response.authenticatorData),
+            clientDataJSON: this.toB64Url(assertion.response.clientDataJSON),
+            signature: this.toB64Url(assertion.response.signature)
+          })
+        });
+        return finR.json();
+      }
     }
   };
 })();

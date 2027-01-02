@@ -88,6 +88,10 @@
     <label>पिन (PIN) *</label>
     <input id="agPinIn" type="password" placeholder="4 अंकी PIN" onkeydown="if(event.key==='Enter')agLogin()" />
     <button class="btn btn-p pm-ico-inline" style="width:100%;justify-content:center;margin-top:12px;" onclick="agLogin()"><span data-ico="unlock" data-ico-size="sm"></span><span>लॉगिन करा</span></button>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+      <button type="button" class="btn" style="flex:1;justify-content:center;background:#EEF2FF;color:#3730A3;border:1px solid #818CF8;" onclick="agLoginWithPasskey()">🔑 Passkey</button>
+      <button type="button" class="btn" style="flex:1;justify-content:center;background:#FFF7ED;color:#9A3412;border:1px solid #FDBA74;" onclick="agLoginWithRecovery()">🆘 रिकव्हरी कोड</button>
+    </div>
     <div id="agLoginErr" style="color:#DC2626;font-size:12px;font-weight:800;margin-top:8px;"></div>
   </div>
 
@@ -331,6 +335,30 @@ async function agLogout() {
   try { sessionStorage.removeItem("parth_ag_code"); sessionStorage.removeItem("parth_ag_pin"); } catch {}
   await getAgentAuth()?.logout();
   location.reload();
+}
+async function agLoginWithPasskey() {
+  const code = String(agCodeIn.value || "").trim().toUpperCase();
+  if (!code) { agLoginErr.textContent = "कृपया एजंट कोड टाका"; return; }
+  try {
+    const j = await window.PortalMotion?.passkeys?.login("agent", code);
+    if (!j?.ok || !j?.accessToken) { agLoginErr.textContent = j?.error || "Passkey लॉगिन झाले नाही."; return; }
+    getAgentAuth()?.setSession(j);
+    applyAgentPortalPayload(j);
+  } catch (e) { agLoginErr.textContent = e?.message || "Passkey त्रुटी"; }
+}
+async function agLoginWithRecovery() {
+  const code = String(agCodeIn.value || "").trim().toUpperCase();
+  if (!code) { agLoginErr.textContent = "कृपया एजंट कोड टाका"; return; }
+  const rc = prompt("फोन हरवल्यास सेव्ह केलेला रिकव्हरी कोड टाका:", "");
+  if (!rc || !rc.trim()) return;
+  const r = await fetch("/api/passkeys/recovery-login", {
+    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role: "agent", code, recoveryCode: rc.trim(), revokeLostPasskeys: true })
+  });
+  const j = await r.json().catch(() => ({ ok: false }));
+  if (!j.ok || !j.accessToken) { agLoginErr.textContent = j.error || "अवैध रिकव्हरी कोड"; return; }
+  getAgentAuth()?.setSession(j);
+  applyAgentPortalPayload(j);
 }
 async function copyAgLink() {
   const url = `${location.origin}/?agent=${encodeURIComponent(AG_CODE)}`;
