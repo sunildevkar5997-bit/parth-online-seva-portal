@@ -1,0 +1,26 @@
+name: Post-Deploy Health Check & Auto-Rollback
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify-and-rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Wait briefly for Render rollout
+        run: sleep 45
+      - name: Verify /health and /api/config or auto-rollback
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL || 'https://parth-online-seva-portal.onrender.com' }}
+          HEALTH_ATTEMPTS: "6"
+          HEALTH_RETRY_MS: "10000"
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          ROLLBACK_WEBHOOK_URL: ${{ secrets.ROLLBACK_WEBHOOK_URL }}
+        run: node scripts/deploy_verify_and_rollback.js
