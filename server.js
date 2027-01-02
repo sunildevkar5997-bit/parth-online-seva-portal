@@ -2417,6 +2417,74 @@ function logStructured(level, event, fields = {}, req = null) {
   return rec;
 }
 
+const ROUTE_LATENCY_MAP = new Map();
+const ACTIVE_P95_ALERTS = [];
+function calcPercentile(sortedNums, p) {
+  if (!sortedNums.length) return 0;
+  const idx = Math.min(sortedNums.length - 1, Math.max(0, Math.ceil((p / 100) * sortedNums.length) - 1));
+  return Number(sortedNums[idx].toFixed(2));
+}
+function recordRouteLatency(routeKey, durationMs, nowMs = Date.now()) {
+  const windowMs = Math.max(5000, Number(process.env.P95_WINDOW_MS) || 5 * 60 * 1000);
+  const thresholdMs = Math.max(50, Number(process.env.P95_ALERT_THRESHOLD_MS) || 800);
+  const sustainMs = Math.max(100, Number(process.env.P95_SUSTAIN_MS) || 5 * 60 * 1000);
+  const minSamples = Math.max(1, Number(process.env.P95_MIN_SAMPLES) || 3);
+  if (ROUTE_LATENCY_MAP.size > 200 && !ROUTE_LATENCY_MAP.has(routeKey)) {
+    const firstKey = ROUTE_LATENCY_MAP.keys().next().value;
+    if (firstKey) ROUTE_LATENCY_MAP.delete(firstKey);
+  }
+  let entry = ROUTE_LATENCY_MAP.get(routeKey);
+  if (!entry) {
+    entry = { samples: [], highSinceTs: 0, lastAlertTs: 0 };
+    ROUTE_LATENCY_MAP.set(routeKey, entry);
+  }
+  entry.samples.push({ ts: nowMs, ms: Number(durationMs) || 0 });
+  const cutoff = nowMs - windowMs;
+  while (entry.samples.length && (entry.samples[0].ts < cutoff || entry.samples.length > 500)) {
+    entry.samples.shift();
+  }
+  const sorted = entry.samples.map((x) => x.ms).sort((a, b) => a - b);
+  const p95Ms = calcPercentile(sorted, 95);
+  let alerted = false;
+  if (sorted.length >= minSamples && p95Ms > thresholdMs) {
+    if (!entry.highSinceTs) entry.highSinceTs = nowMs;
+    const highForMs = nowMs - entry.highSinceTs;
+    if (highForMs >= sustainMs && (!entry.lastAlertTs || (nowMs - entry.lastAlertTs) >= 15 * 60 * 1000)) {
+      entry.lastAlertTs = nowMs;
+      alerted = true;
+      const alertObj = { ts: nowMs, route: routeKey, p95Ms, thresholdMs, sustainedMs: highForMs };
+      ACTIVE_P95_ALERTS.unshift(alertObj);
+      if (ACTIVE_P95_ALERTS.length > 50) ACTIVE_P95_ALERTS.length = 50;
+      logStructured("warn", "perf.p95_sustained_high", alertObj);
+      if (typeof notifyOwnerText === "function" && process.env.P95_NOTIFY_OWNER !== "0") {
+        notifyOwnerText("High Latency Alert", `⚠️ Route ${routeKey} p95 latency ${p95Ms}ms (> ${thresholdMs}ms) stayed high for ${Math.round(highForMs / 1000)}s`).catch(() => {});
+      }
+    }
+  } else if (p95Ms <= thresholdMs) {
+    entry.highSinceTs = 0;
+  }
+  return { route: routeKey, p95Ms, count: sorted.length, highSinceTs: entry.highSinceTs, alerted };
+}
+function getRouteLatencySummary(nowMs = Date.now()) {
+  const windowMs = Math.max(5000, Number(process.env.P95_WINDOW_MS) || 5 * 60 * 1000);
+  const cutoff = nowMs - windowMs;
+  const routes = [];
+  for (const [route, entry] of ROUTE_LATENCY_MAP.entries()) {
+    const active = entry.samples.filter((s) => s.ts >= cutoff).map((s) => s.ms).sort((a, b) => a - b);
+    if (!active.length) continue;
+    routes.push({
+      route,
+      count: active.length,
+      p50Ms: calcPercentile(active, 50),
+      p95Ms: calcPercentile(active, 95),
+      maxMs: Number(active[active.length - 1].toFixed(2)),
+      sustainedHighMs: entry.highSinceTs ? Math.max(0, nowMs - entry.highSinceTs) : 0
+    });
+  }
+  routes.sort((a, b) => b.p95Ms - a.p95Ms);
+  return { routes, activeAlerts: ACTIVE_P95_ALERTS.slice(0, 20) };
+}
+
 function stripStaleLegacyOverrides(ovMap) {
   if (!ovMap || typeof ovMap !== "object") return false;
   let dirty = false;
@@ -4085,6 +4153,7 @@ const server = http.createServer(async (req, res) => {
     const safePath = String(req.url || "/").split("?")[0].slice(0, 100);
     const status = Number(res.statusCode || 200);
     const lvl = status >= 500 ? "error" : (status >= 400 ? "warn" : "info");
+    recordRouteLatency(`${req.method || "GET"} ${safePath}`, durationMs);
     logStructured(lvl, "http.request", {
       method: req.method || "GET",
       path: safePath,
@@ -6876,6 +6945,11 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, count: created.length, created });
     }
 
+    if (req.method === "GET" && u.pathname === "/api/admin/metrics") {
+      if (!requireShopPin(req, res)) return;
+      return sendJson(res, 200, { ok: true, ...getRouteLatencySummary() });
+    }
+
     if (req.method === "POST" && u.pathname === "/api/admin/backup-now") {
       if (!requireShopPin(req, res)) return;
       const bkp = await runDailyBackupOnce({ force: true });
@@ -7123,4 +7197,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, setLogSink, logStructured };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary };
