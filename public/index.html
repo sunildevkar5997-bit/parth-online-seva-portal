@@ -1269,7 +1269,7 @@ function applySavedProfilePill() {
 function serviceNeedsDecl(act) {
   if (!act) return false;
   if (typeof act.showDecl === "boolean") return act.showDecl;
-  return ["caste", "ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
+  return ["domicile", "caste", "ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
 }
 function serviceNeedsStep2(act) {
   if (!act) return true;
@@ -3099,8 +3099,9 @@ const FORM_SCHEMAS = {
         fTxt("fatherName", "वडील / पतीचे नाव *", "पूर्ण नाव", true),
         fDate("dob", "जन्मतारीख *", true),
         fTxt("birthPlace", "जन्म ठिकाण (गाव / तालुका) *", "उदा. इस्लामपूर, वाळवा", true),
-        fTel("resYears", "महाराष्ट्रात वास्तव्याची वर्षे *", "उदा. 20", 3, true),
-        fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true, true),
+        fTel("resYears", "महाराष्ट्रात वास्तव्याची वर्षे (किमान १५ वर्षे) *", "उदा. 20", 3, true),
+        fSel("isMinor", "अर्जदार १८ वर्षांखालील (अल्पवयीन) आहे का?", ["नाही (१८+ सज्ञान — स्वतःची सही)", "होय (१८ वर्षांखालील अल्पवयीन — वडिलांचे कागदपत्रे व पालकांची सही)"], false),
+        fTel("aadhaarNo", "१२ अंकी आधार नंबर (अर्जदार / पालक) *", "1234 5678 9012", 14, true, true),
         ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
     }]
