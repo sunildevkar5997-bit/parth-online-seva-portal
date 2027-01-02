@@ -3017,6 +3017,7 @@ async function hydrateCloudDb(opts = {}) {
       logStructured("warn", "db.hydrate_failed", { error: e?.message || "hydrate_error" });
     }
     if (failFast) break;
+    logStructured("warn", "db.hydrate_incomplete", lastCloudDiag);
     if (attempt < maxAttempts - 1) await new Promise((res) => setTimeout(res, 250 * (attempt + 1)));
   }
   cloudHydrateRetryAt = Date.now();
@@ -5866,7 +5867,8 @@ const server = http.createServer((req, res) => {
         "Cache-Control": (rywBypass || !cloudHydratedOk) ? "no-store, no-cache, must-revalidate" : "no-cache, must-revalidate",
         "X-Cache": rywBypass ? "RYW_PRIMARY" : (getCloudDbKind() === "upstash" ? "MISS" : "BYPASS"),
         "X-Read-Source": "primary",
-        "X-Cloud-Hydrated": cloudHydratedOk ? "1" : "0"
+        "X-Cloud-Hydrated": cloudHydratedOk ? "1" : "0",
+        "X-Cloud-Diag": `r=${Number(lastCloudDiag?.rSt || 0)};m=${Number(lastCloudDiag?.mSt || 0)}`
       });
     }
 
