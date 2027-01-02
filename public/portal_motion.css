@@ -612,8 +612,9 @@ html.pm-kb-open body {
   transition: width 160ms ease-out;
 }
 .pm-cancel-btn {
-  min-height: 36px;
-  padding: 4px 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--error, #B91C1C);
   background: var(--error-soft, #FEE2E2);

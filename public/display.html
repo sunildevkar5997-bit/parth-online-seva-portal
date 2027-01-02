@@ -6,6 +6,7 @@
   <title>Live Token Display • Parth Online Seva</title>
   <style>
     * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #091d38; color: #FFFFFF; min-height: 100vh; display: flex; flex-direction: column; }
     header { background: linear-gradient(135deg, #0b2543, #174a78); border-bottom: 4px solid #ff6a00; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .shop { font-size: clamp(20px, 3vw, 32px); font-weight: 900; }
@@ -34,7 +35,7 @@
       <div style="font-size:13px;color:#CBD5E1;font-weight:700;">लाईव्ह टोकन डिस्प्ले</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;">
-      <button id="btnTvVoice" type="button" onclick="toggleTvVoice()" style="border:1px solid #86EFAC;background:#15803D;color:#FFF;padding:7px 12px;border-radius:999px;font-weight:900;cursor:pointer;">🔊 आवाज: चालू</button>
+      <button id="btnTvVoice" type="button" onclick="toggleTvVoice()" style="min-height:44px;min-width:44px;border:1px solid #86EFAC;background:#15803D;color:#FFF;padding:7px 14px;border-radius:999px;font-weight:900;cursor:pointer;">🔊 आवाज: चालू</button>
       <div class="clock" id="dClock">--:--</div>
     </div>
   </header>
