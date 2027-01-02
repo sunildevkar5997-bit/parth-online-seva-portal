@@ -2373,6 +2373,65 @@ async function cloudDbSet(key, valObj) {
   });
 }
 
+const REDIS_CACHE_KEYS = Object.freeze({
+  config: "cache:public:config:v1",
+  display: "cache:public:display:v1"
+});
+const REDIS_CACHE_TTLS = Object.freeze({
+  config: Math.max(5, Math.min(300, Number(process.env.REDIS_CONFIG_TTL_SEC) || 60)),
+  display: Math.max(5, Math.min(120, Number(process.env.REDIS_DISPLAY_TTL_SEC) || 15))
+});
+let redisCacheEpoch = 1;
+
+async function redisCacheGet(key) {
+  if (getCloudDbKind() !== "upstash" || !key) return null;
+  return withTraceSpan("cache.redis.get", "CLIENT", { "db.system": "redis", "cache.key": key }, async () => {
+    const r = await cloudJsonReq(`${UPSTASH_URL}/get/${encodeURIComponent(key)}`, "GET", {
+      Authorization: `Bearer ${UPSTASH_TOKEN}`,
+      ...getTraceHeaders()
+    }, null, 1200);
+    if (!r.ok) return null;
+    try {
+      const j = JSON.parse(r.text || "{}");
+      if (j.result == null) return null;
+      return typeof j.result === "string" ? JSON.parse(j.result) : j.result;
+    } catch {
+      return null;
+    }
+  });
+}
+
+async function redisCacheSetEx(key, ttlSec, valObj) {
+  if (getCloudDbKind() !== "upstash" || !key) return false;
+  const ttl = Math.max(1, Math.floor(Number(ttlSec) || 30));
+  return withTraceSpan("cache.redis.setex", "CLIENT", { "db.system": "redis", "cache.key": key, "cache.ttl_sec": ttl }, async () => {
+    const r = await cloudJsonReq(`${UPSTASH_URL}/setex/${encodeURIComponent(key)}/${ttl}`, "POST", {
+      Authorization: `Bearer ${UPSTASH_TOKEN}`,
+      "Content-Type": "text/plain; charset=utf-8",
+      ...getTraceHeaders()
+    }, JSON.stringify(valObj), 1200);
+    return !!r.ok;
+  });
+}
+
+async function redisCacheDel(keys = []) {
+  const list = (Array.isArray(keys) ? keys : [keys]).map((k) => String(k || "").trim()).filter(Boolean);
+  if (getCloudDbKind() !== "upstash" || !list.length) return true;
+  return withTraceSpan("cache.redis.del", "CLIENT", { "db.system": "redis", "cache.keys_count": list.length }, async () => {
+    const pathPart = list.map((k) => encodeURIComponent(k)).join("/");
+    const r = await cloudJsonReq(`${UPSTASH_URL}/del/${pathPart}`, "POST", {
+      Authorization: `Bearer ${UPSTASH_TOKEN}`,
+      ...getTraceHeaders()
+    }, null, 1500);
+    return !!r.ok;
+  });
+}
+
+async function invalidatePublicReadCache() {
+  redisCacheEpoch++;
+  return redisCacheDel([REDIS_CACHE_KEYS.config, REDIS_CACHE_KEYS.display]).catch(() => false);
+}
+
 let cloudHydratedOk = getCloudDbKind() === "local";
 let ratesHydratedOk = getCloudDbKind() === "local";
 let cloudHydrateRetryAt = 0;
@@ -2831,6 +2890,7 @@ function buildCompactVaultForCloud() {
 }
 
 async function saveDb(opts = {}) {
+  redisCacheEpoch++;
   return withTraceSpan("db.save", "CLIENT", { "db.system": getCloudDbKind(), "db.operation": "save" }, async () => {
   await withTraceSpan("db.local.write", "CLIENT", { "db.system": "json_file", "db.operation": "write" }, async () => {
     try {
@@ -2873,6 +2933,7 @@ async function saveDb(opts = {}) {
       logStructured("warn", "db.save_cloud_failed", { error: e?.message || "cloud_save_error" });
     }
   }
+  await invalidatePublicReadCache();
   });
 }
 loadDb();
@@ -4523,6 +4584,11 @@ const server = http.createServer((req, res) => {
     }
 
     if (req.method === "GET" && u.pathname === "/api/display") {
+      const startEpoch = redisCacheEpoch;
+      const cached = await redisCacheGet(REDIS_CACHE_KEYS.display);
+      if (cached && cached.ok && startEpoch === redisCacheEpoch) {
+        return sendJson(res, 200, cached, { "X-Cache": "HIT" });
+      }
       const tdy = new Date().toDateString();
       const maskName = (s) => {
         const parts = String(s || "ग्राहक").trim().split(/\s+/);
@@ -4538,7 +4604,7 @@ const server = http.createServer((req, res) => {
         name: maskName(o.customerName),
         service: o.cardLabel || o.cardType || "सेवा"
       }));
-      return sendJson(res, 200, {
+      const payload = {
         ok: true,
         shop: DB.meta.shop || SHOP_NAME,
         banner: DB.meta.banner || SHOP_BANNER,
@@ -4547,7 +4613,11 @@ const server = http.createServer((req, res) => {
         readyTokens,
         promoRates: getEffectiveCards().slice(0, 12).map((c) => ({ lbl: c.lbl, rate: c.rate, ic: c.ic || "📄" })),
         ts: Date.now()
-      });
+      };
+      if (startEpoch === redisCacheEpoch) {
+        redisCacheSetEx(REDIS_CACHE_KEYS.display, REDIS_CACHE_TTLS.display, payload).catch(() => {});
+      }
+      return sendJson(res, 200, payload, { "X-Cache": getCloudDbKind() === "upstash" ? "MISS" : "BYPASS" });
     }
 
     if (req.method === "GET" && u.pathname === "/api/shop.vcf") {
@@ -4585,6 +4655,11 @@ const server = http.createServer((req, res) => {
     }
 
     if (req.method === "GET" && u.pathname === "/api/config") {
+      const startEpoch = redisCacheEpoch;
+      const cachedCfg = await redisCacheGet(REDIS_CACHE_KEYS.config);
+      if (cachedCfg && cachedCfg.ok && startEpoch === redisCacheEpoch) {
+        return sendJson(res, 200, cachedCfg, { "Cache-Control": "public, max-age=60, stale-while-revalidate=300", "X-Cache": "HIT" });
+      }
       const rzp = getRzpCreds();
       const fbList = Array.isArray(FEEDBACKS) ? FEEDBACKS : [];
       const ratingCount = fbList.length;
@@ -4592,7 +4667,7 @@ const server = http.createServer((req, res) => {
         ? Number((fbList.reduce((s, f) => s + (Number(f.stars) || 5), 0) / ratingCount).toFixed(1))
         : null;
       const recentReviews = fbList.filter((f) => Number(f.stars) >= 4 && f.comment).slice(0, 6);
-      return sendJson(res, 200, {
+      const cfgPayload = {
         ok: true,
         shop: DB.meta.shop || SHOP_NAME,
         upi: DB.meta.upi || SHOP_UPI,
@@ -4626,7 +4701,11 @@ const server = http.createServer((req, res) => {
         hiddenIds: Array.isArray(DB.hiddenIds) ? DB.hiddenIds : [],
         serviceOverrides: (DB.serviceOverrides && typeof DB.serviceOverrides === "object") ? DB.serviceOverrides : {},
         cards: getEffectiveCards()
-      }, { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" });
+      };
+      if (startEpoch === redisCacheEpoch) {
+        redisCacheSetEx(REDIS_CACHE_KEYS.config, REDIS_CACHE_TTLS.config, cfgPayload).catch(() => {});
+      }
+      return sendJson(res, 200, cfgPayload, { "Cache-Control": "public, max-age=60, stale-while-revalidate=300", "X-Cache": getCloudDbKind() === "upstash" ? "MISS" : "BYPASS" });
     }
 
     if (req.method === "POST" && u.pathname === "/api/feedback") {
@@ -7369,4 +7448,4 @@ if (require.main === module) {
   scheduleDailyBackup();
 }
 
-module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary };
+module.exports = { server, ORDERS, hashSecretPin, verifySecretPin, buildFullBackupPayload, runDailyBackupOnce, restoreBackupToTestDb, setLogSink, logStructured, recordRouteLatency, getRouteLatencySummary, REDIS_CACHE_KEYS, REDIS_CACHE_TTLS, redisCacheGet, redisCacheSetEx, redisCacheDel, invalidatePublicReadCache };
