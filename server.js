@@ -9106,8 +9106,35 @@ function scheduleDailyBackup() {
   if (typeof t2.unref === "function") t2.unref();
 }
 
+function installGracefulShutdown(httpServer, graceMs = 5000) {
+  let closing = false;
+  const shutdown = (signal) => {
+    if (closing) return;
+    closing = true;
+    logStructured("info", "server.draining", { signal, graceMs });
+    const forceTimer = setTimeout(() => {
+      try { httpServer.closeAllConnections?.(); } catch {}
+      process.exit(0);
+    }, graceMs);
+    if (typeof forceTimer.unref === "function") forceTimer.unref();
+    try {
+      httpServer.close(() => {
+        clearTimeout(forceTimer);
+        logStructured("info", "server.stopped", { signal });
+        process.exit(0);
+      });
+    } catch {
+      clearTimeout(forceTimer);
+      process.exit(0);
+    }
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+}
+
 if (require.main === module) {
   server.listen(PORT, () => logStructured("info", "server.started", { port: PORT }));
+  installGracefulShutdown(server);
   scheduleDailyBackup();
 }
 

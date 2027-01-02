@@ -11,6 +11,7 @@
     "verify:pitr": "node scripts/verify_pitr_restore.js",
     "verify:rto-rpo": "node scripts/verify_rto_rpo.js",
     "verify:deploy": "node scripts/deploy_verify_and_rollback.js",
+    "deploy:blue-green": "node scripts/blue_green_deploy.js",
     "scan:secrets": "node scripts/secret_scan.js --all"
   },
   "engines": {
