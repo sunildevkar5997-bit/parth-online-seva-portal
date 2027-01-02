@@ -1269,7 +1269,7 @@ function applySavedProfilePill() {
 function serviceNeedsDecl(act) {
   if (!act) return false;
   if (typeof act.showDecl === "boolean") return act.showDecl;
-  return ["ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
+  return ["caste", "ncl", "non_criminal", "mahila_shetkari", "farmercard", "combo_farmer"].includes(act.id);
 }
 function serviceNeedsStep2(act) {
   if (!act) return true;
@@ -3113,8 +3113,9 @@ const FORM_SCHEMAS = {
         fTxt("fatherName", "वडिलांचे पूर्ण नाव *", "पूर्ण नाव", true),
         fDate("dob", "जन्मतारीख *", true),
         fTxt("casteName", "जात व पोटजात *", "उदा. मराठा / महार / कुणबी / धनगर", true),
-        fSel("casteCat", "प्रवर्ग (Category) *", ["SC", "ST", "VJNT / NT", "OBC", "SBC", "SEBC / EWS"], true),
-        fTxt("casteProofRef", "१९५०/६७ पूर्वीचा पुरावा (कोणाचा व कोणता?) *", "उदा. आजोबांचा शाळा दाखला", true),
+        fSel("casteCat", "प्रवर्ग (Category) * (SC/ST: 1950, VJ/NT: 1961, OBC/SBC: 1967)", ["SC (१९५० पूर्वीचा पुरावा)", "ST (१९५० पूर्वीचा पुरावा)", "VJ / NT (१९६१ पूर्वीचा पुरावा)", "OBC (१९६७ पूर्वीचा पुरावा)", "SBC (१९६७ पूर्वीचा पुरावा)", "SEBC / EWS"], true),
+        fTxt("casteProofRef", "आजोबा/पणजोबा/चुलते जुना पुरावा (१९५०/६१/६७ पूर्वीचा) *", "उदा. जुना LC / कोतवाल बुक नक्कल / गाव नमुना १४ / जुना ७/१२", true),
+        fSel("isMarriedWoman", "अर्जदार विवाहित स्त्री आहे का? (असल्यास माहेरचे पुरावे + लग्न प्रमाणपत्र/गॅझेट जोडा)", ["नाही", "होय (विवाहित स्त्री — माहेरचे पुरावे व लग्न प्रमाणपत्र/गॅझेट जोडणार)"], false),
         fTel("aadhaarNo", "१२ अंकी आधार नंबर *", "1234 5678 9012", 14, true, true),
         ...fGeoCols({ pin: true, pinReq: false, addrReq: true })
       ]
