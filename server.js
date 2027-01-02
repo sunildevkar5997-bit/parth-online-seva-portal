@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const zlib = require("zlib");
+const { AsyncLocalStorage } = require("node:async_hooks");
 
 const PORT = Number(process.env.PORT) || 3000;
 const SHOP_NAME = process.env.SHOP_NAME || "PARTH ONLINE SEVA";
@@ -2325,22 +2326,24 @@ function cloudJsonReq(urlStr, method, headers = {}, bodyStr = null, timeoutMs = 
 
 async function cloudDbGetDetailed(key) {
   const kind = getCloudDbKind();
-  if (kind === "upstash") {
-    const r = await cloudJsonReq(`${UPSTASH_URL}/get/${encodeURIComponent(key)}`, "GET", { Authorization: `Bearer ${UPSTASH_TOKEN}` });
-    if (!r.ok) return { ok: false, val: null, st: r.status, err: r.err || String(r.text || "").slice(0, 60) };
-    try {
-      const j = JSON.parse(r.text || "{}");
-      if (typeof j.result === "string") return { ok: true, val: JSON.parse(j.result), st: r.status };
-      return { ok: true, val: j.result || null, st: r.status };
-    } catch (e) { return { ok: false, val: null, st: r.status, err: "parse:" + e.message }; }
-  }
-  if (kind === "firebase") {
-    const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
-    const r = await cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "GET");
-    if (!r.ok) return { ok: false, val: null, st: r.status, err: String(r.text || "").slice(0, 80) };
-    try { return { ok: true, val: JSON.parse(r.text || "null"), st: r.status }; } catch (e) { return { ok: false, val: null, st: r.status, err: "parse:" + e.message }; }
-  }
-  return { ok: true, val: null, st: 200 };
+  return withTraceSpan("db.cloud.get", "CLIENT", { "db.system": kind, "db.operation": "get" }, async () => {
+    if (kind === "upstash") {
+      const r = await cloudJsonReq(`${UPSTASH_URL}/get/${encodeURIComponent(key)}`, "GET", { Authorization: `Bearer ${UPSTASH_TOKEN}`, ...getTraceHeaders() });
+      if (!r.ok) return { ok: false, val: null, st: r.status, err: r.err || String(r.text || "").slice(0, 60) };
+      try {
+        const j = JSON.parse(r.text || "{}");
+        if (typeof j.result === "string") return { ok: true, val: JSON.parse(j.result), st: r.status };
+        return { ok: true, val: j.result || null, st: r.status };
+      } catch (e) { return { ok: false, val: null, st: r.status, err: "parse:" + e.message }; }
+    }
+    if (kind === "firebase") {
+      const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
+      const r = await cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "GET", getTraceHeaders());
+      if (!r.ok) return { ok: false, val: null, st: r.status, err: String(r.text || "").slice(0, 80) };
+      try { return { ok: true, val: JSON.parse(r.text || "null"), st: r.status }; } catch (e) { return { ok: false, val: null, st: r.status, err: "parse:" + e.message }; }
+    }
+    return { ok: true, val: null, st: 200 };
+  });
 }
 
 async function cloudDbGet(key) {
@@ -2350,20 +2353,24 @@ async function cloudDbGet(key) {
 
 async function cloudDbSet(key, valObj) {
   const kind = getCloudDbKind();
-  const str = JSON.stringify(valObj);
-  if (kind === "upstash") {
-    return cloudJsonReq(`${UPSTASH_URL}/set/${encodeURIComponent(key)}`, "POST", {
-      Authorization: `Bearer ${UPSTASH_TOKEN}`,
-      "Content-Type": "text/plain; charset=utf-8"
-    }, str, 7000);
-  }
-  if (kind === "firebase") {
-    const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
-    return cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "PUT", {
-      "Content-Type": "application/json; charset=utf-8"
-    }, str, 7000);
-  }
-  return { ok: true };
+  return withTraceSpan("db.cloud.set", "CLIENT", { "db.system": kind, "db.operation": "set" }, async () => {
+    const str = JSON.stringify(valObj);
+    if (kind === "upstash") {
+      return cloudJsonReq(`${UPSTASH_URL}/set/${encodeURIComponent(key)}`, "POST", {
+        Authorization: `Bearer ${UPSTASH_TOKEN}`,
+        "Content-Type": "text/plain; charset=utf-8",
+        ...getTraceHeaders()
+      }, str, 7000);
+    }
+    if (kind === "firebase") {
+      const q = FIREBASE_SECRET ? `?auth=${encodeURIComponent(FIREBASE_SECRET)}` : "";
+      return cloudJsonReq(`${FIREBASE_URL}/${encodeURIComponent(key)}.json${q}`, "PUT", {
+        "Content-Type": "application/json; charset=utf-8",
+        ...getTraceHeaders()
+      }, str, 7000);
+    }
+    return { ok: true };
+  });
 }
 
 let cloudHydratedOk = getCloudDbKind() === "local";
@@ -2398,12 +2405,117 @@ function sanitizeLogVal(v, keyHint = "") {
   }
   return undefined;
 }
+const TRACE_ALS = new AsyncLocalStorage();
+const RECENT_TRACES = [];
+function parseTraceparent(raw) {
+  const m = String(raw || "").trim().match(/^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/i);
+  if (!m || /^0+$/.test(m[1]) || /^0+$/.test(m[2])) return null;
+  return { traceId: m[1].toLowerCase(), parentSpanId: m[2].toLowerCase() };
+}
+function getTraceHeaders() {
+  const cur = TRACE_ALS.getStore();
+  if (!cur?.traceId || !cur?.spanId) return {};
+  return { traceparent: `00-${cur.traceId}-${cur.spanId}-01` };
+}
+function exportOtlpTrace(traceId, spans) {
+  const endpoint = String(process.env.OTEL_EXPORTER_OTLP_ENDPOINT || "").trim();
+  if (!endpoint || !Array.isArray(spans) || !spans.length) return;
+  const url = endpoint.endsWith("/v1/traces") ? endpoint : `${endpoint.replace(/\/+$/, "")}/v1/traces`;
+  const kindNum = { INTERNAL: 1, SERVER: 2, CLIENT: 3 };
+  const payload = {
+    resourceSpans: [{
+      resource: { attributes: [{ key: "service.name", value: { stringValue: "parth-online-seva-portal" } }] },
+      scopeSpans: [{
+        scope: { name: "parth.tracer", version: "1.0.0" },
+        spans: spans.map((sp) => ({
+          traceId: sp.traceId,
+          spanId: sp.spanId,
+          ...(sp.parentSpanId ? { parentSpanId: sp.parentSpanId } : {}),
+          name: sp.name,
+          kind: kindNum[sp.kind] || 1,
+          startTimeUnixNano: String(sp.startUnixNano),
+          endTimeUnixNano: String(sp.endUnixNano),
+          attributes: Object.entries(sp.attributes || {}).map(([k, v]) => ({
+            key: k,
+            value: typeof v === "number" ? { doubleValue: v } : { stringValue: String(v) }
+          })),
+          status: { code: sp.ok ? 1 : 2 }
+        }))
+      }]
+    }]
+  };
+  const hdrs = { "Content-Type": "application/json" };
+  const auth = String(process.env.OTEL_EXPORTER_OTLP_HEADERS || "").trim();
+  if (auth && auth.includes("=")) {
+    const eq = auth.indexOf("=");
+    hdrs[auth.slice(0, eq).trim()] = auth.slice(eq + 1).trim();
+  }
+  postRawBuffer(url, Buffer.from(JSON.stringify(payload), "utf8"), hdrs, 3000).catch(() => {});
+}
+async function withTraceSpan(name, kind, attrs, fn, incomingTraceparent = "") {
+  const parentCtx = TRACE_ALS.getStore();
+  const parsed = !parentCtx && incomingTraceparent ? parseTraceparent(incomingTraceparent) : null;
+  const traceId = parentCtx?.traceId || parsed?.traceId || crypto.randomBytes(16).toString("hex");
+  const spanId = crypto.randomBytes(8).toString("hex");
+  const parentSpanId = parentCtx?.spanId || parsed?.parentSpanId || "";
+  const rootBucket = parentCtx?.spans || [];
+  const startUnixNano = BigInt(Date.now()) * 1000000n;
+  const startHr = process.hrtime.bigint();
+  const spanRec = {
+    traceId,
+    spanId,
+    ...(parentSpanId ? { parentSpanId } : {}),
+    name: String(name || "span"),
+    kind: String(kind || "INTERNAL"),
+    startUnixNano,
+    endUnixNano: startUnixNano,
+    durationMs: 0,
+    attributes: sanitizeLogVal(attrs) || {},
+    ok: true
+  };
+  rootBucket.push(spanRec);
+  const ctx = { traceId, spanId, spans: rootBucket, rootSpan: spanRec };
+  try {
+    return await TRACE_ALS.run(ctx, () => fn(spanRec));
+  } catch (e) {
+    spanRec.ok = false;
+    spanRec.attributes.error = sanitizeDiagStr(e?.message || "error");
+    throw e;
+  } finally {
+    const elapsedNs = process.hrtime.bigint() - startHr;
+    spanRec.endUnixNano = startUnixNano + elapsedNs;
+    spanRec.durationMs = Number((Number(elapsedNs) / 1e6).toFixed(2));
+    if (!parentCtx) {
+      RECENT_TRACES.unshift({
+        traceId,
+        root: spanRec.name,
+        durationMs: spanRec.durationMs,
+        ok: spanRec.ok,
+        ts: Date.now(),
+        spans: rootBucket.map((s) => ({
+          spanId: s.spanId,
+          parentSpanId: s.parentSpanId || "",
+          name: s.name,
+          kind: s.kind,
+          durationMs: s.durationMs,
+          ok: s.ok,
+          attributes: s.attributes
+        }))
+      });
+      if (RECENT_TRACES.length > 50) RECENT_TRACES.length = 50;
+      exportOtlpTrace(traceId, rootBucket);
+    }
+  }
+}
+
 function logStructured(level, event, fields = {}, req = null) {
+  const activeTrace = TRACE_ALS.getStore();
   const rec = {
     ts: new Date().toISOString(),
     level: String(level || "info"),
     event: String(event || "app.event"),
     ...(req?._cid ? { requestId: req._cid } : {}),
+    ...(activeTrace?.traceId ? { traceId: activeTrace.traceId } : {}),
     ...sanitizeLogVal(fields)
   };
   const line = JSON.stringify(rec);
@@ -2482,7 +2594,7 @@ function getRouteLatencySummary(nowMs = Date.now()) {
     });
   }
   routes.sort((a, b) => b.p95Ms - a.p95Ms);
-  return { routes, activeAlerts: ACTIVE_P95_ALERTS.slice(0, 20) };
+  return { routes, activeAlerts: ACTIVE_P95_ALERTS.slice(0, 20), recentTraces: RECENT_TRACES.slice(0, 20) };
 }
 
 function stripStaleLegacyOverrides(ovMap) {
@@ -2719,12 +2831,15 @@ function buildCompactVaultForCloud() {
 }
 
 async function saveDb(opts = {}) {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
-  } catch (e) {
-    logStructured("warn", "db.save_local_failed", { error: e?.message || "save_error" });
-  }
+  return withTraceSpan("db.save", "CLIENT", { "db.system": getCloudDbKind(), "db.operation": "save" }, async () => {
+  await withTraceSpan("db.local.write", "CLIENT", { "db.system": "json_file", "db.operation": "write" }, async () => {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(DB_FILE, JSON.stringify({ meta: DB.meta, rates: DB.rates, customCards: DB.customCards, customSubOpts: DB.customSubOpts, hiddenIds: DB.hiddenIds, serviceOverrides: DB.serviceOverrides, agents: DB.agents, refCredits: DB.refCredits, loyaltyPoints: DB.loyaltyPoints, upiReceipts: DB.upiReceipts.slice(0, 80), vault: DB.vault, trackPins: DB.trackPins, couponUsage: DB.couponUsage, agentPayouts: DB.agentPayouts.slice(0, 200), leads: DB.leads.slice(0, 100), archivedOrders: DB.archivedOrders.slice(0, 150), jobs: (DB.jobs || []).slice(0, 40), idempotencyKeys: DB.idempotencyKeys || {}, rzpCheckouts: DB.rzpCheckouts || {}, webhookEvents: DB.webhookEvents || {}, authSecret: DB.authSecret || "", refreshSessions: DB.refreshSessions || {}, orders: DB.orders.slice(0, 200), feedbacks: DB.feedbacks.slice(0, 100) }), "utf8");
+    } catch (e) {
+      logStructured("warn", "db.save_local_failed", { error: e?.message || "save_error" });
+    }
+  });
   if (getCloudDbKind() !== "local") {
     try {
       const hasRates = Object.keys(DB.rates).length > 0 || DB.customCards.length > 0 || Object.keys(DB.customSubOpts).length > 0 || DB.hiddenIds.length > 0 || Object.keys(DB.serviceOverrides).length > 0;
@@ -2758,6 +2873,7 @@ async function saveDb(opts = {}) {
       logStructured("warn", "db.save_cloud_failed", { error: e?.message || "cloud_save_error" });
     }
   }
+  });
 }
 loadDb();
 const cloudHydratePromise = hydrateCloudDb();
@@ -3575,7 +3691,7 @@ function getRzpCreds() {
 }
 
 function rzpRequest(method, apiPath, payloadObj, extraHeaders = {}, timeoutMs = Number(process.env.RAZORPAY_TIMEOUT_MS) || 10000) {
-  return new Promise((resolve, reject) => {
+  return withTraceSpan("razorpay.api", "CLIENT", { "peer.service": "razorpay", "http.method": method, "url.path": apiPath }, () => new Promise((resolve, reject) => {
     const rzp = getRzpCreds();
     const data = payloadObj ? JSON.stringify(payloadObj) : "";
     const auth = Buffer.from(`${rzp.id}:${rzp.secret}`).toString("base64");
@@ -3602,6 +3718,7 @@ function rzpRequest(method, apiPath, payloadObj, extraHeaders = {}, timeoutMs = 
       headers: {
         Authorization: `Basic ${auth}`,
         "Content-Type": "application/json",
+        ...getTraceHeaders(),
         ...(data ? { "Content-Length": Buffer.byteLength(data) } : {}),
         ...extraHeaders
       }
@@ -3626,7 +3743,7 @@ function rzpRequest(method, apiPath, payloadObj, extraHeaders = {}, timeoutMs = 
     req.on("error", reject);
     if (data) req.write(data);
     req.end();
-  });
+  }));
 }
 
 const PAY_STATE_RANK = { created: 1, pending_verification: 1, failed: 1, authorized: 2, captured: 3, refunded: 4 };
@@ -3717,9 +3834,9 @@ function getWaCreds() {
 }
 
 function httpReqResult(label, opts, bodyBuf = null) {
-  return new Promise((resolve) => {
+  return withTraceSpan(`external.${label}`, "CLIENT", { "peer.service": label, "http.method": opts?.method || "GET" }, () => new Promise((resolve) => {
     try {
-      const req = https.request({ timeout: 10000, ...opts }, (r) => {
+      const req = https.request({ timeout: 10000, ...opts, headers: { ...getTraceHeaders(), ...(opts?.headers || {}) } }, (r) => {
         const ch = [];
         r.on("data", (d) => ch.push(d));
         r.on("end", () => {
@@ -3735,7 +3852,7 @@ function httpReqResult(label, opts, bodyBuf = null) {
     } catch (e) {
       resolve({ ok: false, detail: `${label}: ${e.message}` });
     }
-  });
+  }));
 }
 
 function sendTextMeBotWa(mobile10, text) {
@@ -4141,43 +4258,50 @@ function computeShopLiveStatus() {
   return { shopStatusMode: mode, shopOpen, pendingQueue, estWaitMins };
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
   res._req = req;
   const startHr = process.hrtime.bigint();
   const rawCid = String(req.headers?.["x-correlation-id"] || req.headers?.["x-request-id"] || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 48);
   const cid = rawCid || ("cor_" + crypto.randomBytes(6).toString("hex"));
   req._cid = cid;
   res._cid = cid;
-  res.on("finish", () => {
-    const durationMs = Number(((Number(process.hrtime.bigint() - startHr)) / 1e6).toFixed(2));
-    const safePath = String(req.url || "/").split("?")[0].slice(0, 100);
-    const status = Number(res.statusCode || 200);
-    const lvl = status >= 500 ? "error" : (status >= 400 ? "warn" : "info");
-    recordRouteLatency(`${req.method || "GET"} ${safePath}`, durationMs);
-    logStructured(lvl, "http.request", {
-      method: req.method || "GET",
-      path: safePath,
-      status,
-      durationMs,
-      ...(req.auth?.role ? { role: req.auth.role } : {})
-    }, req);
-  });
-  if (req.method === "OPTIONS") {
-    res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Shop-Pin, X-Idempotency-Key, X-Correlation-Id", "Access-Control-Expose-Headers": "X-Correlation-Id", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "X-Correlation-Id": cid });
-    return res.end();
-  }
-
-  try {
-    const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
-
-    // Lightweight first-party reachability check: non-blocking, supports HEAD/GET, no internal diagnostics leaked
-    if ((req.method === "GET" || req.method === "HEAD") && (u.pathname === "/health" || u.pathname === "/api/health")) {
-      if (req.method === "HEAD") {
-        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store, no-cache, must-revalidate", "X-Content-Type-Options": "nosniff" });
-        return res.end();
-      }
-      return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", ts: Date.now() });
+  const safePath0 = String(req.url || "/").split("?")[0].slice(0, 100);
+  return withTraceSpan("http.server", "SERVER", { "http.method": req.method || "GET", "url.path": safePath0 }, async (rootSpan) => {
+    const tpHdr = `00-${rootSpan.traceId}-${rootSpan.spanId}-01`;
+    res.setHeader("traceparent", tpHdr);
+    res.on("finish", () => {
+      const durationMs = Number(((Number(process.hrtime.bigint() - startHr)) / 1e6).toFixed(2));
+      const safePath = String(req.url || "/").split("?")[0].slice(0, 100);
+      const status = Number(res.statusCode || 200);
+      rootSpan.attributes["http.status_code"] = status;
+      if (status >= 500) rootSpan.ok = false;
+      const lvl = status >= 500 ? "error" : (status >= 400 ? "warn" : "info");
+      recordRouteLatency(`${req.method || "GET"} ${safePath}`, durationMs);
+      logStructured(lvl, "http.request", {
+        method: req.method || "GET",
+        path: safePath,
+        status,
+        durationMs,
+        traceId: rootSpan.traceId,
+        ...(req.auth?.role ? { role: req.auth.role } : {})
+      }, req);
+    });
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Shop-Pin, X-Idempotency-Key, X-Correlation-Id, traceparent", "Access-Control-Expose-Headers": "X-Correlation-Id, traceparent", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "X-Correlation-Id": cid });
+      return res.end();
     }
+
+    try {
+      const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
+
+      // Lightweight first-party reachability check: non-blocking, supports HEAD/GET, no internal diagnostics leaked
+      if ((req.method === "GET" || req.method === "HEAD") && (u.pathname === "/health" || u.pathname === "/api/health")) {
+        if (req.method === "HEAD") {
+          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store, no-cache, must-revalidate", "X-Content-Type-Options": "nosniff" });
+          return res.end();
+        }
+        return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", ts: Date.now() });
+      }
 
     const routeRl = consumeRouteRateLimit(req, u.pathname);
     if (!routeRl.ok) {
@@ -7011,6 +7135,7 @@ const server = http.createServer(async (req, res) => {
     logStructured("error", "http.unhandled_error", { method: req.method || "GET", path: safePath, status: 500, error: safeMsg }, req);
     sendJson(res, 500, { ok: false, code: "INTERNAL_ERROR", correlationId: req._cid || "", error: "सर्व्हरमध्ये तात्पुरती त्रुटी आली आहे. कृपया पुन्हा प्रयत्न करा." });
   }
+  }, req.headers["traceparent"]);
 });
 
 const BACKUP_SENSITIVE_META_KEYS = ["razorpayKeySecret", "waToken", "waCallMeBotKey", "textMeBotKey", "greenApiToken", "tgBotToken"];
