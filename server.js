@@ -3060,6 +3060,66 @@ function recordAuthFail(key, windowMs = 15 * 60 * 1000) {
 function clearAuthFail(key) {
   AUTH_FAIL_MAP.delete(key);
 }
+const ROUTE_RL_MAP = new Map();
+function hitRateBucket(key, limit, windowMs) {
+  const now = Date.now();
+  if (ROUTE_RL_MAP.size > 2000) {
+    for (const [k, v] of ROUTE_RL_MAP.entries()) {
+      if (now > v.resetAt) ROUTE_RL_MAP.delete(k);
+    }
+  }
+  let row = ROUTE_RL_MAP.get(key);
+  if (!row || now > row.resetAt) {
+    row = { count: 1, resetAt: now + windowMs };
+    ROUTE_RL_MAP.set(key, row);
+    return { ok: true, remaining: Math.max(0, limit - 1), retryAfterSec: Math.ceil(windowMs / 1000), limit };
+  }
+  row.count++;
+  const retryAfterSec = Math.max(1, Math.ceil((row.resetAt - now) / 1000));
+  if (row.count > limit) {
+    return { ok: false, remaining: 0, retryAfterSec, limit };
+  }
+  return { ok: true, remaining: Math.max(0, limit - row.count), retryAfterSec, limit };
+}
+function extractRateUserKey(req, pathname) {
+  const bearer = extractBearerToken(req);
+  if (bearer) {
+    const v = verifyAuthAccessToken(bearer);
+    if (v.ok && v.payload?.role && v.payload?.sub) return `${v.payload.role}:${v.payload.sub}`;
+  }
+  if (req.headers["x-shop-pin"]) return "admin:pin";
+  const uq = String(req.url || "");
+  const mMob = uq.match(/[?&](?:mobile|q)=([^&]+)/i);
+  if (mMob && mMob[1]) return `cust:${decodeURIComponent(mMob[1]).replace(/\D/g, "").slice(-10) || decodeURIComponent(mMob[1]).slice(0, 16)}`;
+  if (/^\/api\/agent\//.test(pathname)) return "agent:anon";
+  return "";
+}
+function consumeRouteRateLimit(req, pathname) {
+  if (!pathname.startsWith("/api/") || pathname === "/api/health" || pathname === "/api/razorpay-webhook") {
+    return { ok: true };
+  }
+  const windowMs = Math.max(1000, Number(process.env.RATE_LIMIT_WINDOW_MS) || 60 * 1000);
+  const authSet = new Set(["/api/admin/session", "/api/admin/session/refresh", "/api/agent/login", "/api/agent/session/refresh", "/api/track/set-pin", "/api/vault", "/api/track/submit-otp", "/api/deep-link/resolve"]);
+  const writeSet = new Set(["/api/submit-order", "/api/create-razorpay-order", "/api/pay-due", "/api/leads/callback", "/api/feedback", "/api/parse-aadhaar-qr", "/api/resubmit-order", "/api/track/request-edit", "/api/track/correction-ticket"]);
+  let tier = "api";
+  let limit = Math.max(1, Number(process.env.RATE_LIMIT_API_MAX) || 120);
+  if (authSet.has(pathname)) {
+    tier = "auth";
+    limit = Math.max(1, Number(process.env.RATE_LIMIT_AUTH_MAX) || 12);
+  } else if (writeSet.has(pathname)) {
+    tier = "write";
+    limit = Math.max(1, Number(process.env.RATE_LIMIT_WRITE_MAX) || 25);
+  }
+  const ip = getClientIp(req);
+  const ipHit = hitRateBucket(`ip:${ip}:${tier}`, limit, windowMs);
+  if (!ipHit.ok) return ipHit;
+  const userKey = extractRateUserKey(req, pathname);
+  if (userKey) {
+    const usrHit = hitRateBucket(`usr:${userKey}:${tier}`, limit, windowMs);
+    if (!usrHit.ok) return usrHit;
+  }
+  return ipHit;
+}
 function safeEqualStr(a, b) {
   const ha = crypto.createHash("sha256").update(String(a ?? "")).digest();
   const hb = crypto.createHash("sha256").update(String(b ?? "")).digest();
@@ -3997,6 +4057,16 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, service: "parth-online-seva-portal", ts: Date.now() });
     }
 
+    const routeRl = consumeRouteRateLimit(req, u.pathname);
+    if (!routeRl.ok) {
+      return sendJson(res, 429, {
+        ok: false,
+        code: "RATE_LIMITED",
+        retryAfterSec: routeRl.retryAfterSec,
+        error: `⏳ खूप जास्त विनंत्या पाठवल्या आहेत. कृपया ${routeRl.retryAfterSec} सेकंदांनी पुन्हा प्रयत्न करा.`
+      }, { "Retry-After": String(routeRl.retryAfterSec) });
+    }
+
     const isGetOrHead = req.method === "GET" || req.method === "HEAD";
     if (isGetOrHead && (u.pathname === "/" || u.pathname === "/index.html" || u.pathname === "/track")) {
       const ua = String(req.headers["user-agent"] || "");
@@ -4324,7 +4394,7 @@ const server = http.createServer(async (req, res) => {
       } else if (agCodeArg && agPinArg) {
         const agRlKey = `agresub:${getClientIp(req)}:${agCodeArg}`;
         const agRl = checkAuthRateLimit(agRlKey, 8);
-        if (!agRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा एजंट PIN! ${agRl.mins} मिनिटांनी प्रयत्न करा.` });
+        if (!agRl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: agRl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा एजंट PIN! ${agRl.mins} मिनिटांनी प्रयत्न करा.` });
         const agObj = Array.isArray(DB.agents) ? DB.agents.find((a) => String(a.code || "").toUpperCase() === agCodeArg) : null;
         const agCheck = verifyAgentPinAndUpgrade(agObj, agPinArg);
         if (agCheck.ok) {
@@ -4347,7 +4417,7 @@ const server = http.createServer(async (req, res) => {
         if (savedPin) {
           const pinRlKey = `resub:${getClientIp(req)}:${ordMob}`;
           const pinRl = checkAuthRateLimit(pinRlKey, 8);
-          if (!pinRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! ${pinRl.mins} मिनिटांनी प्रयत्न करा.` });
+          if (!pinRl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: pinRl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा Track PIN! ${pinRl.mins} मिनिटांनी प्रयत्न करा.` });
           const tpCheck = verifyTrackPinAndUpgrade(ordMob, String(body.pin || "").trim());
           if (!tpCheck.ok) {
             recordAuthFail(pinRlKey);
@@ -4506,7 +4576,7 @@ const server = http.createServer(async (req, res) => {
       if (savedPin) {
         const rl = checkAuthRateLimit(trkRlKey, 8);
         if (!rl.ok) {
-          return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+          return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
         }
         const tpCheck = verifyTrackPinAndUpgrade(mobForLoy, pinParam);
         if (!tpCheck.ok) {
@@ -4591,7 +4661,7 @@ const server = http.createServer(async (req, res) => {
       const curPin = String(DB.trackPins[mob] || "");
       const setPinRlKey = `setpin:${getClientIp(req)}:${mob}`;
       const setPinRl = checkAuthRateLimit(setPinRlKey, 8);
-      if (!setPinRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा PIN प्रयत्न! कृपया ${setPinRl.mins} मिनिटांनी प्रयत्न करा.` });
+      if (!setPinRl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: setPinRl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा PIN प्रयत्न! कृपया ${setPinRl.mins} मिनिटांनी प्रयत्न करा.` });
       const hasOrd = ORDERS.some((o) => String(o.mobile || "").endsWith(mob) && (!verifyTok || String(o.token || "").toUpperCase() === verifyTok));
       if (!hasOrd) {
         recordAuthFail(setPinRlKey);
@@ -4621,7 +4691,7 @@ const server = http.createServer(async (req, res) => {
       const savedPin = (ordMob.length === 10 && DB.trackPins) ? String(DB.trackPins[ordMob] || "") : "";
       const otpRlKey = `otp:${getClientIp(req)}:${tokClean || ordMob}`;
       const otpRl = checkAuthRateLimit(otpRlKey, 10);
-      if (!otpRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
+      if (!otpRl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: otpRl.retryAfterSec, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
       if (savedPin && !verifyTrackPinAndUpgrade(ordMob, String(body.pin || "").trim()).ok) {
         recordAuthFail(otpRlKey);
         return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
@@ -4648,7 +4718,7 @@ const server = http.createServer(async (req, res) => {
       const savedPin = (ordMob.length === 10 && DB.trackPins) ? String(DB.trackPins[ordMob] || "") : "";
       const otpRlKey = `otp:${getClientIp(req)}:${tokClean || ordMob}`;
       const otpRl = checkAuthRateLimit(otpRlKey, 10);
-      if (!otpRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
+      if (!otpRl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: otpRl.retryAfterSec, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
       if (savedPin && !verifyTrackPinAndUpgrade(ordMob, String(body.pin || "").trim()).ok) {
         recordAuthFail(otpRlKey);
         return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
@@ -4675,7 +4745,7 @@ const server = http.createServer(async (req, res) => {
       const savedPin = (ordMob.length === 10 && DB.trackPins) ? String(DB.trackPins[ordMob] || "") : "";
       const otpRlKey = `otp:${getClientIp(req)}:${tokClean || ordMob}`;
       const otpRl = checkAuthRateLimit(otpRlKey, 10);
-      if (!otpRl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
+      if (!otpRl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: otpRl.retryAfterSec, error: `⏳ खूप वेळा OTP प्रयत्न! कृपया ${otpRl.mins} मिनिटांनी प्रयत्न करा.` });
       if (savedPin && !verifyTrackPinAndUpgrade(ordMob, String(body.pin || "").trim()).ok) {
         recordAuthFail(otpRlKey);
         return sendJson(res, 403, { ok: false, error: "Track PIN आवश्यक आहे." });
@@ -4731,7 +4801,7 @@ const server = http.createServer(async (req, res) => {
       const vltRlKey = `vlt:${getClientIp(req)}:${mob}`;
       const rl = checkAuthRateLimit(vltRlKey, 8);
       if (!rl.ok) {
-        return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा प्रयत्न! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+        return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा प्रयत्न! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
       }
       const allPool = [...ORDERS, ...(Array.isArray(DB.archivedOrders) ? DB.archivedOrders : [])];
       const tokMatchesMob = !!(tokParam && allPool.some((o) => String(o.mobile || "").endsWith(mob) && String(o.token || "").toUpperCase() === tokParam));
@@ -4909,7 +4979,7 @@ const server = http.createServer(async (req, res) => {
         const dlRlKey = `dl:${getClientIp(req)}:${m10 || ord.id}`;
         if (savedPin) {
           const rl = checkAuthRateLimit(dlRlKey, 8);
-          if (!rl.ok) return sendJson(res, 429, { ok: false, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+          if (!rl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा Track PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
         }
         const okAuth = (q && String(ord.token || "").toUpperCase() === q) || (digits.length === 10 && String(ord.mobile || "").endsWith(digits));
         const tpCheck = savedPin ? verifyTrackPinAndUpgrade(m10, pinParam) : { ok: true, upgraded: false };
@@ -5594,7 +5664,7 @@ const server = http.createServer(async (req, res) => {
       const pin = String(body.pin || "").trim();
       const agRlKey = `ag:${getClientIp(req)}:${code}`;
       const rl = checkAuthRateLimit(agRlKey, 6);
-      if (!rl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", error: `⏳ खूप वेळा चुकीचा एजंट PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
+      if (!rl.ok) return sendJson(res, 429, { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: `⏳ खूप वेळा चुकीचा एजंट PIN! कृपया ${rl.mins} मिनिटांनी प्रयत्न करा.` });
       const ag = (Array.isArray(DB.agents) ? DB.agents : []).find((a) => String(a.code || "").toUpperCase() === code);
       const agCheck = verifyAgentPinAndUpgrade(ag, pin);
       if (!agCheck.ok) {
